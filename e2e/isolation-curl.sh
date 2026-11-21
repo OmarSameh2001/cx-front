@@ -89,6 +89,7 @@ attack POST /forms "{\"name\":\"B on A units\",\"type\":\"questionnaire\",\"subm
 attack POST /assignments "{\"user_id\":$B_EMP,\"unit_id\":$UNIT}"
 attack POST /keywords "{\"phrase\":\"b in a\",\"tenant_id\":\"$TENANT\"}"
 attack POST /submissions/start "{\"form_id\":$FORM}"
+attack POST /results/query "{\"form_id\":$FORM}"
 attack GET "/organisations/$A_ORG"
 attack GET "/tenants/$TENANT"
 attack DELETE "/keywords/$KW"

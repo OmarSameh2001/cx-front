@@ -209,6 +209,15 @@ test("B cannot read or change A's submissions", async () => {
   }
   await attack("PATCH", `/submissions/${a.submission_draft}/draft`, { answers: {} });
   await attack("POST", `/submissions/${a.submission_customer}/reveal`);
+  await attack("POST", "/results/query", { form_id: a.form });
+});
+
+test("B's results contain none of A's answers", async () => {
+  // A's customer response has answer rows; B's organisation-wide query, by form, must not show them
+  const res = await B.post("/results/query", { data: { group_by: ["form_id"], measures: ["count"] } });
+  const body = (await json(res)) as { rows?: { form_id: number }[] } | null;
+  const ok = res.status() === 200 && !(body?.rows ?? []).some((r) => r.form_id === a.form);
+  record("POST /results/query (B's whole organisation)", res.status(), ok, ok ? undefined : JSON.stringify(body).slice(0, 160));
 });
 
 test("B cannot read or change A's assignments", async () => {
