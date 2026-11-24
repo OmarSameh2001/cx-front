@@ -12,4 +12,6 @@ export const USERS = {
   orgAdmin: { email: "admin@acme.com", storage: ".auth/org-admin.json" },
   // Acme's organisation admin and a platform admin.
   platformAdmin: { email: "platform@acme.com", storage: ".auth/platform-admin.json" },
+  // Acme's agent: answers forms, holds forms:read, no audit:read.
+  agent: { email: "agent@acme.com", storage: ".auth/agent.json" },
 } as const;

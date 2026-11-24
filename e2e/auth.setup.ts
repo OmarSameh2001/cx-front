@@ -6,7 +6,9 @@ import { PASSWORD, USERS } from "./users";
 // Against the production build (playwright.config.ts) they're already
 // compiled, so this is a quick check that each one renders; it also keeps a
 // run against `next dev` from timing out on cold routes.
-const ROUTES = ["/", "/organisation", "/roles", "/form/0/submissions", "/public/form/warm-up"];
+const ROUTES = [
+  "/", "/organisation", "/roles", "/form/0/submissions", "/public/form/warm-up", "/audit", "/notifications",
+];
 
 setup("compile the routes the tests use", async ({ page }) => {
   setup.setTimeout(5 * 60_000);

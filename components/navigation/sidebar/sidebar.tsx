@@ -1,11 +1,12 @@
 "use client"
-import { AtSign, BrainCircuit, Building, ChartColumn, ClipboardList, Form, LayoutDashboard, LogOut, UserCog, UserLock, UserRound, UserRoundCheck, UserRoundPlus, UserStar, Workflow } from "lucide-react";
+import { BrainCircuit, Building, ChartColumn, ClipboardList, Form, History, LayoutDashboard, LogOut, UserCog, UserLock, UserRound, UserRoundCheck, UserRoundPlus, UserStar, Workflow } from "lucide-react";
 import { AuthService } from "@/services/auth/auth";
 import Link from "next/link";
 import { useAuth } from "@/app/_providers/auth-provider";
 import { useNavigationGuard } from "@/app/_providers/navigation-guard-provider";
 import { showWarningToast } from "@/utils/toaster/toaster";
 import { ThemeToggle } from "../../theme-toggle/theme";
+import { NotificationBell } from "../../notifications/bell";
 
 type icon = React.ReactNode;
 type NavItem =
@@ -36,10 +37,6 @@ const navItems: NavItem[] = [
         // ],
     },
     {
-        label: "Mentions", permission: "mentions", href: '#'//"/mentions"
-        , icon: <AtSign />
-    },
-    {
         label: "Visualisation", permission: "visualisation", href: '#'//"/visualisation"
         , icon: <ChartColumn />
     },
@@ -60,6 +57,7 @@ const navItems: NavItem[] = [
      icon: <UserStar /> },
     { label: "Employees", permission: "employees", href: "/employees", icon: <UserCog /> },
     { label: "Roles", permission: "roles", href: "/roles", icon: <UserLock /> },
+    { label: "Audit log", permission: "audit", href: "/audit", icon: <History /> },
 ];
 
 const authService = new AuthService();
@@ -82,7 +80,10 @@ export default function SideBar() {
 
 
     return (
-        <div className="sticky top-0 flex h-screen flex-col justify-between border-e border-border bg-background text-foreground max-w-xs">
+        // z-40: sticky makes the sidebar its own stacking layer, so the bell's
+        // dropdown only shows above the page if the sidebar is; dialogs (z-50)
+        // still cover it
+        <div className="sticky top-0 z-40 flex h-screen flex-col justify-between border-e border-border bg-background text-foreground max-w-xs">
             <div className="px-1 sm:px-4 py-3 sm:py-6 flex flex-col justify-center items-center">
                 <Link href="/" className="flex flex-col sm:flex-row h-10 sm:w-32 gap-2 justify-center items-center rounded-lg bg-background/500 text-xs text-foreground">
                     <UserRound />
@@ -90,6 +91,11 @@ export default function SideBar() {
                     <span className="font-bold inline sm:hidden">UX</span>
                 </Link>
                 <ThemeToggle />
+                {!loading && user?.id && (
+                    <div className="mt-3">
+                        <NotificationBell />
+                    </div>
+                )}
 
                 {!loading && user?.id && (<ul className="mt-6 space-y-1">
                     {navItems.filter(item => !item.permission || hasPermission(item.permission)).map((item) =>

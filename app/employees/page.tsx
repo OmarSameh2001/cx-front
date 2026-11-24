@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { X } from "lucide-react";
 import Table from "@/components/table/table";
+import { RecordHistory } from "@/components/audit/record-history";
 import { UnitsMultiSelect } from "@/components/units-multi-select";
 import { EmployeeService } from "@/services/employee/employee";
 import { LookupService } from "@/services/lookup/lookup";
@@ -294,6 +295,11 @@ export default function EmployeesPage() {
             onCancel={() => setEditOpen(false)}
             submitLabel="Save"
           />
+          {editId !== null && (
+            <div className="mt-4">
+              <RecordHistory key={editId} entityType="employee" entityId={editId} />
+            </div>
+          )}
         </Modal>
       )}
 

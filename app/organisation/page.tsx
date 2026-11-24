@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { X, ChevronRight, ChevronDown, Building2 } from "lucide-react";
 import Table from "@/components/table/table";
 import { OrganisationService } from "@/services/organisation/organisation";
+import { RecordHistory } from "@/components/audit/record-history";
 import { UnitService } from "@/services/unit/unit";
 import { useAuth } from "@/app/_providers/auth-provider";
 import { PermissionGate } from "@/components/protection/authorization";
@@ -503,6 +504,11 @@ export default function OrganisationPage() {
               )
             }
           />
+          {editOrgId !== null && (
+            <div className="mt-4">
+              <RecordHistory key={editOrgId} entityType="organisation" entityId={editOrgId} />
+            </div>
+          )}
         </Modal>
       )}
 
@@ -532,6 +538,11 @@ export default function OrganisationPage() {
             submitting={updatingUnit}
             submitLabel="Save"
           />
+          {editUnitId !== null && (
+            <div className="mt-4">
+              <RecordHistory key={editUnitId} entityType="unit" entityId={editUnitId} />
+            </div>
+          )}
         </Modal>
       )}
     </div>

@@ -8,7 +8,6 @@ import {
   signedIn,
   type IsoFixture,
 } from "./isolation-fixture";
-import { USERS } from "./users";
 
 // T0.6.1 — organisation isolation, against the real API and database.
 // Org A's admin creates one of everything; org B's admin (every permission in
@@ -27,11 +26,13 @@ const ZERO_UUID = "00000000-0000-0000-0000-000000000000";
 let fx: IsoFixture;
 let A: APIRequestContext;
 let B: APIRequestContext;
-let platform: APIRequestContext;
 // A's resources, by kind
 const a: Record<string, number | string> = {};
 type Result = { check: string; status: number; ok: boolean; note?: string };
 const results: Result[] = [];
+let auditIds: number[] = [];
+// the Mentions modules' routes, unmounted (E0.3); every call must be 404
+const PARKED = ["tenants", "keywords", "mentions", "platform-configs", "notification-rules", "notification-deliveries"];
 
 function record(check: string, status: number, ok: boolean, note?: string) {
   results.push({ check, status, ok, note });
@@ -88,11 +89,6 @@ test.beforeAll(async () => {
   fx = createIsolationFixture();
   A = await signedIn(fx.A.email);
   B = await signedIn(fx.B.email);
-  const { request } = await import("@playwright/test");
-  platform = await request.newContext({
-    baseURL: process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000",
-    storageState: USERS.platformAdmin.storage,
-  });
 
   // ── A's data: one of everything ──────────────────────────────────────────
   const roles = (await (await A.get("/roles")).json()).items as { id: number; name: string }[];
@@ -124,23 +120,20 @@ test.beforeAll(async () => {
 
   await asA("post", "/assignments", { user_id: a.employee, unit_id: a.unit, description: "E2E iso" }, "assignment");
 
-  // A's tenant (platform admin only) and its monitoring rows
-  const tenant = await platform.post("/tenants", { data: { name: "E2E iso tenant", email: "t@example.com", organisation_id: fx.A.org_id } });
-  if (tenant.status() !== 201) throw new Error(`setup: tenant → ${tenant.status()} ${await tenant.text()}`);
-  a.tenant = (await tenant.json()).id;
-  await asA("post", "/keywords", { phrase: "e2e-iso", tenant_id: a.tenant }, "keyword");
-  await asA("post", "/mentions", { tenant_id: a.tenant, content_text: "e2e iso" }, "mention");
-  await asA("post", "/notification-rules", { tenant_id: a.tenant, source_module: "mentions", rule_type: "spike" }, "rule");
-  await asA("post", "/notification-deliveries", {
-    tenant_id: a.tenant, notification_rule_id: a.rule, source_module: "mentions",
-    channel: "email", recipient: "x@example.com", status: "sent",
-  }, "delivery");
+  // A's audit entries (all the above were recorded) and an in-app notification
+  const log = await A.get("/audit/events?limit=200");
+  if (log.status() !== 200) throw new Error(`setup: A's audit log → ${log.status()} ${await log.text()}`);
+  auditIds = ((await log.json()).items as { id: number }[]).map((e) => e.id);
+  if (auditIds.length === 0) throw new Error("setup: A's actions recorded no audit entries");
+  const test_ = await A.post("/notifications/test", { data: { channels: ["in_app"] } });
+  if (test_.status() !== 200) throw new Error(`setup: A's test notification → ${test_.status()} ${await test_.text()}`);
+  a.notification = ((await (await A.get("/notifications?limit=1")).json()).items[0]).id;
 });
 
 test.afterAll(async () => {
   fs.mkdirSync("test-results", { recursive: true });
   fs.writeFileSync("test-results/isolation-report.json", JSON.stringify({ fixture: fx, a, results }, null, 2));
-  await Promise.all([A?.dispose(), B?.dispose(), platform?.dispose()]);
+  await Promise.all([A?.dispose(), B?.dispose()]);
   if (!process.env.E2E_KEEP_ISOLATION) removeIsolationFixture();
 });
 
@@ -163,12 +156,8 @@ test("B's lists and lookups contain none of A's rows", async () => {
   await listing("/lookups/units", [fx.A.unit_id, a.unit]);
   await listing("/lookups/forms", [a.form]);
   await listing("/lookups/roles", [a.role, a.role_manager]);
-  await listing(`/keywords?tenant_id=${a.tenant}`, [a.keyword]);
-  await listing(`/mentions?tenant_id=${a.tenant}`, [a.mention]);
-  await listing(`/notification-rules?tenant_id=${a.tenant}`, [a.rule]);
-  await listing(`/notification-deliveries?tenant_id=${a.tenant}`, [a.delivery]);
-  await listing(`/platform-configs?tenant_id=${a.tenant}`, []);
-  await listing("/tenants", [a.tenant]);
+  await listing("/audit/events?limit=200", auditIds);
+  await listing("/notifications?limit=100", [a.notification]);
 });
 
 // ── reads and writes on A's rows ─────────────────────────────────────────────
@@ -225,15 +214,34 @@ test("B cannot read or change A's assignments", async () => {
   await attack("PATCH", `/assignments/${a.assignment}`, { description: "Hacked" });
 });
 
-test("B cannot read or change A's tenant data", async () => {
-  await attack("GET", `/tenants/${a.tenant}`);
-  await attack("PATCH", `/tenants/${a.tenant}`, { name: "Hacked" });
-  for (const [kind, id] of [["keywords", a.keyword], ["mentions", a.mention],
-    ["notification-rules", a.rule], ["notification-deliveries", a.delivery]] as const) {
-    await attack("GET", `/${kind}/${id}`);
-    await attack("PATCH", `/${kind}/${id}`, { is_active: false });
+test("the parked Mentions routes are gone", async () => {
+  for (const kind of PARKED) {
+    await attack("GET", `/${kind}`);
+    await attack("GET", `/${kind}/${ZERO_UUID}`);
+    await attack("POST", `/${kind}`, { tenant_id: ZERO_UUID });
   }
-  await attack("GET", `/platform-configs/${ZERO_UUID}`);
+});
+
+test("B cannot read the history of A's records", async () => {
+  await attack("GET", `/audit/records/role/${a.role}`);
+  await attack("GET", `/audit/records/employee/${a.employee}`);
+  await attack("GET", `/audit/records/unit/${a.unit}`);
+  await attack("GET", `/audit/records/form/${a.form}`);
+  await attack("GET", `/audit/records/organisation/${fx.A.org_id}`);
+  // filtering B's own log by A's record finds nothing
+  const res = await B.get(`/audit/events?entity_type=role&entity_id=${a.role}`);
+  const body = (await json(res)) as { items?: unknown[] } | null;
+  const ok = res.status() === 200 && (body?.items ?? []).length === 0;
+  record("GET /audit/events?entity_type=role&entity_id=(A's role)", res.status(), ok, ok ? undefined : "lists A's entries");
+});
+
+test("B cannot touch A's notifications", async () => {
+  // marking read answers 200 with nothing marked: only the caller's own are ever touched
+  const read = await B.post(`/notifications/${a.notification}/read`);
+  const marked = ((await json(read)) as { marked?: number } | null)?.marked;
+  record(`POST /notifications/${a.notification}/read`, read.status(), read.status() === 200 && marked === 0,
+    marked ? "marked A's notification" : undefined);
+  await attack("POST", `/notifications/${a.notification}/unread`);
 });
 
 // ── creating things inside A ─────────────────────────────────────────────────
@@ -257,10 +265,6 @@ test("B cannot create things inside A or tie its own rows to A's", async () => {
     assigned_to_units: [a.unit], fields: [{ question: "Q", type: "text", order: 0 }],
   });
   await attack("POST", "/submissions/start", { form_id: a.form });
-  await attack("POST", "/keywords", { phrase: "b-in-a", tenant_id: a.tenant });
-  await attack("POST", "/mentions", { tenant_id: a.tenant, content_text: "b in a" });
-  await attack("POST", "/notification-rules", { tenant_id: a.tenant, source_module: "x", rule_type: "y" });
-  await attack("POST", "/platform-configs", { tenant_id: a.tenant, platform: "x" });
 });
 
 // ── deletes last, then A checks nothing changed ──────────────────────────────
@@ -269,15 +273,11 @@ test("B cannot delete A's rows", async () => {
   await attack("DELETE", `/submissions/${a.submission_draft}`);
   await attack("DELETE", `/roles/${a.role}/permissions/1`);
   await attack("DELETE", `/forms/${a.form}/public-token`);
-  for (const [kind, id] of [["notification-deliveries", a.delivery], ["notification-rules", a.rule],
-    ["mentions", a.mention], ["keywords", a.keyword], ["assignments", a.assignment]] as const) {
-    await attack("DELETE", `/${kind}/${id}`);
-  }
+  await attack("DELETE", `/assignments/${a.assignment}`);
   await attack("DELETE", `/forms/${a.form}`);
   await attack("DELETE", `/employees/${a.employee}`);
   await attack("DELETE", `/units/${a.unit}?organisation_id=${fx.A.org_id}`);
   await attack("DELETE", `/roles/${a.role}`);
-  await attack("DELETE", `/tenants/${a.tenant}`);
   await attack("DELETE", `/organisations/${fx.A.org_id}`);
 });
 
@@ -289,9 +289,8 @@ test("A's data is unchanged afterwards", async () => {
     ["form", `/forms/${a.form}`, (b) => b.name === "E2E iso form" && b.is_active === true && b.public_token === a.form_token],
     ["draft submission", `/submissions/${a.submission_draft}`, (b) => b.status === "in_progress"],
     ["assignment", `/assignments/${a.assignment}`, (b) => b.description === "E2E iso"],
-    ["keyword", `/keywords/${a.keyword}`, (b) => b.is_active !== false],
-    ["mention", `/mentions/${a.mention}`, () => true],
-    ["notification rule", `/notification-rules/${a.rule}`, (b) => b.is_active !== false],
+    ["unread notification", `/notifications?unread_only=true&limit=100`,
+      (b) => ((b.items ?? []) as { id: unknown }[]).some((n) => n.id === a.notification)],
     ["organisation", `/organisations/${fx.A.org_id}`, (b) => b.name === "E2E Isolation Org A"],
   ];
   for (const [name, path, intact] of checks) {

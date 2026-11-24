@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { X } from "lucide-react";
 import Table from "@/components/table/table";
+import { RecordHistory } from "@/components/audit/record-history";
 import { RoleService } from "@/services/role/role";
 import {
   showErrorToast,
@@ -468,6 +469,7 @@ export default function RolesPage() {
                 submitting={savingRole}
                 submitLabel="Save"
               />
+              {editRoleId !== null && <RecordHistory key={editRoleId} entityType="role" entityId={editRoleId} />}
             </div>
           )}
         </Modal>

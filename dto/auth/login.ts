@@ -11,6 +11,9 @@ export type UserResponse = {
   unit_id: number;
   assigned_unit_ids: number[];
   permissions: string[];
+  // organisation admin (holds the system role) and platform admin flags
+  is_admin?: boolean;
+  is_platform_admin?: boolean;
 };
 
 export type LoginResponse = {

@@ -67,6 +67,7 @@ import {
 import { cleanGrading, gradingClearedMessage, withExamRules } from "@/utils/form/grading";
 import { useAuth } from "@/app/_providers/auth-provider";
 import { AccessDenied } from "@/components/auth/access-denied";
+import { RecordHistory } from "@/components/audit/record-history";
 import { canReviewForm } from "@/utils/form/access";
 
 const formService = new FormService();
@@ -1174,6 +1175,7 @@ export default function FormEditPage({
                 </button>
               </div>
             </div>
+            <RecordHistory key={form.id} entityType="form" entityId={form.id} />
           </>
         )}
       </div>

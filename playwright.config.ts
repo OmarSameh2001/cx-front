@@ -49,6 +49,12 @@ export default defineConfig({
       url: `${API_URL}/docs`,
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
+      // notification tests send email: log it instead of sending (only
+      // applies when Playwright starts the API; a reused one keeps its own)
+      env: {
+        EMAIL_PROVIDERS: process.env.EMAIL_PROVIDERS ?? "log",
+        EMAIL_FROM: process.env.EMAIL_FROM ?? "CX <no-reply@cx.test>",
+      },
     },
     {
       command: `npm run build && npm run start -- -p ${PORT}`,
