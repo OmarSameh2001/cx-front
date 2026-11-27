@@ -1,7 +1,7 @@
 "use client";
 
 import { use, useEffect, useState } from "react";
-import { CheckCircle2, ChevronLeft, ChevronRight } from "lucide-react";
+import { CheckCircle2, ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
 import AnswerField from "@/components/form/answer/answer-field";
 import { UploadScope } from "@/components/form/answer/upload-context";
 import type { FormFieldRead } from "@/dto/form/form";
@@ -23,6 +23,7 @@ import {
 import { AuthValidator } from "@/utils/validator/auth";
 import { useTranslations } from "next-intl";
 import { LanguageSwitch } from "@/components/language-switch/language-switch";
+import { LoadingLabel } from "@/components/loading/loading-label";
 
 const NO_FIELDS: PublicFormField[] = [];
 
@@ -210,7 +211,7 @@ export default function PublicFormPage({
   if (loading) {
     return (
       <div className="flex-1 min-h-screen bg-muted/40 flex items-center justify-center text-sm text-muted-foreground">
-        {tc("loading")}
+        <LoadingLabel label={tc("loading")} />
       </div>
     );
   }
@@ -326,7 +327,7 @@ export default function PublicFormPage({
               type="button"
               onClick={goNext}
               disabled={submitting}
-              className="ms-auto inline-flex items-center gap-1 px-5 py-2 rounded-md bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50"
+              className="ms-auto inline-flex items-center gap-1 px-5 py-2 rounded-md bg-primary text-primary-foreground text-sm font-medium transition-colors hover:bg-primary/90 disabled:opacity-50"
             >
               {t("next")}
               <ChevronRight className="h-4 w-4 rtl:-scale-x-100" />
@@ -336,8 +337,10 @@ export default function PublicFormPage({
               type="button"
               onClick={handleSubmit}
               disabled={submitting}
-              className="ms-auto px-5 py-2 rounded-md bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50"
+              aria-busy={submitting}
+              className="ms-auto inline-flex items-center gap-2 px-5 py-2 rounded-md bg-primary text-primary-foreground text-sm font-medium transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
             >
+              {submitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
               {submitting ? t("submitting") : t("submit")}
             </button>
           )}

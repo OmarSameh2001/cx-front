@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { X, ChevronDown } from "lucide-react";
 import type { LookupResult } from "@/dto/lookup/lookup";
 import { LookupService } from "@/services/lookup/lookup";
+import { LoadingLabel } from "@/components/loading/loading-label";
 
 const lookupService = new LookupService();
 
@@ -123,7 +124,7 @@ export function UnitsMultiSelect({
             <ul className="max-h-60 overflow-y-auto">
               {loading && (
                 <li className="px-3 py-2 text-sm text-muted-foreground">
-                  {tc("loading")}
+                  <LoadingLabel label={tc("loading")} />
                 </li>
               )}
               {!loading && visibleResults.length === 0 && (

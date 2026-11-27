@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { X } from "lucide-react";
+import { Loader2, X } from "lucide-react";
 import Table from "@/components/table/table";
 import { RecordHistory } from "@/components/audit/record-history";
 import { RoleService } from "@/services/role/role";
@@ -9,6 +9,9 @@ import {
   showErrorToast,
   showSuccessToast,
   showConfirmToast,
+  showLoadingToast,
+  showLoadingSuccess,
+  showLoadingError,
 } from "@/utils/toaster/toaster";
 import { useTranslations } from "next-intl";
 import type {
@@ -18,6 +21,7 @@ import type {
   RoleRead,
   RoleSummary,
 } from "@/dto/role/role";
+import { LoadingLabel } from "@/components/loading/loading-label";
 
 const roleService = new RoleService();
 
@@ -199,12 +203,13 @@ export default function RolesPage() {
       confirmText: tc("delete"),
       cancelText: tc("cancel"),
       onConfirm: async () => {
+        const toastId = showLoadingToast(tc("deleting"));
         try {
           await roleService.remove(id);
-          showSuccessToast(t("roleDeleted"));
+          showLoadingSuccess(toastId, t("roleDeleted"));
           fetchRoles();
         } catch {
-          showErrorToast(t("roleDeleteFailed"));
+          showLoadingError(toastId, t("roleDeleteFailed"));
         }
       },
     });
@@ -237,12 +242,13 @@ export default function RolesPage() {
       confirmText: tc("delete"),
       cancelText: tc("cancel"),
       onConfirm: async () => {
+        const toastId = showLoadingToast(tc("deleting"));
         try {
           await roleService.removePermissionById(id);
-          showSuccessToast(t("permissionDeleted"));
+          showLoadingSuccess(toastId, t("permissionDeleted"));
           fetchPermissions();
         } catch {
-          showErrorToast(t("permissionDeleteFailed"));
+          showLoadingError(toastId, t("permissionDeleteFailed"));
         }
       },
     });
@@ -287,7 +293,7 @@ export default function RolesPage() {
 
   return (
     <div className="flex-1 min-w-0 min-h-screen p-6">
-      <div className="mb-4 flex gap-2 border-b border-gray-200 dark:border-gray-700">
+      <div className="mb-4 flex gap-2 border-b border-border">
         <TabButton active={tab === "roles"} onClick={() => setTab("roles")}>
           {t("roles")}
         </TabButton>
@@ -337,7 +343,7 @@ export default function RolesPage() {
             <button
               onClick={handleSeedPermissions}
               disabled={seeding}
-              className="px-4 py-2 rounded border border-gray-300 dark:border-gray-600 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 disabled:opacity-50"
+              className="px-4 py-2 rounded border border-border text-sm text-foreground hover:bg-accent disabled:opacity-50"
             >
               {seeding ? "Seeding..." : "Seed defaults"}
             </button>
@@ -349,19 +355,24 @@ export default function RolesPage() {
             loading={permLoading}
             query=""
             base="permissions"
-            addNew={() => {
-              setCreatePermForm(EMPTY_PERMISSION);
-              setCreatePermOpen(true);
-            }}
-            addNewPermission="roles:create"
-            buttonName={t("addPermission")}
-            actions={[
-              {
-                name: "delete",
-                onClick: (id, row) => confirmDeletePermission(id, row as PermissionRead),
-                permission: "roles:delete",
-              },
-            ]}
+            // The catalogue is read-only: every endpoint checks a permission
+            // name written in the code (cx-api modules/roles/permissions.py),
+            // so a permission added here would do nothing, and deleting one
+            // takes it off every role. New permissions come with the code
+            // that checks them. Add and delete are off, not removed.
+            // addNew={() => {
+            //   setCreatePermForm(EMPTY_PERMISSION);
+            //   setCreatePermOpen(true);
+            // }}
+            // addNewPermission="roles:create"
+            // buttonName={t("addPermission")}
+            // actions={[
+            //   {
+            //     name: "delete",
+            //     onClick: (id, row) => confirmDeletePermission(id, row as PermissionRead),
+            //     permission: "roles:delete",
+            //   },
+            // ]}
             pagination={{
               currentPage: permPage,
               setCurrentPage: setPermPage,
@@ -406,11 +417,11 @@ export default function RolesPage() {
                     is_system: e.target.checked,
                   })
                 }
-                className="h-4 w-4 rounded border-gray-300 accent-blue-600"
+                className="h-4 w-4 rounded border-border accent-primary"
               />
               <label
                 htmlFor="role-is-system"
-                className="text-sm font-medium text-gray-700 dark:text-gray-300"
+                className="text-sm font-medium text-foreground"
               >
                 {t("fields.systemRole")}
               </label>
@@ -445,7 +456,7 @@ export default function RolesPage() {
           wide
         >
           {editRoleLoading ? (
-            <p className="text-sm text-gray-500">{tc("loading")}</p>
+            <p className="text-sm text-muted-foreground"><LoadingLabel label={tc("loading")} /></p>
           ) : (
             <div className="flex flex-col gap-4">
               <Field label={t("fields.name")}>
@@ -539,8 +550,8 @@ function TabButton({
       onClick={onClick}
       className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors ${
         active
-          ? "border-blue-700 text-blue-700 dark:text-blue-400 dark:border-blue-400"
-          : "border-transparent text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-gray-100"
+          ? "border-primary text-primary"
+          : "border-transparent text-muted-foreground hover:text-foreground"
       }`}
     >
       {children}
@@ -582,14 +593,14 @@ function PermissionPicker({
 
   if (groups.length === 0) {
     return (
-      <p className="text-sm text-gray-500">
+      <p className="text-sm text-muted-foreground">
         {t("noPermissions")}
       </p>
     );
   }
 
   return (
-    <div className="max-h-64 overflow-y-auto rounded border border-gray-300 dark:border-gray-600 divide-y divide-gray-200 dark:divide-gray-700">
+    <div className="max-h-64 overflow-y-auto rounded border border-border divide-y divide-border">
       {groups.map(([resource, perms]) => {
         const ids = perms.map((p) => p.id);
         const allSelected = ids.every((id) => selectedSet.has(id));
@@ -604,9 +615,9 @@ function PermissionPicker({
                   if (el) el.indeterminate = !allSelected && someSelected;
                 }}
                 onChange={() => toggleGroup(perms)}
-                className="h-4 w-4 rounded border-gray-300 accent-blue-600"
+                className="h-4 w-4 rounded border-border accent-primary"
               />
-              <span className="font-semibold text-sm text-gray-700 dark:text-gray-200">
+              <span className="font-semibold text-sm text-foreground">
                 {resource}
               </span>
             </label>
@@ -614,13 +625,13 @@ function PermissionPicker({
               {perms.map((p) => (
                 <label
                   key={p.id}
-                  className="flex items-center gap-1.5 text-sm cursor-pointer text-gray-700 dark:text-gray-300"
+                  className="flex items-center gap-1.5 text-sm cursor-pointer text-foreground"
                 >
                   <input
                     type="checkbox"
                     checked={selectedSet.has(p.id)}
                     onChange={() => toggle(p.id)}
-                    className="h-4 w-4 rounded border-gray-300 accent-blue-600"
+                    className="h-4 w-4 rounded border-border accent-primary"
                   />
                   {p.action}
                 </label>
@@ -648,18 +659,18 @@ function Modal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
       <div
-        className={`bg-white dark:bg-gray-800 rounded-xl shadow-xl w-full ${
+        className={`bg-card rounded-xl shadow-xl w-full ${
           wide ? "max-w-2xl" : "max-w-lg"
         } mx-4`}
       >
-        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 dark:border-gray-700">
-          <h2 className="text-lg font-semibold text-gray-800 dark:text-gray-100">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-border">
+          <h2 className="text-lg font-semibold text-foreground">
             {title}
           </h2>
           <button
             onClick={onClose}
             aria-label={tc("close")}
-            className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+            className="text-muted-foreground hover:text-foreground"
           >
             <X size={20} />
           </button>
@@ -686,15 +697,17 @@ function ModalActions({
     <div className="flex justify-end gap-2 pt-1">
       <button
         onClick={onCancel}
-        className="px-4 py-2 rounded border border-gray-300 dark:border-gray-600 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700"
+        disabled={submitting}
+        className="px-4 py-2 rounded border border-border text-sm text-foreground hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50"
       >
         {tc("cancel")}
       </button>
       <button
         onClick={onSubmit}
         disabled={submitting}
-        className="px-4 py-2 rounded bg-blue-700 text-white text-sm hover:bg-blue-800 disabled:opacity-50"
+        className="inline-flex items-center gap-2 px-4 py-2 rounded bg-primary text-primary-foreground text-sm hover:bg-primary/90 disabled:opacity-50"
       >
+        {submitting && <Loader2 size={16} className="animate-spin" aria-hidden="true" />}
         {submitting ? tc("saving") : submitLabel}
       </button>
     </div>
@@ -712,7 +725,7 @@ function Field({
 }) {
   return (
     <div className={className}>
-      <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+      <label className="block text-sm font-medium text-foreground mb-1">
         {label}
       </label>
       {children}
@@ -721,4 +734,4 @@ function Field({
 }
 
 const inputCls =
-  "w-full px-3 py-2 rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-800 dark:text-gray-100 text-sm focus:outline-none focus:ring-1 focus:ring-blue-500";
+  "w-full px-3 py-2 rounded border border-border bg-card text-foreground text-sm focus:outline-none focus:ring-1 focus:ring-ring";

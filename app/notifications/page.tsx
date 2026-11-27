@@ -15,6 +15,7 @@ import type {
 } from "@/dto/notification/notification";
 import { useLocale, useTranslations } from "next-intl";
 import { formatLocale, translated } from "@/i18n/dynamic";
+import { LoadingLabel } from "@/components/loading/loading-label";
 
 const notificationService = new NotificationService();
 const PAGE_SIZE = 20;
@@ -143,7 +144,7 @@ export default function NotificationsPage() {
           </div>
         </header>
         <ul>
-          {loading && <li className="p-6 text-center text-sm text-muted-foreground">{t("loading")}</li>}
+          {loading && <li className="p-6 text-center text-sm text-muted-foreground"><LoadingLabel label={t("loading")} /></li>}
           {!loading && items.length === 0 && (
             <li className="p-6 text-center text-sm text-muted-foreground">
               {unreadOnly ? t("nothingUnread") : t("noneYet")}

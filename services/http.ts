@@ -78,12 +78,32 @@ function isRetryable(status: number, method: string): boolean {
   return status >= 500 || status === 408 || status === 429;
 }
 
+// A 401 from these means "wrong password" or "no session", not "token
+// expired": refreshing can't help, and the page handles it itself.
+const NO_REFRESH_PATHS = ["/auth/employee/login", "/auth/refresh", "/auth/logout"];
+
+// Pages that work without signing in; a dead session must not leave them.
+const PUBLIC_PAGES = ["/login", "/sso/", "/public/"];
+
+// The session is over on the server (refresh token expired, revoked, or
+// pushed out by sign-ins elsewhere): forget the saved user, so the app
+// doesn't look signed in, and go to the sign-in page.
+function endSession(): void {
+  if (typeof window === "undefined") return;
+  localStorage.removeItem("permissions");
+  localStorage.removeItem("user");
+  const path = window.location.pathname;
+  if (!PUBLIC_PAGES.some((p) => path.startsWith(p))) window.location.assign("/login");
+}
+
 export class HttpService {
   protected baseUrl: string;
   protected retryConfig: RetryConfig;
 
-  // Track whether a token refresh is already in flight to avoid parallel refresh storms.
-  private refreshPromise: Promise<void> | null = null;
+  // The refresh in flight, shared by every service: each refresh token works
+  // once, so two services refreshing at the same moment would have the
+  // second refused and its request fail.
+  private static refreshPromise: Promise<void> | null = null;
 
   constructor(baseUrl?: string, retryConfig?: Partial<RetryConfig>) {
     this.baseUrl = baseUrl ?? HTTP_ENV.API_URL ?? "";
@@ -136,15 +156,20 @@ export class HttpService {
 
       // On 401, attempt a token refresh exactly once, then replay the request.
       // If this call is already the post-refresh retry, skip to avoid an infinite loop.
-      if (res.status === 401 && !isRetryAfterRefresh) {
+      if (res.status === 401 && !isRetryAfterRefresh && !NO_REFRESH_PATHS.includes(path)) {
         // Deduplicate: if another request already triggered a refresh, wait for it.
-        if (!this.refreshPromise) {
-          this.refreshPromise = this.onUnauthorized().finally(() => {
-            this.refreshPromise = null;
+        if (!HttpService.refreshPromise) {
+          HttpService.refreshPromise = this.onUnauthorized().finally(() => {
+            HttpService.refreshPromise = null;
           });
         }
 
-        await this.refreshPromise;
+        try {
+          await HttpService.refreshPromise;
+        } catch {
+          endSession();
+          throw await toHttpError(res, `${res.status} ${res.statusText} — ${url}`);
+        }
 
         // Replay the original request once with the new credentials.
         return this.fetch<T>(path, options, true);

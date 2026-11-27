@@ -66,5 +66,7 @@
     "loading": "Loading...",
     "failed": "Something went wrong",
     "dismiss": "Dismiss"
-  }
+  },
+  "deleting": "Deleting...",
+  "working": "Working..."
 }

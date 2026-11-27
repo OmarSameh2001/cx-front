@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { LinkedIdentity, SSO_LINK_ERRORS, SSOProvider } from "@/dto/auth/sso";
 import { AuthService } from "@/services/auth/auth";
 import { HttpError } from "@/services/http";
-import { showConfirmToast, showErrorToast, showSuccessToast } from "@/utils/toaster/toaster";
+import { showConfirmToast, showErrorToast, showLoadingError, showLoadingSuccess, showLoadingToast, showSuccessToast } from "@/utils/toaster/toaster";
 import { ProviderIcon } from "./sso-buttons";
 
 const authService = new AuthService();
@@ -72,12 +72,13 @@ export function SignInMethods() {
       confirmText: t("remove"),
       cancelText: tc("cancel"),
       onConfirm: async () => {
+        const toastId = showLoadingToast(tc("working"));
         try {
           await authService.unlink(identity.id);
-          showSuccessToast(t("removed", { provider: identity.label }));
+          showLoadingSuccess(toastId, t("removed", { provider: identity.label }));
           setIdentities((all) => all.filter((i) => i.id !== identity.id));
         } catch (err) {
-          showErrorToast(err instanceof HttpError ? err.message : tc("unknownError"));
+          showLoadingError(toastId, err instanceof HttpError ? err.message : tc("unknownError"));
         }
       },
     });
@@ -169,14 +170,14 @@ export function SignInMethods() {
                           type="button"
                           onClick={() => setLinking(null)}
                           disabled={busy}
-                          className="flex-1 sm:flex-none px-3 py-2 rounded-md border border-border bg-secondary text-secondary-foreground text-sm disabled:opacity-50"
+                          className="flex-1 sm:flex-none px-3 py-2 rounded-md border border-border bg-secondary text-secondary-foreground text-sm transition-colors hover:bg-accent disabled:opacity-50"
                         >
                           {tc("cancel")}
                         </button>
                         <button
                           type="submit"
                           disabled={busy || !password}
-                          className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1 px-3 py-2 rounded-md bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50"
+                          className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1 px-3 py-2 rounded-md bg-primary text-primary-foreground text-sm font-medium transition-colors hover:bg-primary/90 disabled:opacity-50"
                         >
                           {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
                           {t("continue")}

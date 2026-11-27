@@ -23,5 +23,9 @@
   "saveDraft": "Save draft",
   "next": "Next",
   "submitting": "Submitting...",
-  "timeLeft": "Time left"
+  "timeLeft": "Time left",
+  "savingDraft": "Saving...",
+  "draftSaved": "Draft saved",
+  "draftSaveFailed": "Couldn't save the draft. Check your connection and try again.",
+  "notSaved": "Your latest answers aren't saved yet. Retrying..."
 }

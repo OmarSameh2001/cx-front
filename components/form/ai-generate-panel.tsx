@@ -80,7 +80,7 @@ export default function AiGeneratePanel({ onDraft }: Props) {
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="w-full flex items-center justify-between gap-3 px-6 py-4 text-start"
+        className="w-full flex items-center justify-between gap-3 px-6 py-4 text-start transition-colors hover:bg-muted/40"
       >
         <span className="flex items-center gap-2">
           <Sparkles className="h-4 w-4 text-primary" />

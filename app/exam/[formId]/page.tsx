@@ -2,7 +2,7 @@
 
 import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ChevronLeft, ChevronRight, Clock } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, Clock, Loader2 } from "lucide-react";
 import { SubmissionService } from "@/services/submission/submission";
 import type { FormFieldRead } from "@/dto/form/form";
 import type {
@@ -23,6 +23,7 @@ import { useSectionPager } from "@/utils/form/use-section-pager";
 import { useNavigationGuard } from "@/app/_providers/navigation-guard-provider";
 import { useTranslations } from "next-intl";
 import { translated } from "@/i18n/dynamic";
+import { LoadingLabel } from "@/components/loading/loading-label";
 
 const submissionService = new SubmissionService();
 
@@ -57,6 +58,9 @@ export default function ExamPage({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [draftSaving, setDraftSaving] = useState(false);
+  // the last save failed: the respondent's latest answers aren't stored yet
+  const [saveFailed, setSaveFailed] = useState(false);
   const [now, setNow] = useState(() => Date.now());
 
   const { setGuarded } = useNavigationGuard();
@@ -191,21 +195,33 @@ export default function ExamPage({
   }, [submission?.status, leaveMessage]);
 
   // --- autosave loop ---
-  const saveDraft = useCallback(async () => {
+  // manual: the Save draft button, which says what happened; the loop is
+  // silent unless saving fails, which shows until a save gets through
+  const saveDraft = useCallback(async (manual = false) => {
     const s = submissionRef.current;
     if (!s || s.status !== "in_progress") return;
-    if (!dirtyRef.current) return;
+    if (!dirtyRef.current) {
+      if (manual) showSuccessToast(t("draftSaved"));
+      return;
+    }
     dirtyRef.current = false;
+    if (manual) setDraftSaving(true);
     try {
       const updated = await submissionService.saveDraft(s.id, {
         answers: answersRef.current,
       });
       setSubmission(updated);
+      setSaveFailed(false);
+      if (manual) showSuccessToast(t("draftSaved"));
     } catch {
       // mark dirty again so we retry next tick
       dirtyRef.current = true;
+      setSaveFailed(true);
+      if (manual) showErrorToast(t("draftSaveFailed"));
+    } finally {
+      if (manual) setDraftSaving(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     const id = setInterval(() => {
@@ -330,7 +346,7 @@ export default function ExamPage({
   if (loading) {
     return (
       <div className="flex-1 min-h-screen bg-muted/40 flex items-center justify-center text-sm text-muted-foreground">
-        {tc("loading")}
+        <LoadingLabel label={tc("loading")} />
       </div>
     );
   }
@@ -341,7 +357,7 @@ export default function ExamPage({
         <button
           type="button"
           onClick={() => router.push("/dashboard")}
-          className="px-4 py-2 rounded-md border border-border text-sm"
+          className="px-4 py-2 rounded-md border border-border text-sm transition-colors hover:bg-muted/60"
         >
           {t("backToDashboard")}
         </button>
@@ -407,6 +423,12 @@ export default function ExamPage({
           </UploadScope>
         </form>
 
+        {saveFailed && (
+          <p role="status" className="rounded-md border border-warning/40 bg-warning/10 px-4 py-2 text-sm text-foreground">
+            {t("notSaved")}
+          </p>
+        )}
+
         <div className="flex flex-wrap items-center gap-2 pb-10">
           {paged && pager.canGoBack && (
             <button
@@ -422,18 +444,20 @@ export default function ExamPage({
           <div className="flex flex-wrap gap-2 ms-auto">
             <button
               type="button"
-              onClick={() => void saveDraft()}
-              disabled={submitting}
-              className="px-4 py-2 rounded-md border border-border bg-background text-sm font-medium disabled:opacity-50"
+              onClick={() => void saveDraft(true)}
+              disabled={submitting || draftSaving}
+              aria-busy={draftSaving}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-md border border-border bg-background text-sm font-medium text-foreground transition-colors hover:bg-muted/60 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {t("saveDraft")}
+              {draftSaving && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+              {draftSaving ? t("savingDraft") : t("saveDraft")}
             </button>
             {paged && !pager.isLast ? (
               <button
                 type="button"
                 onClick={goNext}
                 disabled={submitting}
-                className="inline-flex items-center gap-1 px-5 py-2 rounded-md bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50"
+                className="inline-flex items-center gap-1 px-5 py-2 rounded-md bg-primary text-primary-foreground text-sm font-medium transition-colors hover:bg-primary/90 disabled:opacity-50"
               >
                 {t("next")}
                 <ChevronRight className="h-4 w-4 rtl:-scale-x-100" />
@@ -443,8 +467,10 @@ export default function ExamPage({
                 type="button"
                 onClick={handleSubmitClick}
                 disabled={submitting || expired}
-                className="px-5 py-2 rounded-md bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50"
+                aria-busy={submitting}
+                className="inline-flex items-center gap-2 px-5 py-2 rounded-md bg-primary text-primary-foreground text-sm font-medium transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
               >
+                {submitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
                 {submitting ? t("submitting") : t("submit")}
               </button>
             )}

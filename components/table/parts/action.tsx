@@ -25,7 +25,7 @@ export function TableActionIcon({
             title={t("delete")}
             aria-label={t("delete")}
             onClick={() => action?.onClick?.(row?.id, row)}
-            className="cursor-pointer"
+            className="cursor-pointer transition-opacity hover:opacity-70"
           >
             <Trash2 className="text-red-500 size-5" />
           </button>
@@ -36,7 +36,7 @@ export function TableActionIcon({
             title={t("edit")}
             aria-label={t("edit")}
             onClick={() => action?.onClick?.(row?.id, row)}
-            className="cursor-pointer"
+            className="cursor-pointer transition-opacity hover:opacity-70"
           >
             <Pencil className="text-yellow-500 size-5" />
           </button>
@@ -47,7 +47,7 @@ export function TableActionIcon({
             title={t("manageUnits")}
             aria-label={t("manageUnits")}
             onClick={() => action?.onClick?.(row?.id, row)}
-            className="cursor-pointer"
+            className="cursor-pointer transition-opacity hover:opacity-70"
           >
             <Layers className="text-blue-500 size-5" />
           </button>
@@ -58,7 +58,7 @@ export function TableActionIcon({
             title={t("view")}
             aria-label={t("view")}
             onClick={() => action?.onClick?.(row?.id, row)}
-            className="cursor-pointer"
+            className="cursor-pointer transition-opacity hover:opacity-70"
           >
             <Eye className="text-primary size-5" />
           </button>
@@ -69,7 +69,7 @@ export function TableActionIcon({
             title={t("viewSubmissions")}
             aria-label={t("viewSubmissions")}
             onClick={() => action?.onClick?.(row?.id, row)}
-            className="cursor-pointer"
+            className="cursor-pointer transition-opacity hover:opacity-70"
           >
             <ClipboardList className="text-muted-foreground size-5" />
           </button>

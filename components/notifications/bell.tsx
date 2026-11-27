@@ -9,6 +9,7 @@ import type { NotificationItem } from "@/dto/notification/notification";
 import { showErrorToast } from "@/utils/toaster/toaster";
 import { useTranslations } from "next-intl";
 import { formatLocale } from "@/i18n/dynamic";
+import { LoadingLabel } from "@/components/loading/loading-label";
 
 const notificationService = new NotificationService();
 // the unread count is a cheap indexed query; once a minute per open tab
@@ -167,7 +168,7 @@ export function NotificationBell() {
             )}
           </div>
           <ul className="max-h-[60vh] overflow-y-auto">
-            {loading && items.length === 0 && <li className="p-4 text-sm text-muted-foreground">{t("loading")}</li>}
+            {loading && items.length === 0 && <li className="p-4 text-sm text-muted-foreground"><LoadingLabel label={t("loading")} /></li>}
             {!loading && items.length === 0 && (
               <li className="p-4 text-sm text-muted-foreground">{t("none")}</li>
             )}

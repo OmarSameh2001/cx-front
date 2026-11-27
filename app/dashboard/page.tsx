@@ -7,6 +7,7 @@ import { FormService } from "@/services/form/form";
 import type { AssignedFormSummary, MyStatus } from "@/dto/form/form";
 import { showErrorToast } from "@/utils/toaster/toaster";
 import { useTranslations } from "next-intl";
+import { LoadingLabel } from "@/components/loading/loading-label";
 
 const formService = new FormService();
 
@@ -64,7 +65,7 @@ export default function DashboardPage() {
 
       {loading ? (
         <div className="rounded-lg bg-card text-card-foreground border border-border p-10 text-center text-sm text-muted-foreground">
-          {tc("loading")}
+          <LoadingLabel label={tc("loading")} />
         </div>
       ) : filtered.length === 0 ? (
         <div className="rounded-lg bg-card text-card-foreground border border-border p-10 text-center text-sm text-muted-foreground">

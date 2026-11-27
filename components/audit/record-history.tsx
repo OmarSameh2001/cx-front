@@ -9,6 +9,7 @@ import type { AuditEvent } from "@/dto/audit/audit";
 import { useTranslations } from "next-intl";
 import { formatLocale, translated } from "@/i18n/dynamic";
 import { useLocale } from "next-intl";
+import { LoadingLabel } from "@/components/loading/loading-label";
 
 const auditService = new AuditService();
 
@@ -113,7 +114,7 @@ export function RecordHistory({
       </button>
       {open && (
         <div className="border-t border-border px-3 py-3">
-          {!loaded && <p className="text-sm text-muted-foreground">{t("loading")}</p>}
+          {!loaded && <p className="text-sm text-muted-foreground"><LoadingLabel label={t("loading")} /></p>}
           {loaded && error && <p className="text-sm text-destructive">{error}</p>}
           {loaded && !error && items.length === 0 && (
             <p className="text-sm text-muted-foreground">{t("history.empty")}</p>

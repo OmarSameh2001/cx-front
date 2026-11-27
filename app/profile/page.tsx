@@ -10,6 +10,7 @@ import type {
   EmployeeRead,
   EmployeeUpdate,
 } from "@/dto/employee/employee";
+import { LoadingLabel } from "@/components/loading/loading-label";
 
 const employeeService = new EmployeeService();
 
@@ -109,7 +110,7 @@ export default function ProfilePage() {
     return (
       <div className="min-h-[60vh] flex items-center justify-center text-muted-foreground">
         <Loader2 className="animate-spin me-2" size={18} />
-        {t("loading")}
+        <LoadingLabel label={t("loading")} />
       </div>
     );
   }

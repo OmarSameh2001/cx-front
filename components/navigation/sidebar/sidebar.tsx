@@ -1,12 +1,13 @@
 "use client"
-import { BrainCircuit, Building, ChartColumn, ClipboardList, Form, History, LayoutDashboard, LogOut, UserCog, UserLock, UserRound, UserRoundCheck, UserRoundPlus, UserStar, Workflow } from "lucide-react";
+import { Building, ChartColumn, ClipboardList, Form, History, LayoutDashboard, Loader2, LogOut, UserCog, UserLock, UserRound, UserRoundCheck, UserStar, Workflow } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { Messages } from "@/i18n/messages";
 import { AuthService } from "@/services/auth/auth";
 import Link from "next/link";
 import { useAuth } from "@/app/_providers/auth-provider";
 import { useNavigationGuard } from "@/app/_providers/navigation-guard-provider";
-import { showWarningToast } from "@/utils/toaster/toaster";
+import { useState } from "react";
+import { showConfirmToast, showWarningToast } from "@/utils/toaster/toaster";
 import { ThemeToggle } from "../../theme-toggle/theme";
 import { NotificationBell } from "../../notifications/bell";
 import { LanguageSwitch } from "../../language-switch/language-switch";
@@ -46,8 +47,6 @@ const navItems: NavItem[] = [
         href: '#',//"/workflow",
         permission: "workflows",
     },
-    { label: "visionIntelligence", permission: "vision-intelligence", href: '#',//"/vision-intelligence",
-     icon: <BrainCircuit /> },
     { label: "organisation", permission: "organisations", href: "/organisation", icon: <Building /> },
     { label: "customers", permission: "customers", href: '#',//"/customers",
      icon: <UserStar /> },
@@ -66,13 +65,31 @@ export default function SideBar() {
     const hasPermission = (permission: string) =>
         isAdmin || Object.keys(permissions).some(k => k.startsWith(permission + ':'));
 
-    async function handleLogout() {
+    const [loggingOut, setLoggingOut] = useState(false);
+
+    function handleLogout() {
         if (isGuarded) {
             showWarningToast(t("examInProgress"));
             return;
         }
-        await authService.logout();
-        clearAuth();
+        if (loggingOut) return;
+        showConfirmToast({
+            title: t("logoutConfirmTitle"),
+            message: t("logoutConfirmBody"),
+            confirmText: t("logout"),
+            onConfirm: async () => {
+                setLoggingOut(true);
+                try {
+                    await authService.logout();
+                } catch {
+                    // the session ends here either way: the cookies are
+                    // the server's to clear, the saved user is ours
+                } finally {
+                    clearAuth();
+                    setLoggingOut(false);
+                }
+            },
+        });
     }
 
 
@@ -82,7 +99,7 @@ export default function SideBar() {
         // still cover it
         <div className="sticky top-0 z-40 flex h-screen flex-col justify-between border-e border-border bg-background text-foreground max-w-xs">
             <div className="px-1 sm:px-4 py-3 sm:py-6 flex flex-col justify-center items-center">
-                <Link href="/" className="flex flex-col sm:flex-row h-10 sm:w-32 gap-2 justify-center items-center rounded-lg bg-background/500 text-xs text-foreground">
+                <Link href="/" className="flex flex-col sm:flex-row h-10 sm:w-32 gap-2 justify-center items-center rounded-lg bg-background/500 text-xs text-foreground transition-colors hover:bg-accent">
                     <UserRound />
                     <span className="font-bold hidden sm:inline">{t("appName")}</span>
                     <span className="font-bold inline sm:hidden">{t("appShort")}</span>
@@ -96,11 +113,12 @@ export default function SideBar() {
                 )}
 
                 {!loading && user?.id && (<ul className="mt-6 space-y-1">
-                    {navItems.filter(item => !item.permission || hasPermission(item.permission)).map((item) =>
+                    {/* "#" items are modules not built yet (T0.3.2): hidden until their milestone ships */}
+                    {navItems.filter(item => item.href !== '#' && (!item.permission || hasPermission(item.permission))).map((item) =>
                         item.children ? (
                             <li key={item.label}>
                                 <details className="group [&_summary::-webkit-details-marker]:hidden">
-                                    <summary className="flex cursor-pointer items-center justify-between rounded-lg px-2 py-2">
+                                    <summary className="flex cursor-pointer items-center justify-between rounded-lg px-2 py-2 transition-colors hover:bg-accent">
                                         <span className="text-sm font-medium flex items-center gap-2">{item.icon}
                                             <span className="hidden sm:inline">{t(item.label)}</span></span>
                                         <span className="shrink-0 transition duration-300 group-open:-rotate-180">
@@ -114,7 +132,7 @@ export default function SideBar() {
                                             <li key={child.label}>
                                                 <Link
                                                     href={child.href}
-                                                    className="block rounded-lg px-6 py-2 text-sm font-medium"
+                                                    className="block rounded-lg px-6 py-2 text-sm font-medium transition-colors hover:bg-accent"
                                                 >
                                                     {t(child.label)}
                                                 </Link>
@@ -128,7 +146,7 @@ export default function SideBar() {
                                 <Link
                                     href={item.href}
                                     title={t(item.label)}
-                                    className="block rounded-lg px-2 py-2 text-sm font-medium flex items-center gap-2"
+                                    className="block rounded-lg px-2 py-2 text-sm font-medium flex items-center gap-2 transition-colors hover:bg-accent"
                                 >
                                     {item.icon} <span className="hidden sm:inline">{t(item.label)}</span>
                                 </Link>
@@ -140,8 +158,16 @@ export default function SideBar() {
                     <div className="px-1 sm:px-4 py-3 sm:py-6 border-t border-border">
                         <ul className="space-y-1">
                             <li>
-                                <button onClick={handleLogout} className="w-full block rounded-lg px-2 py-2 text-sm font-medium flex items-center gap-2 text-destructive">
-                                    <LogOut className="rtl:-scale-x-100" /> <span className="hidden sm:inline">{t("logout")}</span>
+                                <button
+                                    onClick={handleLogout}
+                                    disabled={loggingOut}
+                                    aria-busy={loggingOut}
+                                    className="w-full cursor-pointer rounded-lg px-2 py-2 text-sm font-medium flex items-center gap-2 text-destructive transition-colors hover:bg-destructive/10 disabled:cursor-not-allowed disabled:opacity-70"
+                                >
+                                    {loggingOut
+                                        ? <Loader2 className="animate-spin" aria-hidden="true" />
+                                        : <LogOut className="rtl:-scale-x-100" />}
+                                    <span className="hidden sm:inline">{loggingOut ? t("loggingOut") : t("logout")}</span>
                                 </button>
                             </li>
                         </ul>
@@ -151,15 +177,17 @@ export default function SideBar() {
                     <div className="px-1 sm:px-4 py-3 sm:py-6 border-t border-border">
                         <ul className="space-y-1">
                             <li>
-                                <Link href="/login" className="block rounded-lg px-2 py-2 text-sm font-medium flex items-center gap-2">
+                                <Link href="/login" className="block rounded-lg px-2 py-2 text-sm font-medium flex items-center gap-2 transition-colors hover:bg-accent">
                                     <UserRoundCheck /> <span className="hidden sm:inline">{t("login")}</span>
                                 </Link>
                             </li>
+                            {/* No self sign-up (accounts are made by an admin) and no
+                                /register page, so the link went nowhere.
                             <li>
-                                <Link href="/register" className="block rounded-lg px-2 py-2 text-sm font-medium flex items-center gap-2">
+                                <Link href="/register" className="block rounded-lg px-2 py-2 text-sm font-medium flex items-center gap-2 transition-colors hover:bg-accent">
                                     <UserRoundPlus /> <span className="hidden sm:inline">{t("register")}</span>
                                 </Link>
-                            </li>
+                            </li> */}
                         </ul>
                     </div>
                 )}

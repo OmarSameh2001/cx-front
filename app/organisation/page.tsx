@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { X, ChevronRight, ChevronDown, Building2 } from "lucide-react";
+import { X, ChevronRight, ChevronDown, Building2, Loader2 } from "lucide-react";
 import Table from "@/components/table/table";
 import { OrganisationService } from "@/services/organisation/organisation";
 import { RecordHistory } from "@/components/audit/record-history";
@@ -15,6 +15,9 @@ import {
   showErrorToast,
   showSuccessToast,
   showConfirmToast,
+  showLoadingToast,
+  showLoadingSuccess,
+  showLoadingError,
 } from "@/utils/toaster/toaster";
 import type {
   OrganisationCreate,
@@ -212,13 +215,14 @@ export default function OrganisationPage() {
       confirmText: tc("delete"),
       cancelText: tc("cancel"),
       onConfirm: async () => {
+        const toastId = showLoadingToast(tc("deleting"));
         try {
           await orgService.remove(id);
-          showSuccessToast(t("orgDeleted"));
+          showLoadingSuccess(toastId, t("orgDeleted"));
           if (selectedOrg?.id === id) setSelectedOrg(null);
           fetchOrgs();
         } catch {
-          showErrorToast(t("orgDeleteFailed"));
+          showLoadingError(toastId, t("orgDeleteFailed"));
         }
       },
     });
@@ -283,12 +287,13 @@ export default function OrganisationPage() {
       cancelText: tc("cancel"),
       onConfirm: async () => {
         if (!selectedOrg) return;
+        const toastId = showLoadingToast(tc("deleting"));
         try {
           await unitService.remove(id, selectedOrg.id);
-          showSuccessToast(t("unitDeleted"));
+          showLoadingSuccess(toastId, t("unitDeleted"));
           fetchUnits();
         } catch {
-          showErrorToast(t("unitDeleteFailed"));
+          showLoadingError(toastId, t("unitDeleteFailed"));
         }
       },
     });
@@ -612,7 +617,7 @@ function UnitTreeNode({
         <button
           onClick={() => setOpen((v) => !v)}
           aria-label={t("expand")}
-          className="shrink-0 w-4 h-4 flex items-center justify-center text-gray-400"
+          className="shrink-0 w-4 h-4 flex items-center justify-center text-gray-400 transition-colors hover:text-foreground"
         >
           {hasChildren ? (
             open ? <ChevronDown size={12} /> : <ChevronRight size={12} className="rtl:-scale-x-100" />
@@ -917,15 +922,17 @@ function ModalActions({
     <div className="flex justify-end gap-2 pt-1">
       <button
         onClick={onCancel}
-        className="px-4 py-2 rounded border border-gray-300 dark:border-gray-600 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700"
+        disabled={submitting}
+        className="px-4 py-2 rounded border border-gray-300 dark:border-gray-600 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 disabled:cursor-not-allowed disabled:opacity-50"
       >
         {tc("cancel")}
       </button>
       <button
         onClick={onSubmit}
         disabled={submitting}
-        className="px-4 py-2 rounded bg-blue-700 text-white text-sm hover:bg-blue-800 disabled:opacity-50"
+        className="inline-flex items-center gap-2 px-4 py-2 rounded bg-blue-700 text-white text-sm hover:bg-blue-800 disabled:opacity-50"
       >
+        {submitting && <Loader2 size={16} className="animate-spin" aria-hidden="true" />}
         {submitting ? tc("saving") : submitLabel}
       </button>
     </div>

@@ -137,38 +137,6 @@ interface ConfirmToastOptions {
   onCancel?: () => void;
   confirmText?: string;
   cancelText?: string;
-  tableName?: string;
-}
-
-function destructHandler(table: string) {
-  switch (table.toLowerCase()) {
-    case "insurers":
-      return (
-        <p className="text-sm text-red-500 opacity-90 mt-1">
-          Deleting this insurer will also delete its products, and may cause issues to qoutes that depend on this products.
-        </p>
-      );
-    case "products":
-      return (
-        <p className="text-sm text-red-500 opacity-90 mt-1">
-          Deleting this product will also delete all qoutes associated with it.
-        </p>
-      );
-    case "qoutes":
-      return (
-        <p className="text-sm text-red-500 opacity-90 mt-1">
-          Deleting this qoute will also delete all claculations associated with it.
-        </p>
-    )
-    case "clients":
-      return (
-        <p className="text-sm text-red-500 opacity-90 mt-1">
-          Deleting this client will also delete all qoutes associated with him.
-        </p>
-    )
-    default:
-      return null;
-  }
 }
 
 export const showConfirmToast = ({
@@ -178,7 +146,6 @@ export const showConfirmToast = ({
   onCancel,
   confirmText,
   cancelText,
-  tableName,
 }: ConfirmToastOptions): string => {
   const toastId = toast.custom(
     (t) => (
@@ -190,11 +157,10 @@ export const showConfirmToast = ({
         <div>
           <p className="font-semibold text-sm">{title ?? <Word k="confirmTitle" />}</p>
           <p className="text-sm opacity-90 mt-1">{message ?? <Word k="confirmMessage" />}</p>
-          {tableName && destructHandler(tableName)}
         </div>
         <div className="flex gap-2 justify-end">
           <button
-            className="px-4 py-2 rounded-md text-sm font-medium bg-gray-200 dark:bg-gray-900 transition-colors cursor-pointer text-black dark:text-white"
+            className="px-4 py-2 rounded-md text-sm font-medium border border-border bg-background text-foreground transition-colors cursor-pointer hover:bg-accent"
             onClick={() => {
               toast.dismiss(toastId);
               onCancel?.();
@@ -203,7 +169,7 @@ export const showConfirmToast = ({
             {cancelText ?? <Word k="cancel" />}
           </button>
           <button
-            className="px-4 py-2 rounded-md text-sm font-medium bg-gray-200 dark:bg-gray-900 transition-colors cursor-pointer text-black dark:text-white"
+            className="px-4 py-2 rounded-md text-sm font-medium bg-primary text-primary-foreground transition-colors cursor-pointer hover:bg-primary/90"
             onClick={() => {
               toast.dismiss(toastId);
               onConfirm?.();

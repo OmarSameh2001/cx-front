@@ -15,6 +15,7 @@ import {
   type AuditQuery,
   type Severity,
 } from "@/dto/audit/audit";
+import { LoadingLabel } from "@/components/loading/loading-label";
 
 const auditService = new AuditService();
 const PAGE_SIZE = 50;
@@ -344,7 +345,7 @@ export default function AuditPage() {
             </thead>
             <tbody>
               {loading && items.length === 0 && (
-                <tr><td colSpan={7} className="p-6 text-center text-muted-foreground">{t("loading")}</td></tr>
+                <tr><td colSpan={7} className="p-6 text-center text-muted-foreground"><LoadingLabel label={t("loading")} /></td></tr>
               )}
               {!loading && items.length === 0 && (
                 <tr><td colSpan={7} className="p-6 text-center text-muted-foreground">{t("empty")}</td></tr>

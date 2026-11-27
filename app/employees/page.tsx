@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { X } from "lucide-react";
+import { Loader2, X } from "lucide-react";
 import Table from "@/components/table/table";
 import { RecordHistory } from "@/components/audit/record-history";
 import { UnitsMultiSelect } from "@/components/units-multi-select";
@@ -17,6 +17,9 @@ import {
   showConfirmToast,
   showSuccessToast,
   showErrorToast,
+  showLoadingToast,
+  showLoadingSuccess,
+  showLoadingError,
 } from "@/utils/toaster/toaster";
 import { useTranslations } from "next-intl";
 import { HttpError } from "@/services/http";
@@ -205,12 +208,14 @@ export default function EmployeesPage() {
       confirmText: tc("delete"),
       cancelText: tc("cancel"),
       onConfirm: async () => {
+        // the toast turns into the result, so a slow delete never looks ignored
+        const toastId = showLoadingToast(tc("deleting"));
         try {
           await employeeService.remove(id);
-          showSuccessToast(t("deleted"));
+          showLoadingSuccess(toastId, t("deleted"));
           fetchEmployees();
         } catch {
-          showErrorToast(t("deleteFailed"));
+          showLoadingError(toastId, t("deleteFailed"));
         }
       },
     });
@@ -325,15 +330,17 @@ export default function EmployeesPage() {
             <div className="flex justify-end gap-2 pt-1">
               <button
                 onClick={() => setAssignUnitsOpen(false)}
-                className="px-4 py-2 rounded border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 text-sm hover:bg-gray-50 dark:hover:bg-gray-700"
+                disabled={assignUnitsSaving}
+                className="px-4 py-2 rounded border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 text-sm hover:bg-gray-50 dark:hover:bg-gray-700 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {tc("cancel")}
               </button>
               <button
                 onClick={handleSaveAssignedUnits}
                 disabled={assignUnitsSaving}
-                className="px-4 py-2 rounded bg-blue-700 text-white text-sm hover:bg-blue-800 disabled:opacity-50"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded bg-blue-700 text-white text-sm hover:bg-blue-800 disabled:opacity-50"
               >
+                {assignUnitsSaving && <Loader2 size={16} className="animate-spin" aria-hidden="true" />}
                 {assignUnitsSaving ? tc("saving") : tc("save")}
               </button>
             </div>
@@ -507,15 +514,17 @@ function EmployeeForm({
       <div className="flex justify-end gap-2 pt-1">
         <button
           onClick={onCancel}
-          className="px-4 py-2 rounded border border-gray-300 dark:border-gray-600 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700"
+          disabled={submitting}
+          className="px-4 py-2 rounded border border-gray-300 dark:border-gray-600 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {tc("cancel")}
         </button>
         <button
           onClick={onSubmit}
           disabled={submitting}
-          className="px-4 py-2 rounded bg-blue-700 text-white text-sm hover:bg-blue-800 disabled:opacity-50"
+          className="inline-flex items-center gap-2 px-4 py-2 rounded bg-blue-700 text-white text-sm hover:bg-blue-800 disabled:opacity-50"
         >
+          {submitting && <Loader2 size={16} className="animate-spin" aria-hidden="true" />}
           {submitting ? tc("saving") : submitLabel}
         </button>
       </div>

@@ -13,6 +13,9 @@
   "roles": "Roles",
   "audit": "Audit log",
   "logout": "Logout",
+  "logoutConfirmTitle": "Log out?",
+  "logoutConfirmBody": "You will need to sign in again to use the app.",
+  "loggingOut": "Logging out...",
   "login": "Login",
   "register": "Register",
   "examInProgress": "You cannot leave the exam while it is in progress."

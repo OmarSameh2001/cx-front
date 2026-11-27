@@ -8,6 +8,7 @@ import { TableActionIcon } from "./parts/action";
 import { useAuth } from "@/app/_providers/auth-provider";
 import { PermissionGate } from "@/components/protection/authorization";
 import { useTranslations } from "next-intl";
+import { LoadingLabel } from "@/components/loading/loading-label";
 
 function ColumnHeader({
   columns,
@@ -164,7 +165,7 @@ function Table({
                     colSpan={columns.length}
                   >
                     {/* <LoadingPage height="h-16" width="w-16" /> */}
-                    {t("loading")}
+                    <LoadingLabel label={t("loading")} />
                   </td>
                 </tr>
               </tbody>

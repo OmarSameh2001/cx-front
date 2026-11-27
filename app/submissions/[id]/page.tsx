@@ -13,6 +13,7 @@ import FileAnswerView from "@/components/file/file-answer-view";
 import { isFileAnswer } from "@/dto/file/file";
 import { useLocale, useTranslations } from "next-intl";
 import { formatLocale, translated } from "@/i18n/dynamic";
+import { LoadingLabel } from "@/components/loading/loading-label";
 
 const submissionService = new SubmissionService();
 
@@ -60,7 +61,7 @@ export default function SubmissionDetailPage({
   if (loading) {
     return (
       <div className="flex-1 min-h-screen bg-muted/40 flex items-center justify-center text-sm text-muted-foreground">
-        {tc("loading")}
+        <LoadingLabel label={tc("loading")} />
       </div>
     );
   }

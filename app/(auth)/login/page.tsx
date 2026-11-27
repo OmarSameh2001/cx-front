@@ -8,6 +8,7 @@ import { adoptAccountLocale } from "@/i18n/client";
 import { AuthService } from "@/services/auth/auth";
 import { HttpError } from "@/services/http";
 import { AuthValidator, ValidationKey } from "@/utils/validator/auth";
+import { Loader2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
@@ -25,6 +26,7 @@ export default function LoginForm() {
     const [emailError, setEmailError] = useState<ValidationKey | undefined>();
     const [passwordError, setPasswordError] = useState<ValidationKey | undefined>();
     const [serverError, setServerError] = useState<string | undefined>();
+    const [submitting, setSubmitting] = useState(false);
 
     // coming back from Google / Microsoft with an error (?sso_error=...)
     const ssoCode = useSearchParams().get("sso_error");
@@ -44,7 +46,9 @@ export default function LoginForm() {
         if (eErr || pErr) showErrorToast(t('fixInputs'));
         if (eErr || pErr) return;
 
+        if (submitting) return;
         setServerError(undefined);
+        setSubmitting(true);
 
         try {
             const response = await authService.employeeLogin(email, password);
@@ -57,6 +61,9 @@ export default function LoginForm() {
             const message = err instanceof HttpError && err.status === 429 ? t('tooManyAttempts') : t('invalidCredentials');
             showErrorToast(message)
             setServerError(message);
+            // only on failure: on success the page leaves, and a re-enabled
+            // button would invite a second sign-in meanwhile
+            setSubmitting(false);
         }
     }
 
@@ -127,9 +134,12 @@ export default function LoginForm() {
                 <div className="mt-6 flex items-center justify-end gap-x-6 border-b border-border pb-6">
                     <button
                         type="submit"
-                        className="rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                        disabled={submitting}
+                        aria-busy={submitting}
+                        className="inline-flex cursor-pointer items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-70"
                     >
-                        {t('login')}
+                        {submitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+                        {submitting ? t('signingIn') : t('login')}
                     </button>
                 </div>
 

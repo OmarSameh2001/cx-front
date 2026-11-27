@@ -57,6 +57,9 @@ import {
   showInfoToast,
   showSuccessToast,
   showWarningToast,
+  showLoadingToast,
+  showLoadingSuccess,
+  showLoadingError,
 } from "@/utils/toaster/toaster";
 import {
   hasBranching,
@@ -71,6 +74,7 @@ import { RecordHistory } from "@/components/audit/record-history";
 import { canReviewForm } from "@/utils/form/access";
 import { useTranslations } from "next-intl";
 import { useBranchLabels } from "@/utils/form/use-branch-labels";
+import { LoadingLabel } from "@/components/loading/loading-label";
 
 const formService = new FormService();
 const lookupService = new LookupService();
@@ -657,12 +661,13 @@ export default function FormEditPage({
       cancelText: t("cancel"),
       onConfirm: async () => {
         setBusy(true);
+        const toastId = showLoadingToast(tc("working"));
         try {
           const updated = await formService.revokePublicToken(form.id);
           setForm(updated);
-          showSuccessToast(t("linkRevoked"));
+          showLoadingSuccess(toastId, t("linkRevoked"));
         } catch (e) {
-          showErrorToast(e instanceof Error ? e.message : t("failed"));
+          showLoadingError(toastId, e instanceof Error ? e.message : t("failed"));
         } finally {
           setBusy(false);
         }
@@ -694,7 +699,7 @@ export default function FormEditPage({
 
         {loading ? (
           <div className="rounded-lg bg-card border border-border p-10 text-center text-sm text-muted-foreground">
-            {tc("loading")}
+            <LoadingLabel label={tc("loading")} />
           </div>
         ) : forbidden ? (
           <AccessDenied />
