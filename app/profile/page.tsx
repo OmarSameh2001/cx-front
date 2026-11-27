@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Pencil, Save, X, Loader2 } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { useAuth } from "@/app/_providers/auth-provider";
+import { SignInMethods } from "@/components/auth/sign-in-methods";
 import { EmployeeService } from "@/services/employee/employee";
 import type {
   EmployeeRead,
@@ -20,17 +22,19 @@ type FieldKey =
   | "dob"
   | "gender";
 
-const FIELDS: { key: FieldKey; label: string; type: string }[] = [
-  { key: "first_name", label: "First Name", type: "text" },
-  { key: "last_name", label: "Last Name", type: "text" },
-  { key: "username", label: "Username", type: "text" },
-  { key: "email", label: "Email", type: "email" },
-  { key: "phone", label: "Phone", type: "tel" },
-  { key: "dob", label: "Date of Birth", type: "date" },
-  { key: "gender", label: "Gender", type: "text" },
+const FIELDS: { key: FieldKey; type: string }[] = [
+  { key: "first_name", type: "text" },
+  { key: "last_name", type: "text" },
+  { key: "username", type: "text" },
+  { key: "email", type: "email" },
+  { key: "phone", type: "tel" },
+  { key: "dob", type: "date" },
+  { key: "gender", type: "text" },
 ];
 
 export default function ProfilePage() {
+  const t = useTranslations("profile");
+  const tc = useTranslations("common");
   const { user, loading: authLoading } = useAuth();
 
   const [employee, setEmployee] = useState<EmployeeRead | null>(null);
@@ -50,11 +54,11 @@ export default function ProfilePage() {
       setEmployee(data);
       setForm(toFormValues(data));
     } catch {
-      setError("Failed to load your profile.");
+      setError(t("loadFailed"));
     } finally {
       setLoading(false);
     }
-  }, [user?.id]);
+  }, [user?.id, t]);
 
   useEffect(() => {
     if (!authLoading) fetchProfile();
@@ -95,7 +99,7 @@ export default function ProfilePage() {
       setSavedFlash(true);
       setTimeout(() => setSavedFlash(false), 2200);
     } catch {
-      setError("Failed to save changes.");
+      setError(t("saveFailed"));
     } finally {
       setSaving(false);
     }
@@ -104,8 +108,8 @@ export default function ProfilePage() {
   if (authLoading || loading) {
     return (
       <div className="min-h-[60vh] flex items-center justify-center text-muted-foreground">
-        <Loader2 className="animate-spin mr-2" size={18} />
-        Loading profile...
+        <Loader2 className="animate-spin me-2" size={18} />
+        {t("loading")}
       </div>
     );
   }
@@ -114,7 +118,7 @@ export default function ProfilePage() {
     return (
       <div className="min-h-[60vh] flex items-center justify-center px-4">
         <p className="text-destructive text-sm text-center">
-          {error ?? "Profile unavailable."}
+          {error ?? t("unavailable")}
         </p>
       </div>
     );
@@ -140,7 +144,7 @@ export default function ProfilePage() {
                 </p>
                 <div className="mt-2 flex flex-wrap gap-2">
                   <Badge tone={employee.is_active ? "success" : "muted"}>
-                    {employee.is_active ? "Active" : "Inactive"}
+                    {employee.is_active ? tc("active") : tc("inactive")}
                   </Badge>
                   {user?.role && <Badge tone="primary">{user.role}</Badge>}
                 </div>
@@ -152,7 +156,7 @@ export default function ProfilePage() {
                     className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 rounded-md bg-primary text-primary-foreground text-sm font-medium hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-ring"
                   >
                     <Pencil size={16} />
-                    Edit
+                    {tc("edit")}
                   </button>
                 ) : (
                   <div className="flex gap-2">
@@ -162,7 +166,7 @@ export default function ProfilePage() {
                       className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1 px-3 py-2 rounded-md border border-border bg-secondary text-secondary-foreground text-sm hover:bg-muted disabled:opacity-50"
                     >
                       <X size={16} />
-                      Cancel
+                      {tc("cancel")}
                     </button>
                     <button
                       onClick={handleSave}
@@ -174,7 +178,7 @@ export default function ProfilePage() {
                       ) : (
                         <Save size={16} />
                       )}
-                      {saving ? "Saving" : "Save"}
+                      {saving ? t("saving") : tc("save")}
                     </button>
                   </div>
                 )}
@@ -194,7 +198,7 @@ export default function ProfilePage() {
         )}
         {savedFlash && (
           <p className="mt-4 text-sm text-success bg-success/10 border border-success/30 rounded-md px-3 py-2">
-            Profile updated.
+            {t("saved")}
           </p>
         )}
 
@@ -202,12 +206,10 @@ export default function ProfilePage() {
         <section className="mt-5 rounded-xl border border-border bg-card text-card-foreground shadow-sm">
           <header className="px-4 sm:px-6 py-4 border-b border-border">
             <h2 className="text-base sm:text-lg font-semibold">
-              Personal Information
+              {t("personalInfo")}
             </h2>
             <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-              {editing
-                ? "Update your details and save."
-                : "Your saved profile details."}
+              {editing ? t("editHint") : t("viewHint")}
             </p>
           </header>
 
@@ -215,7 +217,7 @@ export default function ProfilePage() {
             {FIELDS.map((f) => (
               <FieldRow
                 key={f.key}
-                label={f.label}
+                label={t(`fields.${f.key}`)}
                 editing={editing}
                 value={(form[f.key] as string | null | undefined) ?? ""}
                 displayValue={
@@ -228,16 +230,18 @@ export default function ProfilePage() {
           </div>
         </section>
 
+        <SignInMethods />
+
         {/* Mobile sticky action bar while editing */}
         {editing && (
-          <div className="sm:hidden sticky bottom-0 left-0 right-0 mt-6 -mx-4 px-4 py-3 bg-background/95 backdrop-blur border-t border-border flex gap-2">
+          <div className="sm:hidden sticky bottom-0 inset-x-0 mt-6 -mx-4 px-4 py-3 bg-background/95 backdrop-blur border-t border-border flex gap-2">
             <button
               onClick={cancelEdit}
               disabled={saving}
               className="flex-1 inline-flex items-center justify-center gap-1 px-3 py-2 rounded-md border border-border bg-secondary text-secondary-foreground text-sm hover:bg-muted disabled:opacity-50"
             >
               <X size={16} />
-              Cancel
+              {tc("cancel")}
             </button>
             <button
               onClick={handleSave}
@@ -249,7 +253,7 @@ export default function ProfilePage() {
               ) : (
                 <Save size={16} />
               )}
-              {saving ? "Saving" : "Save"}
+              {saving ? t("saving") : tc("save")}
             </button>
           </div>
         )}
@@ -273,6 +277,7 @@ function FieldRow({
   editing: boolean;
   onChange: (v: string) => void;
 }) {
+  const t = useTranslations("profile");
   return (
     <div>
       <label className="block text-xs font-medium uppercase tracking-wide text-muted-foreground mb-1">
@@ -288,7 +293,7 @@ function FieldRow({
       ) : (
         <p className="text-sm text-foreground py-2 break-words min-h-[2.25rem]">
           {displayValue || (
-            <span className="text-muted-foreground italic">Not set</span>
+            <span className="text-muted-foreground italic">{t("notSet")}</span>
           )}
         </p>
       )}

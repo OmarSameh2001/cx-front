@@ -17,6 +17,7 @@ import {
   Upload,
   BarChart3,
 } from "lucide-react";
+import { useTranslations } from "next-intl";
 import {
   FIELD_TYPE_LABELS,
   withDefaultsForType,
@@ -91,19 +92,21 @@ function RightAnswerInput({
   /** Option being edited: the answer still stores its old text until blur. */
   renaming?: OptionRename | null;
 }) {
+  const t = useTranslations("builder");
+  const tc = useTranslations("common");
   if (field.type === "boolean") {
     const value = field.right_answer ?? "";
     return (
       <label className="flex flex-col gap-1">
-        <span className="text-xs text-muted-foreground">Correct answer</span>
+        <span className="text-xs text-muted-foreground">{t("correctAnswer")}</span>
         <select
           value={value}
           onChange={(e) => onChange({ right_answer: e.target.value || undefined })}
           className="px-3 py-2 rounded-md border border-border bg-background text-sm text-foreground outline-none focus:border-primary"
         >
           <option value="">—</option>
-          <option value="true">Yes</option>
-          <option value="false">No</option>
+          <option value="true">{tc("yes")}</option>
+          <option value="false">{tc("no")}</option>
         </select>
       </label>
     );
@@ -114,7 +117,7 @@ function RightAnswerInput({
       renaming && field.right_answer === renaming.from ? renaming.to : field.right_answer ?? "";
     return (
       <label className="flex flex-col gap-1">
-        <span className="text-xs text-muted-foreground">Correct answer</span>
+        <span className="text-xs text-muted-foreground">{t("correctAnswer")}</span>
         <select
           value={value}
           onChange={(e) => onChange({ right_answer: e.target.value || undefined })}
@@ -150,7 +153,7 @@ function RightAnswerInput({
     return (
       <div className="flex flex-col gap-1">
         <span className="text-xs text-muted-foreground">
-          Correct answers (any of)
+          {t("correctAnswers")}
         </span>
         <div className="flex flex-wrap gap-1">
           {options.map((o, i) => (
@@ -175,17 +178,16 @@ function RightAnswerInput({
   if (field.type === "text") {
     return (
       <label className="flex flex-col gap-1 sm:col-span-2">
-        <span className="text-xs text-muted-foreground">Reference answer</span>
+        <span className="text-xs text-muted-foreground">{t("referenceAnswer")}</span>
         <textarea
           value={field.right_answer ?? ""}
           onChange={(e) => onChange({ right_answer: e.target.value || undefined })}
           rows={2}
-          placeholder="A model answer to score responses against"
+          placeholder={t("referencePlaceholder")}
           className="px-3 py-2 rounded-md border border-border bg-background text-sm text-foreground outline-none focus:border-primary resize-y"
         />
         <span className="text-xs text-muted-foreground">
-          Answers earn partial credit by how close they are to this in wording
-          and meaning (English). Leave empty to not grade this question.
+          {t("referenceHint")}
         </span>
       </label>
     );
@@ -254,6 +256,8 @@ export default function FieldCard({
   branchTargets,
   branchDisabledReason,
 }: Props) {
+  const t = useTranslations("builder");
+  const tt = t;
   const [typeMenuOpen, setTypeMenuOpen] = useState(false);
   const [renaming, setRenaming] = useState<OptionRename | null>(null);
 
@@ -297,7 +301,7 @@ export default function FieldCard({
         "relative rounded-lg bg-card text-card-foreground border shadow-sm",
         "transition-shadow",
         isActive
-          ? "border-l-4 border-l-primary shadow-md"
+          ? "border-s-4 border-s-primary shadow-md"
           : "border-border hover:shadow-md",
       ].join(" ")}
     >
@@ -306,7 +310,7 @@ export default function FieldCard({
         type="button"
         {...attributes}
         {...listeners}
-        aria-label="Drag to reorder"
+        aria-label={t("dragToReorder")}
         className="absolute top-1 left-1/2 -translate-x-1/2 text-muted-foreground hover:text-foreground cursor-grab active:cursor-grabbing p-1"
       >
         <GripVertical className="h-4 w-4 rotate-90" />
@@ -320,7 +324,8 @@ export default function FieldCard({
               type="text"
               value={field.question}
               onChange={(e) => onChange({ question: e.target.value })}
-              placeholder="Question"
+              placeholder={t("question")}
+              aria-label={t("question")}
               className="w-full bg-muted/40 hover:bg-muted/60 focus:bg-transparent border-b border-transparent focus:border-primary outline-none px-3 py-2 text-base text-foreground rounded-t-md transition"
             />
             {(isActive || field.help_text) && (
@@ -328,7 +333,8 @@ export default function FieldCard({
                 type="text"
                 value={field.help_text ?? ""}
                 onChange={(e) => onChange({ help_text: e.target.value })}
-                placeholder="Description (optional)"
+                placeholder={t("descriptionOptional")}
+                aria-label={t("descriptionOptional")}
                 className="w-full bg-transparent border-b border-border focus:border-primary outline-none px-3 py-1 text-xs text-muted-foreground"
               />
             )}
@@ -346,8 +352,8 @@ export default function FieldCard({
               className="flex items-center gap-2 px-3 py-2 rounded-md border border-border bg-background hover:bg-muted/60 text-sm text-foreground min-w-[180px] disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:bg-background"
             >
               <TypeIcon className="h-4 w-4 text-muted-foreground" />
-              <span className="flex-1 text-left">
-                {FIELD_TYPE_LABELS[field.type]}
+              <span className="flex-1 text-start">
+                {t(`fieldType.${field.type}`)}
               </span>
             </button>
             {typeMenuOpen && (
@@ -356,7 +362,7 @@ export default function FieldCard({
                   className="fixed inset-0 z-10"
                   onClick={() => setTypeMenuOpen(false)}
                 />
-                <ul className="absolute right-0 top-full mt-1 z-20 w-56 rounded-md border border-border bg-popover text-popover-foreground shadow-lg overflow-hidden">
+                <ul className="absolute end-0 top-full mt-1 z-20 w-56 rounded-md border border-border bg-popover text-popover-foreground shadow-lg overflow-hidden">
                   {(Object.keys(FIELD_TYPE_LABELS) as FieldType[]).map((t) => {
                     const Icon = TYPE_ICONS[t];
                     return (
@@ -368,14 +374,14 @@ export default function FieldCard({
                             handleTypeChange(t);
                           }}
                           className={[
-                            "flex items-center gap-2 w-full px-3 py-2 text-sm text-left hover:bg-accent hover:text-accent-foreground",
+                            "flex items-center gap-2 w-full px-3 py-2 text-sm text-start hover:bg-accent hover:text-accent-foreground",
                             t === field.type
                               ? "bg-accent/60 text-accent-foreground"
                               : "",
                           ].join(" ")}
                         >
                           <Icon className="h-4 w-4 text-muted-foreground" />
-                          {FIELD_TYPE_LABELS[t]}
+                          {tt(`fieldType.${t}`)}
                         </button>
                       </li>
                     );
@@ -389,7 +395,7 @@ export default function FieldCard({
         {/* Options, grading and branching are structure: frozen when locked */}
         <fieldset disabled={locked} className="min-w-0 flex flex-col gap-4">
           {/* Body */}
-          <div className="pl-1">
+          <div className="ps-1">
             <FieldBody
               field={field}
               onChange={onChange}
@@ -402,13 +408,13 @@ export default function FieldCard({
           {isAutoGradable(field.type) && isExam && (
             <div className="flex flex-col gap-2 pt-3 border-t border-border">
               <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-                Grading
+                {t("grading")}
               </span>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <RightAnswerInput field={field} onChange={onChange} renaming={renaming} />
                 <label className="flex flex-col gap-1">
                   <span className="text-xs text-muted-foreground">
-                    {scoringMode === "percentage" ? "Score %" : "Score weight"}
+                    {scoringMode === "percentage" ? t("scorePercent") : t("scoreWeight")}
                   </span>
                   {scoringMode === "percentage" ? (
                     <div className="flex items-center gap-1">
@@ -462,7 +468,7 @@ export default function FieldCard({
                 e.stopPropagation();
                 onDuplicate();
               }}
-              aria-label="Duplicate"
+              aria-label={t("duplicate")}
               className="p-2 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/60"
             >
               <Copy className="h-4 w-4" />
@@ -476,7 +482,7 @@ export default function FieldCard({
                   e.stopPropagation();
                   onDelete();
                 }}
-                aria-label="Delete"
+                aria-label={t("delete")}
                 className="p-2 rounded-md text-muted-foreground hover:text-destructive hover:bg-muted/60"
               >
                 <Trash2 className="h-4 w-4" />
@@ -490,7 +496,7 @@ export default function FieldCard({
               auto-submit with blanks, which simply score 0 */}
           {!isExam && (
             <label className="flex items-center gap-2 cursor-pointer select-none">
-              <span className="text-sm text-foreground">Required</span>
+              <span className="text-sm text-foreground">{t("required")}</span>
               <span
                 className={[
                   "relative inline-flex h-5 w-9 rounded-full transition-colors",
@@ -508,7 +514,7 @@ export default function FieldCard({
                 <span
                   className={[
                     "absolute top-0.5 h-4 w-4 rounded-full bg-background shadow transition-transform",
-                    field.is_required ? "translate-x-4" : "translate-x-0.5",
+                    field.is_required ? "translate-x-4 rtl:-translate-x-4" : "translate-x-0.5 rtl:-translate-x-0.5",
                   ].join(" ")}
                 />
               </span>

@@ -1,0 +1,41 @@
+{
+  "title": "Submissions",
+  "formTitle": "{form} — Submissions",
+  "mine": "My Submissions",
+  "columns": {
+    "submitter": "Submitter",
+    "status": "Status",
+    "attempt": "Attempt",
+    "score": "Score",
+    "started": "Started",
+    "submitted": "Submitted",
+    "formNumber": "Form #"
+  },
+  "allStatuses": "All statuses",
+  "status": {
+    "in_progress": "In progress",
+    "submitted": "Submitted",
+    "late": "Late",
+    "expired": "Expired"
+  },
+  "loadFailed": "Failed to load submissions",
+  "loadMineFailed": "Could not load submissions",
+  "backToForm": "Back to form",
+  "searchSubmitter": "Search submitter...",
+  "loadDetailFailed": "Could not load",
+  "notFound": "Submission not found.",
+  "backToMine": "Back to my submissions",
+  "heading": "Submission #{id}",
+  "attemptNumber": "Attempt #{number}",
+  "startedAt": "Started: {date}",
+  "submittedAt": "Submitted: {date}",
+  "scoreLine": "Score: {score}",
+  "notRevealed": "Results will be available once your reviewer publishes them.",
+  "question": "Question {number}",
+  "skipped": "Not shown to the respondent (skipped by branching).",
+  "yourAnswer": "Your answer:",
+  "referenceAnswer": "Reference answer",
+  "correctAnswer": "Correct answer",
+  "correct": "Correct",
+  "incorrect": "Incorrect"
+}

@@ -8,22 +8,25 @@ import { FormService } from "@/services/form/form";
 import { useAuth } from "@/app/_providers/auth-provider";
 import type { FormSummary } from "@/dto/form/form";
 import { canReviewForm, canViewForm, type Viewer } from "@/utils/form/access";
+import { useTranslations } from "next-intl";
+import { translated } from "@/i18n/dynamic";
 
 const formService = new FormService();
 
 type ScopeFilter = "all" | "mine" | "my_units";
 type StatusFilter = "all" | "active" | "inactive" | "archived";
 
-const COLUMNS = [
-  { key: "id", name: "#", type: "text" },
-  { key: "name", name: "Name", type: "text" },
-  { key: "type", name: "Type", type: "text" },
-  { key: "submitter_type_display", name: "Submitters", type: "text" },
-  { key: "status_display", name: "Status", type: "status" },
-  { key: "created_at", name: "Created", type: "date" },
-];
-
 export default function FormListPage() {
+  const t = useTranslations("forms");
+  const tc = useTranslations("common");
+  const COLUMNS = [
+    { key: "id", name: "#", type: "text" },
+    { key: "name", name: t("columns.name"), type: "text" },
+    { key: "type_display", name: t("columns.type"), type: "text" },
+    { key: "submitter_type_display", name: t("columns.submitters"), type: "text" },
+    { key: "status_display", name: t("columns.status"), type: "status" },
+    { key: "created_at", name: t("columns.created"), type: "date" },
+  ];
   const { user, isAdmin, permissions } = useAuth();
   const router = useRouter();
   const viewer: Viewer = { userId: user?.id, isAdmin, permissions };
@@ -107,13 +110,13 @@ export default function FormListPage() {
         setTotal(entry.total);
       } catch {
         if (thisReq !== reqId.current) return;
-        setError("Failed to load forms.");
+        setError(t("loadFailed"));
       } finally {
         if (thisReq !== reqId.current) return;
         setLoading(false);
       }
     },
-    [user]
+    [user, t]
   );
 
   useEffect(() => {
@@ -136,10 +139,11 @@ export default function FormListPage() {
     () =>
       items.map((form) => ({
         ...form,
-        submitter_type_display: form.submitter_type.join(", "),
+        type_display: translated(tc, `formType.${form.type}`, form.type),
+        submitter_type_display: form.submitter_type.map((s) => translated(tc, `submitterType.${s}`, s)).join(", "),
         status_display: form.is_archived ? "archived" : form.is_active ? "active" : "inactive",
       })),
-    [items]
+    [items, tc]
   );
 
   return (
@@ -148,13 +152,14 @@ export default function FormListPage() {
 
       <div className="flex flex-wrap gap-2">
           <div className="relative flex-1 min-w-40">
-            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
+            <Search className="absolute start-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
             <input
               type="text"
-              placeholder="Search by name..."
+              placeholder={t("searchPlaceholder")}
+              aria-label={t("searchLabel")}
               value={nameQuery}
               onChange={(e) => applyFilter({ nameQuery: e.target.value })}
-              className="w-full pl-8 pr-3 py-1.5 text-sm rounded border border-border bg-card text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+              className="w-full ps-8 pe-3 py-1.5 text-sm rounded border border-border bg-card text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
             />
           </div>
           <select
@@ -162,42 +167,42 @@ export default function FormListPage() {
             onChange={(e) => applyFilter({ formType: e.target.value })}
             className="px-3 py-1.5 text-sm rounded border border-border bg-card text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
           >
-            <option value="">All types</option>
-            <option value="questionnaire">Questionnaire</option>
-            <option value="exam">Exam</option>
+            <option value="">{t("allTypes")}</option>
+            <option value="questionnaire">{t("questionnaire")}</option>
+            <option value="exam">{t("exam")}</option>
           </select>
           <select
             value={submitterFilter}
             onChange={(e) => applyFilter({ submitterFilter: e.target.value })}
             className="px-3 py-1.5 text-sm rounded border border-border bg-card text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
           >
-            <option value="">All submitters</option>
-            <option value="employee">Employee</option>
-            <option value="customer">Customer</option>
+            <option value="">{t("allSubmitters")}</option>
+            <option value="employee">{t("employee")}</option>
+            <option value="customer">{t("customer")}</option>
           </select>
           <select
             value={statusFilter}
             onChange={(e) => applyFilter({ statusFilter: e.target.value as StatusFilter })}
             className="px-3 py-1.5 text-sm rounded border border-border bg-card text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
           >
-            <option value="all">All statuses</option>
-            <option value="active">Active</option>
-            <option value="inactive">Inactive</option>
-            <option value="archived">Archived</option>
+            <option value="all">{t("allStatuses")}</option>
+            <option value="active">{t("active")}</option>
+            <option value="inactive">{t("inactive")}</option>
+            <option value="archived">{t("archived")}</option>
           </select>
           <select
             value={scopeFilter}
             onChange={(e) => applyFilter({ scopeFilter: e.target.value as ScopeFilter })}
             className="px-3 py-1.5 text-sm rounded border border-border bg-card text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
           >
-            <option value="all">All forms</option>
-            <option value="mine">Mine</option>
-            <option value="my_units">My units</option>
+            <option value="all">{t("allForms")}</option>
+            <option value="mine">{t("mine")}</option>
+            <option value="my_units">{t("myUnits")}</option>
           </select>
         </div>
 
         <Table
-          name="Forms"
+          name={t("title")}
           columns={COLUMNS}
           data={tableRows}
           loading={loading}
@@ -205,7 +210,7 @@ export default function FormListPage() {
           base="form"
           addNew={() => router.push("/form/create")}
           addNewPermission="forms:create"
-          buttonName="Create Form"
+          buttonName={t("create")}
           actions={[
             // only where the page would open; respondents answer from their dashboard
             {

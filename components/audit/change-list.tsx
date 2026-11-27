@@ -1,7 +1,9 @@
 "use client";
 
 import { ArrowRight, EyeOff } from "lucide-react";
+import { useTranslations } from "next-intl";
 import type { AuditChange } from "@/dto/audit/audit";
+import { translated } from "@/i18n/dynamic";
 
 // Changed fields that hold ids of other records, per kind of record, so
 // their names can be shown (the API sends the names with each page).
@@ -11,48 +13,33 @@ const REFS: Record<string, Record<string, string>> = {
   form: { assigned_to_units: "unit" },
 };
 
-const FIELD_LABELS: Record<string, string> = {
-  role_id: "Role",
-  unit_id: "Unit",
-  parent_unit_id: "Parent unit",
-  manager_id: "Manager",
-  assigned_units: "Assigned units",
-  assigned_to_units: "Assigned units",
-  is_active: "Active",
-  is_archived: "Archived",
-  is_platform_admin: "Platform admin",
-  is_system: "System role",
-  submitter_type: "Who can answer",
-  logo_file_id: "Logo",
-  right_answer: "Correct answer",
-  score_weight: "Weight",
-};
+type T = ReturnType<typeof useTranslations<"audit">>;
 
-function humanize(part: string): string {
-  if (FIELD_LABELS[part]) return FIELD_LABELS[part];
+// translated when known (audit.fields), else the field name made readable
+function humanize(part: string, t: T): string {
   const words = part.replace(/_id$/, "").replace(/_/g, " ").trim();
-  return words.charAt(0).toUpperCase() + words.slice(1);
+  return translated(t, `fields.${part}`, words.charAt(0).toUpperCase() + words.slice(1));
 }
 
 // "settings.max_attempts" -> "Settings › Max attempts";
 // "k3f9.right_answer" (a question key) -> the question, when known
-export function fieldLabel(field: string, questions?: Record<string, string>): string {
+export function fieldLabel(field: string, t: T, questions?: Record<string, string>): string {
   return field
     .split(".")
-    .map((part) => questions?.[part] ?? humanize(part))
+    .map((part) => questions?.[part] ?? humanize(part, t))
     .join(" › ");
 }
 
-function formatValue(value: unknown, refKind: string | undefined, names: Record<string, Record<string, string>>): string {
+function formatValue(value: unknown, refKind: string | undefined, names: Record<string, Record<string, string>>, t: T, tc: (k: "yes" | "no") => string): string {
   if (value === null || value === undefined || value === "") return "—";
-  if (typeof value === "boolean") return value ? "Yes" : "No";
+  if (typeof value === "boolean") return value ? tc("yes") : tc("no");
   if (refKind && (typeof value === "number" || typeof value === "string")) {
     return names[refKind]?.[String(value)] ?? `#${value}`;
   }
-  if (Array.isArray(value)) return value.map((v) => formatValue(v, refKind, names)).join(", ") || "—";
+  if (Array.isArray(value)) return value.map((v) => formatValue(v, refKind, names, t, tc)).join(", ") || "—";
   if (typeof value === "object") {
     const record = value as Record<string, unknown>;
-    if ("too_large" in record) return "(too large to show)";
+    if ("too_large" in record) return t("change.tooLarge");
     return JSON.stringify(value);
   }
   return String(value);
@@ -69,6 +56,8 @@ export function ChangeList({
   names: Record<string, Record<string, string>>;
   questions?: Record<string, string>;
 }) {
+  const t = useTranslations("audit");
+  const tc = useTranslations("common");
   if (changes.length === 0) return null;
   const refs = REFS[entityType ?? ""] ?? {};
 
@@ -78,20 +67,20 @@ export function ChangeList({
         const refKind = refs[change.field.split(".")[0]];
         return (
           <li key={change.field} className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-            <span className="font-medium text-foreground">{fieldLabel(change.field, questions)}:</span>
+            <span className="font-medium text-foreground">{fieldLabel(change.field, t, questions)}:</span>
             {change.kind === "hidden" && (
               <span className="inline-flex items-center gap-1 text-muted-foreground">
-                <EyeOff size={14} /> changed (value not shown)
+                <EyeOff size={14} /> {t("change.hidden")}
               </span>
             )}
             {change.kind === "value" && (
               <span className="inline-flex flex-wrap items-center gap-1.5 min-w-0">
                 <span className="rounded bg-muted px-1.5 py-0.5 text-muted-foreground line-through break-all">
-                  {formatValue(change.old, refKind, names)}
+                  {formatValue(change.old, refKind, names, t, tc)}
                 </span>
-                <ArrowRight size={14} className="text-muted-foreground shrink-0" />
+                <ArrowRight size={14} className="text-muted-foreground shrink-0 rtl:-scale-x-100" />
                 <span className="rounded bg-accent px-1.5 py-0.5 text-accent-foreground break-all">
-                  {formatValue(change.new, refKind, names)}
+                  {formatValue(change.new, refKind, names, t, tc)}
                 </span>
               </span>
             )}
@@ -99,12 +88,12 @@ export function ChangeList({
               <span className="inline-flex flex-wrap items-center gap-1.5">
                 {change.added.map((item) => (
                   <span key={`+${String(item)}`} className="rounded border border-success/40 bg-success/10 px-1.5 py-0.5 text-foreground">
-                    + {formatValue(item, refKind, names)}
+                    + {formatValue(item, refKind, names, t, tc)}
                   </span>
                 ))}
                 {change.removed.map((item) => (
                   <span key={`-${String(item)}`} className="rounded border border-destructive/40 bg-destructive/10 px-1.5 py-0.5 text-foreground line-through">
-                    − {formatValue(item, refKind, names)}
+                    − {formatValue(item, refKind, names, t, tc)}
                   </span>
                 ))}
               </span>

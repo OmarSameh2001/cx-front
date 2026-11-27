@@ -19,6 +19,27 @@ const API_PYTHON =
   process.env.E2E_API_PYTHON ??
   (process.platform === "win32" ? "venv\\Scripts\\python.exe" : "venv/bin/python");
 
+// Sign-in with Google and Microsoft goes to e2e/mock-oidc.mjs, which checks
+// PKCE, client secrets and one-use codes like the real providers do.
+const MOCK_OIDC_URL = "http://localhost:9400";
+const SSO_MOCK_ENV = {
+  SSO_ALLOW_INSECURE_URLS: "true",
+  SSO_CALLBACK_BASE_URL: API_URL,
+  SSO_APP_URL: BASE_URL,
+  GOOGLE_CLIENT_ID: "mock-google",
+  GOOGLE_CLIENT_SECRET: "mock-secret",
+  GOOGLE_DISCOVERY_URL: `${MOCK_OIDC_URL}/google/.well-known/openid-configuration`,
+  MICROSOFT_CLIENT_ID: "mock-microsoft",
+  MICROSOFT_CLIENT_SECRET: "mock-secret",
+  MICROSOFT_DISCOVERY_URL: `${MOCK_OIDC_URL}/microsoft/common/v2.0/.well-known/openid-configuration`,
+  // every test signs in from this one machine, again and again; the limits
+  // themselves are tested in cx-api/tests and e2e/sso-i18n-curl.sh
+  LOGINS_PER_MINUTE_PER_IP: "1000",
+  SSO_STARTS_PER_MINUTE_PER_IP: "1000",
+  SSO_CALLBACKS_PER_MINUTE_PER_IP: "1000",
+  SSO_LINKS_PER_HOUR_PER_EMPLOYEE: "1000",
+};
+
 export default defineConfig({
   testDir: "./e2e",
   fullyParallel: true,
@@ -49,12 +70,21 @@ export default defineConfig({
       url: `${API_URL}/docs`,
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
-      // notification tests send email: log it instead of sending (only
-      // applies when Playwright starts the API; a reused one keeps its own)
+      // notification tests send email: log it instead of sending; sign-in
+      // tests use the mock Google/Microsoft below (only applies when
+      // Playwright starts the API; a reused one keeps its own settings)
       env: {
         EMAIL_PROVIDERS: process.env.EMAIL_PROVIDERS ?? "log",
         EMAIL_FROM: process.env.EMAIL_FROM ?? "CX <no-reply@cx.test>",
+        ...SSO_MOCK_ENV,
       },
+    },
+    {
+      // stand-in Google / Microsoft sign-in for e2e/sso.spec.ts
+      command: "node e2e/mock-oidc.mjs",
+      url: `${MOCK_OIDC_URL}/health`,
+      reuseExistingServer: !process.env.CI,
+      timeout: 30_000,
     },
     {
       command: `npm run build && npm run start -- -p ${PORT}`,

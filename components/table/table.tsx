@@ -7,6 +7,7 @@ import { TableActionIcon } from "./parts/action";
 // import getPathName from "../../_utils/nav_path/pathname";
 import { useAuth } from "@/app/_providers/auth-provider";
 import { PermissionGate } from "@/components/protection/authorization";
+import { useTranslations } from "next-intl";
 
 function ColumnHeader({
   columns,
@@ -26,7 +27,7 @@ function ColumnHeader({
         className={`p-2 whitespace-nowrap${sortable ? " cursor-pointer select-none" : ""}`}
         onClick={sortable ? () => onSort!(column.key) : undefined}
       >
-        <span className="font-semibold text-left inline-flex items-center gap-1">
+        <span className="font-semibold text-start inline-flex items-center gap-1">
           {column.name}
           {sortable && (
             <span className="text-xs">
@@ -53,6 +54,7 @@ function Table({
   sort,
   onSort,
 }: TableProps) {
+  const t = useTranslations("table");
   const { permissions, isAdmin } = useAuth();
   const hasVisibleAction = actions?.some(
     (a) =>
@@ -65,7 +67,7 @@ function Table({
       className="bg-primary hover:bg-primary/90 text-primary-foreground px-4 py-2 rounded cursor-pointer"
       onClick={addNew}
     >
-      {buttonName || `Add New ${name || ""}`}
+      {buttonName || t("addNew", { name: name || "" })}
     </button>
   ) : null;
 
@@ -73,7 +75,7 @@ function Table({
     <div className="col-span-full xl:col-span-6 bg-card shadow-xs rounded-xl border border-border overflow-hidden">
       <header className="px-4 xs:px-7 py-5 border-b border-border flex items-center justify-between">
         <h2 className="font-semibold text-xl text-card-foreground">
-          {name || "Table"}
+          {name || t("table")}
         </h2>
         {addNewButton && addNewPermission ? (
           <PermissionGate permission={addNewPermission}>{addNewButton}</PermissionGate>
@@ -92,7 +94,7 @@ function Table({
                   <ColumnHeader columns={columns} sort={sort} onSort={onSort} />
                   {hasVisibleAction ? (
                     <th className="p-2 whitespace-nowrap">
-                      <span className="font-semibold text-left">Actions</span>
+                      <span className="font-semibold text-start">{t("actions")}</span>
                     </th>
                   ) : null}
                 </tr>
@@ -162,7 +164,7 @@ function Table({
                     colSpan={columns.length}
                   >
                     {/* <LoadingPage height="h-16" width="w-16" /> */}
-                    loading
+                    {t("loading")}
                   </td>
                 </tr>
               </tbody>
@@ -182,7 +184,7 @@ function Table({
                     className="py-5 text-center max-w-[50vw]"
                     colSpan={columns.length}
                   >
-                    No data found try to change your filters
+                    {t("empty")}
                   </td>
                 </tr>
               </tbody>

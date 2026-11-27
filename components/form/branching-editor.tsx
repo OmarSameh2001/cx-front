@@ -11,6 +11,8 @@ import {
   type BranchTarget,
   type OptionRename,
 } from "@/utils/form/branching";
+import { useTranslations } from "next-intl";
+import { useBranchLabels } from "@/utils/form/use-branch-labels";
 
 interface Props {
   field: FormField;
@@ -29,7 +31,8 @@ export default function BranchingEditor({
   renaming,
   onChange,
 }: Props) {
-  const answers = branchAnswers(field);
+  const t = useTranslations("builder");
+  const answers = branchAnswers(field, useBranchLabels());
 
   // mid-rename the rule is still stored under the old text
   const ruleOf = (key: string) =>
@@ -46,7 +49,7 @@ export default function BranchingEditor({
       <div className="flex items-center gap-2">
         <GitBranch className="h-3.5 w-3.5 text-muted-foreground" />
         <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-          Go to section based on answer
+          {t("goToSection")}
         </span>
       </div>
       {disabledReason && (
@@ -54,7 +57,7 @@ export default function BranchingEditor({
       )}
       {answers.length === 0 ? (
         <p className="text-xs text-muted-foreground">
-          Add options to set up branching.
+          {t("addOptionsFirst")}
         </p>
       ) : (
         <div className="flex flex-col gap-2">
@@ -72,7 +75,7 @@ export default function BranchingEditor({
                 disabled={!!disabledReason}
                 className="w-full px-3 py-2 rounded-md border border-border bg-background text-sm text-foreground outline-none focus:border-primary disabled:opacity-60 disabled:cursor-not-allowed"
               >
-                <option value="">Default (no rule)</option>
+                <option value="">{t("noRule")}</option>
                 {targets.map((t) => (
                   <option key={encodeTarget(t.value)} value={encodeTarget(t.value)}>
                     {t.label}

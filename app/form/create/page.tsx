@@ -49,14 +49,13 @@ import {
 } from "@/utils/form/branching";
 import { cleanGrading, gradingClearedMessage, withExamRules } from "@/utils/form/grading";
 import { aiDraftToState } from "@/utils/form/ai-draft";
+import { useTranslations } from "next-intl";
+import { useBranchLabels } from "@/utils/form/use-branch-labels";
 
 const formService = new FormService();
 const lookupService = new LookupService();
 
-const SUBMITTER_OPTIONS: { value: SubmitterType; label: string }[] = [
-  { value: "employee", label: "Employee" },
-  { value: "customer", label: "Customer" },
-];
+const SUBMITTER_OPTIONS: SubmitterType[] = ["employee", "customer"];
 
 function toFieldPayload(f: FormField): FormFieldCreatePayload {
   return {
@@ -78,6 +77,8 @@ function toSectionPayload(s: FormSection): FormSection {
 }
 
 export default function FormCreatePage() {
+  const t = useTranslations("builder");
+  const branchLabels = useBranchLabels();
   const router = useRouter();
   const nextSectionId = useRef(1);
 
@@ -207,7 +208,7 @@ export default function FormCreatePage() {
     applySections(
       [],
       fields.map((f) => ({ ...f, section_id: null })),
-      "Branching rules were removed because the form no longer has sections."
+      t("branchingRemovedNoSections")
     );
   };
 
@@ -221,7 +222,7 @@ export default function FormCreatePage() {
     applySections(
       sections.filter((s) => s.id !== id).map((s, i) => ({ ...s, order: i })),
       fields.filter((f) => f.section_id !== id),
-      "Branching rules that pointed to the deleted section were cleared."
+      t("branchingClearedDeleted")
     );
   };
 
@@ -251,7 +252,7 @@ export default function FormCreatePage() {
     applySections(
       arrayMove(sections, oldIndex, newIndex).map((s, i) => ({ ...s, order: i })),
       fields,
-      "Branching rules that no longer point to a later section were cleared."
+      t("branchingClearedOrder")
     );
   };
 
@@ -273,7 +274,7 @@ export default function FormCreatePage() {
     nextSectionId.current = draft.nextSectionId;
     setActiveId(null);
     setError(null);
-    showSuccessToast("AI draft loaded. Review it, then save the form.");
+    showSuccessToast(t("aiDraftLoaded"));
   };
 
   // ── Misc ────────────────────────────────────────────────────────────────────
@@ -290,8 +291,8 @@ export default function FormCreatePage() {
     setFields(cleaned.fields);
     showInfoToast(
       next === "exam"
-        ? "Branching was removed because exams don't support it."
-        : gradingClearedMessage(next)
+        ? t("branchingRemovedExam")
+        : t(gradingClearedMessage(next))
     );
   };
 
@@ -321,12 +322,8 @@ export default function FormCreatePage() {
   const handleSubmit = async () => {
     setError(null);
     if (!canSubmit) {
-      showErrorToast(
-        "Please fill the form name, at least one submitter type, and all questions."
-      );
-      setError(
-        "Please fill the form name, at least one submitter type, and all questions."
-      );
+      showErrorToast(t("fillRequired"));
+      setError(t("fillRequired"));
       return;
     }
     const parsedTimeLimit =
@@ -337,14 +334,14 @@ export default function FormCreatePage() {
       parsedTimeLimit != null &&
       (!Number.isFinite(parsedTimeLimit) || parsedTimeLimit < 1)
     ) {
-      showErrorToast("Time limit must be a positive number");
+      showErrorToast(t("timeLimitPositive"));
       return;
     }
     if (
       parsedMaxAttempts != null &&
       (!Number.isFinite(parsedMaxAttempts) || parsedMaxAttempts < 1)
     ) {
-      showErrorToast("Max attempts must be a positive number");
+      showErrorToast(t("maxAttemptsPositive"));
       return;
     }
     // last guards: drop branching rules and correct answers the backend would
@@ -357,10 +354,10 @@ export default function FormCreatePage() {
     }
     if (branched.changed) {
       showInfoToast(
-        "Some branching rules were no longer valid and were removed before saving."
+        t("branchingInvalidRemoved")
       );
     }
-    if (cleaned.changed) showInfoToast(gradingClearedMessage(formType));
+    if (cleaned.changed) showInfoToast(t(gradingClearedMessage(formType)));
     const payload: FormCreatePayload = {
       name: name.trim(),
       description: description.trim() || null,
@@ -377,11 +374,11 @@ export default function FormCreatePage() {
     setSubmitting(true);
     try {
       const created = await formService.create(payload);
-      showSuccessToast("Form created successfully");
+      showSuccessToast(t("created"));
       router.push(`/form/${created.id}`);
     } catch (e) {
-      showErrorToast("Failed to create form");
-      setError(e instanceof Error ? e.message : "Failed to create form");
+      showErrorToast(t("createFailed"));
+      setError(e instanceof Error ? e.message : t("createFailed"));
     } finally {
       setSubmitting(false);
     }
@@ -397,29 +394,31 @@ export default function FormCreatePage() {
             type="text"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="Untitled form"
+            placeholder={t("untitled")}
+            aria-label={t("untitled")}
             className="w-full bg-transparent outline-none border-b border-transparent focus:border-primary text-2xl font-semibold text-foreground placeholder:text-muted-foreground py-1"
           />
           <input
             type="text"
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            placeholder="Form description"
+            placeholder={t("descriptionPlaceholder")}
+            aria-label={t("descriptionPlaceholder")}
             className="w-full bg-transparent outline-none border-b border-transparent focus:border-primary text-sm text-foreground placeholder:text-muted-foreground py-1"
           />
 
           <div className="flex flex-col gap-2 pt-2">
             <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-              Submitter type
+              {t("submitterType")}
             </span>
             <div className="flex gap-2 flex-wrap">
               {SUBMITTER_OPTIONS.map((opt) => {
-                const active = submitterType.includes(opt.value);
+                const active = submitterType.includes(opt);
                 return (
                   <button
-                    key={opt.value}
+                    key={opt}
                     type="button"
-                    onClick={() => toggleSubmitter(opt.value)}
+                    onClick={() => toggleSubmitter(opt)}
                     disabled={hasUnits}
                     className={[
                       "px-3 py-1.5 rounded-full text-sm border transition-colors",
@@ -429,21 +428,21 @@ export default function FormCreatePage() {
                       hasUnits ? "opacity-60 cursor-not-allowed" : "",
                     ].join(" ")}
                   >
-                    {opt.label}
+                    {t(`submitter.${opt}`)}
                   </button>
                 );
               })}
             </div>
             {hasUnits && (
               <span className="text-xs text-muted-foreground">
-                Locked to Employee while units are assigned.
+                {t("lockedToEmployee")}
               </span>
             )}
           </div>
 
           <div className="flex flex-col gap-2 pt-2">
             <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-              Assigned units
+              {t("assignedUnits")}
             </span>
             <UnitsMultiSelect
               value={selectedUnits}
@@ -453,7 +452,7 @@ export default function FormCreatePage() {
 
           <div className="flex flex-col gap-2 pt-2">
             <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-              Form type
+              {t("formType")}
             </span>
             <div className="flex gap-2 flex-wrap">
               {(["questionnaire", "exam"] as FormType[]).map((opt) => {
@@ -470,7 +469,7 @@ export default function FormCreatePage() {
                         : "bg-background text-foreground border-border hover:bg-muted/60",
                     ].join(" ")}
                   >
-                    {opt}
+                    {t(`formTypeOption.${opt}`)}
                   </button>
                 );
               })}
@@ -481,28 +480,28 @@ export default function FormCreatePage() {
             {formType === "exam" && (
               <label className="flex flex-col gap-1">
                 <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-                  Time limit (minutes)
+                  {t("timeLimitMinutes")}
                 </span>
                 <input
                   type="number"
                   min={1}
                   value={timeLimit}
                   onChange={(e) => setTimeLimit(e.target.value)}
-                  placeholder="e.g. 30"
+                  placeholder={t("timeLimitPlaceholder")}
                   className="px-3 py-2 rounded-md border border-border bg-background text-sm text-foreground outline-none focus:border-primary"
                 />
               </label>
             )}
             <label className="flex flex-col gap-1">
               <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-                Max attempts
+                {t("maxAttempts")}
               </span>
               <input
                 type="number"
                 min={1}
                 value={maxAttempts}
                 onChange={(e) => setMaxAttempts(e.target.value)}
-                placeholder={formType === "exam" ? "1" : "unlimited"}
+                placeholder={formType === "exam" ? "1" : t("unlimited")}
                 className="px-3 py-2 rounded-md border border-border bg-background text-sm text-foreground outline-none focus:border-primary"
               />
             </label>
@@ -514,7 +513,7 @@ export default function FormCreatePage() {
                 className="h-4 w-4 accent-primary"
               />
               <span className="text-sm text-foreground">
-                Reveal results to submitters
+                {t("revealResults")}
               </span>
             </label>
           </div>
@@ -524,13 +523,13 @@ export default function FormCreatePage() {
         <div className="flex items-center justify-between px-1 flex-wrap gap-2">
           <span className="text-sm text-muted-foreground">
             {hasSections
-              ? `${sections.length} section${sections.length !== 1 ? "s" : ""}`
-              : "Flat layout"}
+              ? t("sectionsCount", { count: sections.length })
+              : t("flatLayout")}
           </span>
           <div className="flex items-center gap-2 flex-wrap">
             {formType === "exam" && (
               <div className="flex items-center gap-2">
-                <span className="text-xs text-muted-foreground">Scoring</span>
+                <span className="text-xs text-muted-foreground">{t("scoring")}</span>
                 <div className="flex items-center rounded-md border border-border overflow-hidden text-xs">
                   <button
                     type="button"
@@ -542,7 +541,7 @@ export default function FormCreatePage() {
                         : "bg-background text-muted-foreground hover:bg-muted/60",
                     ].join(" ")}
                   >
-                    Points
+                    {t("points")}
                   </button>
                   <button
                     type="button"
@@ -570,7 +569,7 @@ export default function FormCreatePage() {
                 onClick={removeSections}
                 className="text-xs text-muted-foreground hover:text-foreground underline underline-offset-2"
               >
-                Remove sections
+                {t("removeSections")}
               </button>
             )}
             <button
@@ -579,7 +578,7 @@ export default function FormCreatePage() {
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-border bg-background text-sm text-foreground hover:bg-muted/60"
             >
               <LayoutList className="h-4 w-4" />
-              {hasSections ? "Add section" : "Add sections"}
+              {hasSections ? t("addSection") : t("addSections")}
             </button>
           </div>
         </div>
@@ -610,7 +609,7 @@ export default function FormCreatePage() {
                     totalSections={sections.length}
                     branchTargets={
                       formType === "questionnaire"
-                        ? sectionBranchTargets(sections, section.id)
+                        ? sectionBranchTargets(sections, section.id, branchLabels)
                         : undefined
                     }
                     activeFieldId={activeId}
@@ -664,7 +663,7 @@ export default function FormCreatePage() {
               className="self-center mt-2 flex items-center gap-2 px-5 py-2.5 rounded-md bg-primary text-primary-foreground hover:opacity-90 shadow-sm text-sm font-medium"
             >
               <Plus className="h-4 w-4" />
-              Add question
+              {t("addQuestion")}
             </button>
           </>
         )}
@@ -682,7 +681,7 @@ export default function FormCreatePage() {
             disabled={submitting}
             className="px-4 py-2 rounded-md border border-border bg-background text-foreground text-sm font-medium hover:bg-muted/60 disabled:opacity-50"
           >
-            Cancel
+            {t("cancel")}
           </button>
           <button
             type="button"
@@ -690,7 +689,7 @@ export default function FormCreatePage() {
             disabled={!canSubmit || submitting}
             className="px-5 py-2 rounded-md bg-primary text-primary-foreground text-sm font-medium hover:opacity-90 disabled:opacity-50"
           >
-            {submitting ? "Saving..." : "Save form"}
+            {submitting ? t("saving") : t("saveForm")}
           </button>
         </div>
       </div>

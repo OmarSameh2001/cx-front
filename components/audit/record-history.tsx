@@ -6,6 +6,9 @@ import { ChangeList } from "@/components/audit/change-list";
 import { timeAgo } from "@/components/notifications/bell";
 import { AuditService } from "@/services/audit/audit";
 import type { AuditEvent } from "@/dto/audit/audit";
+import { useTranslations } from "next-intl";
+import { formatLocale, translated } from "@/i18n/dynamic";
+import { useLocale } from "next-intl";
 
 const auditService = new AuditService();
 
@@ -13,12 +16,11 @@ export type HistoryRecordType = "role" | "employee" | "unit" | "form" | "organis
 
 // What a record's history entry says, with the record itself implied:
 // "Role changed" reads better as "Changed" under the role.
-function shortLabel(e: AuditEvent): string {
-  const label = e.action_label;
+function shortLabel(e: AuditEvent, t: ReturnType<typeof useTranslations<"audit">>): string {
   const verb = e.action.split(".")[1];
-  if (verb === "updated") return "Changed";
-  if (verb === "created") return "Created";
-  return label;
+  if (verb === "updated") return t("history.changed");
+  if (verb === "created") return t("history.created");
+  return translated(t, `actions.${e.action}`, e.action_label);
 }
 
 const DOT: Record<string, string> = {
@@ -42,6 +44,9 @@ export function RecordHistory({
   entityId: number;
   defaultOpen?: boolean;
 }) {
+  const t = useTranslations("audit");
+  const tn = useTranslations("notifications");
+  const locale = useLocale();
   const [open, setOpen] = useState(defaultOpen);
   const [items, setItems] = useState<AuditEvent[]>([]);
   const [names, setNames] = useState<Record<string, Record<string, string>>>({});
@@ -63,7 +68,7 @@ export function RecordHistory({
         setError(null);
       })
       .catch((e) => {
-        if (!stale) setError(e instanceof Error ? e.message : "Could not load the history");
+        if (!stale) setError(e instanceof Error ? e.message : t("history.loadFailed"));
       })
       .finally(() => {
         if (!stale) setLoaded(true);
@@ -71,7 +76,7 @@ export function RecordHistory({
     return () => {
       stale = true;
     };
-  }, [open, loaded, entityType, entityId]);
+  }, [open, loaded, entityType, entityId, t]);
 
   async function loadMore() {
     if (!cursor) return;
@@ -86,14 +91,14 @@ export function RecordHistory({
       });
       setCursor(page.next_cursor);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not load more");
+      setError(e instanceof Error ? e.message : t("loadMoreFailed"));
     } finally {
       setLoadingMore(false);
     }
   }
 
   const person = (id: number | null) =>
-    id === null ? "System" : names.employee?.[String(id)] ?? `Employee #${id}`;
+    id === null ? t("system") : names.employee?.[String(id)] ?? t("employeeNumber", { id });
 
   return (
     <section className="rounded-lg border border-border bg-card" data-testid="record-history">
@@ -103,15 +108,15 @@ export function RecordHistory({
         className="flex w-full items-center gap-2 px-3 py-2 text-sm font-medium text-card-foreground hover:bg-accent rounded-lg"
         aria-expanded={open}
       >
-        {open ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
-        <History size={16} /> History
+        {open ? <ChevronDown size={16} /> : <ChevronRight size={16} className="rtl:-scale-x-100" />}
+        <History size={16} /> {t("history.title")}
       </button>
       {open && (
         <div className="border-t border-border px-3 py-3">
-          {!loaded && <p className="text-sm text-muted-foreground">Loading…</p>}
+          {!loaded && <p className="text-sm text-muted-foreground">{t("loading")}</p>}
           {loaded && error && <p className="text-sm text-destructive">{error}</p>}
           {loaded && !error && items.length === 0 && (
-            <p className="text-sm text-muted-foreground">No changes recorded yet.</p>
+            <p className="text-sm text-muted-foreground">{t("history.empty")}</p>
           )}
           <ol className="space-y-3">
             {items.map((e) => {
@@ -124,13 +129,13 @@ export function RecordHistory({
                     <p className="text-sm">
                       <span className="font-medium text-foreground">{person(e.actor_id)}</span>
                       <span className="text-muted-foreground"> · </span>
-                      <span className="text-muted-foreground" title={new Date(e.occurred_at).toLocaleString()}>
-                        {timeAgo(e.occurred_at)}
+                      <span className="text-muted-foreground" title={new Date(e.occurred_at).toLocaleString(formatLocale(locale))}>
+                        {timeAgo(e.occurred_at, tn)}
                       </span>
                     </p>
                     <p className="text-sm text-foreground">
-                      {shortLabel(e)}
-                      {version !== null && <span className="text-muted-foreground"> (version {version})</span>}
+                      {shortLabel(e, t)}
+                      {version !== null && <span className="text-muted-foreground"> {t("history.version", { version })}</span>}
                     </p>
                     <ChangeList changes={e.changes} entityType={e.entity_type} names={names} questions={questions} />
                   </div>
@@ -145,7 +150,7 @@ export function RecordHistory({
               disabled={loadingMore}
               className="mt-3 text-sm text-primary hover:underline disabled:opacity-50"
             >
-              {loadingMore ? "Loading…" : "Show older changes"}
+              {loadingMore ? t("loading") : t("history.showOlder")}
             </button>
           )}
         </div>

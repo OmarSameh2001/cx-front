@@ -1,0 +1,29 @@
+{
+  "badge": "Customer Experience Platform",
+  "heroLine1": "Manage your team's",
+  "heroLine2": "experience at scale",
+  "heroBody": "CX App unifies forms, exams, submissions, and employee management into one streamlined platform — with role-based access built in from day one.",
+  "goToDashboard": "Go to Dashboard",
+  "signIn": "Sign in",
+  "learnMore": "Learn more",
+  "featuresTitle": "Everything you need, nothing you don't",
+  "featuresBody": "A focused toolkit to handle employee forms, exams, and organisation management end-to-end.",
+  "features": {
+    "forms": { "title": "Forms & Exams", "description": "Build custom forms and timed exams with question types, attempt limits, and auto-scoring — ready to assign in minutes." },
+    "dashboard": { "title": "Personal Dashboard", "description": "Every employee gets a focused dashboard showing their open tasks, progress, and full submission history." },
+    "employees": { "title": "Employee Management", "description": "Onboard and organise your workforce. Assign forms, track activity, and keep records in one place." },
+    "roles": { "title": "Role-based Access", "description": "Granular permissions control exactly who can create, view, and manage — from admins to read-only members." },
+    "organisations": { "title": "Multi-Organisation", "description": "Operate across multiple organisations from a single platform, with data cleanly isolated between them." },
+    "submissions": { "title": "Submissions Tracking", "description": "Review every response as it comes in. Filter by status, date, or employee — nothing slips through the cracks." }
+  },
+  "howTitle": "How it works",
+  "howBody": "Up and running in three simple steps.",
+  "steps": {
+    "create": { "title": "Create a form", "description": "Design forms or exams with your choice of question types, time limits, and attempt rules." },
+    "assign": { "title": "Assign to employees", "description": "Distribute instantly to individuals or entire groups with a deadline you control." },
+    "track": { "title": "Track & review", "description": "Monitor real-time progress and review all submissions from one central view." }
+  },
+  "ctaTitle": "Ready to get started?",
+  "ctaSignedIn": "Jump back into your dashboard and pick up where you left off.",
+  "ctaSignedOut": "Sign in to begin managing your team's experience."
+}

@@ -1,5 +1,22 @@
 import toast from "react-hot-toast";
 import { CheckCircle, AlertCircle, Info, AlertTriangle, X } from "lucide-react";
+import { useTranslations } from "next-intl";
+
+// Toasts render inside the app's NextIntlClientProvider (the <Toaster> is in
+// the layout), so their fixed words come from messages/<locale>/common.json.
+type ToastWord =
+  | "success" | "error" | "info" | "warning" | "confirmTitle" | "confirmMessage"
+  | "confirm" | "cancel" | "loading" | "failed" | "dismiss";
+
+function Word({ k }: { k: ToastWord }) {
+  const t = useTranslations("common.toast");
+  return <>{t(k)}</>;
+}
+
+function DismissLabel() {
+  const t = useTranslations("common.toast");
+  return <span className="sr-only">{t("dismiss")}</span>;
+}
 
 export const showSuccessToast = (message: string, duration: number = 4000) => {
   toast.custom(
@@ -13,7 +30,7 @@ export const showSuccessToast = (message: string, duration: number = 4000) => {
           <CheckCircle size={18} className="dark:text-white text-black" />
         </div>
         <div className="flex-1 min-w-0">
-          <p className="font-semibold text-sm">Success</p>
+          <p className="font-semibold text-sm"><Word k="success" /></p>
           <p className="text-sm opacity-90">{message}</p>
         </div>
         <button
@@ -21,6 +38,7 @@ export const showSuccessToast = (message: string, duration: number = 4000) => {
           onClick={() => toast.dismiss(t.id)}
         >
           <X size={16} className="dark:text-white text-black" />
+          <DismissLabel />
         </button>
       </div>
     ),
@@ -40,7 +58,7 @@ export const showErrorToast = (message: string, duration: number = 5000) => {
           <AlertCircle size={18} className="dark:text-white text-black" />
         </div>
         <div className="flex-1 min-w-0">
-          <p className="font-semibold text-sm">Error</p>
+          <p className="font-semibold text-sm"><Word k="error" /></p>
           <p className="text-sm opacity-90">{message}</p>
         </div>
         <button
@@ -48,6 +66,7 @@ export const showErrorToast = (message: string, duration: number = 5000) => {
           onClick={() => toast.dismiss(t.id)}
         >
           <X size={16} className="dark:text-white text-black" />
+          <DismissLabel />
         </button>
       </div>
     ),
@@ -67,7 +86,7 @@ export const showInfoToast = (message: string, duration: number = 4000) => {
           <Info size={18} className="dark:text-white text-black" />
         </div>
         <div className="flex-1 min-w-0">
-          <p className="font-semibold text-sm">Information</p>
+          <p className="font-semibold text-sm"><Word k="info" /></p>
           <p className="text-sm opacity-90">{message}</p>
         </div>
         <button
@@ -75,6 +94,7 @@ export const showInfoToast = (message: string, duration: number = 4000) => {
           onClick={() => toast.dismiss(t.id)}
         >
           <X size={16} className="dark:text-white text-black" />
+          <DismissLabel />
         </button>
       </div>
     ),
@@ -94,7 +114,7 @@ export const showWarningToast = (message: string, duration: number = 4500) => {
           <AlertTriangle size={18} className="dark:text-white text-black" />
         </div>
         <div className="flex-1 min-w-0">
-          <p className="font-semibold text-sm">Warning</p>
+          <p className="font-semibold text-sm"><Word k="warning" /></p>
           <p className="text-sm opacity-90">{message}</p>
         </div>
         <button
@@ -102,6 +122,7 @@ export const showWarningToast = (message: string, duration: number = 4500) => {
           onClick={() => toast.dismiss(t.id)}
         >
           <X size={16} className="dark:text-white text-black" />
+          <DismissLabel />
         </button>
       </div>
     ),
@@ -151,12 +172,12 @@ function destructHandler(table: string) {
 }
 
 export const showConfirmToast = ({
-  message = "Are you sure?",
-  title = "Confirmation",
+  message,
+  title,
   onConfirm,
   onCancel,
-  confirmText = "Confirm",
-  cancelText = "Cancel",
+  confirmText,
+  cancelText,
   tableName,
 }: ConfirmToastOptions): string => {
   const toastId = toast.custom(
@@ -167,8 +188,8 @@ export const showConfirmToast = ({
         }`}
       >
         <div>
-          <p className="font-semibold text-sm">{title}</p>
-          <p className="text-sm opacity-90 mt-1">{message}</p>
+          <p className="font-semibold text-sm">{title ?? <Word k="confirmTitle" />}</p>
+          <p className="text-sm opacity-90 mt-1">{message ?? <Word k="confirmMessage" />}</p>
           {tableName && destructHandler(tableName)}
         </div>
         <div className="flex gap-2 justify-end">
@@ -179,7 +200,7 @@ export const showConfirmToast = ({
               onCancel?.();
             }}
           >
-            {cancelText}
+            {cancelText ?? <Word k="cancel" />}
           </button>
           <button
             className="px-4 py-2 rounded-md text-sm font-medium bg-gray-200 dark:bg-gray-900 transition-colors cursor-pointer text-black dark:text-white"
@@ -188,7 +209,7 @@ export const showConfirmToast = ({
               onConfirm?.();
             }}
           >
-            {confirmText}
+            {confirmText ?? <Word k="confirm" />}
           </button>
         </div>
       </div>
@@ -208,7 +229,7 @@ export const showLoadingToast = (message?: string): string => {
       >
         <div className="flex-shrink-0 w-5 h-5 border-2 border-black dark:border-white border-t-transparent dark:border-t-transparent rounded-full animate-spin"></div>
         <div className="flex-1 min-w-0">
-          <p className="text-sm opacity-90">{message || "Loading..."}</p>
+          <p className="text-sm opacity-90">{message || <Word k="loading" />}</p>
         </div>
       </div>
     ),
@@ -232,7 +253,7 @@ export const showLoadingSuccess = (
           <CheckCircle size={18} className="dark:text-white text-black" />
         </div>
         <div className="flex-1 min-w-0">
-          <p className="font-semibold text-sm">Success</p>
+          <p className="font-semibold text-sm"><Word k="success" /></p>
           <p className="text-sm opacity-90">{message}</p>
         </div>
         <button
@@ -240,6 +261,7 @@ export const showLoadingSuccess = (
           onClick={() => toast.dismiss(t.id)}
         >
           <X size={16} className="dark:text-white text-black" />
+          <DismissLabel />
         </button>
       </div>
     ),
@@ -249,7 +271,7 @@ export const showLoadingSuccess = (
 
 export const showLoadingError = (
   toastId: string,
-  message = "Something went wrong",
+  message?: string,
   duration: number = 3000
 ) => {
   toast.custom(
@@ -263,14 +285,15 @@ export const showLoadingError = (
           <AlertCircle size={18} className="dark:text-white text-black" />
         </div>
         <div className="flex-1 min-w-0">
-          <p className="font-semibold text-sm">Error</p>
-          <p className="text-sm opacity-90">{message}</p>
+          <p className="font-semibold text-sm"><Word k="error" /></p>
+          <p className="text-sm opacity-90">{message ?? <Word k="failed" />}</p>
         </div>
         <button
           className="flex-shrink-0 hover:opacity-70 transition-opacity"
           onClick={() => toast.dismiss(t.id)}
         >
           <X size={16} className="dark:text-white text-black" />
+          <DismissLabel />
         </button>
       </div>
     ),

@@ -1,0 +1,20 @@
+{
+  "fillDetails": "يرجى إدخال بريدك الإلكتروني واسمك الأول واسم العائلة.",
+  "pleaseAnswer": "يرجى الإجابة على: {question}",
+  "thanks": "شكرًا لك! تم إرسال ردك.",
+  "submitFailed": "تعذّر الإرسال",
+  "loadFailed": "تعذّر تحميل النموذج",
+  "unavailableTitle": "هذا النموذج غير متاح",
+  "unavailableBody": "ربما انتهت صلاحية الرابط أو تم إلغاؤه.",
+  "submittedTitle": "تم الإرسال",
+  "submittedBody": "شكرًا لردك.",
+  "yourDetails": "بياناتك",
+  "email": "البريد الإلكتروني",
+  "phone": "الهاتف",
+  "firstName": "الاسم الأول",
+  "lastName": "اسم العائلة",
+  "previous": "السابق",
+  "next": "التالي",
+  "submitting": "جارٍ الإرسال...",
+  "submit": "إرسال"
+}

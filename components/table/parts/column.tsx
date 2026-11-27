@@ -1,7 +1,10 @@
 import { isTruthy } from "@/utils/helper/checker";
 import { CircleCheck, CircleX } from "lucide-react";
+import { useTranslations } from "next-intl";
+import { translated } from "@/i18n/dynamic";
 
 export function TableColumn({ type, data }: any) {
+  const t = useTranslations("table");
   switch (type) {
     case "logo": {
       const logo = typeof data === "string" ? data : data?.logo;
@@ -38,7 +41,7 @@ export function TableColumn({ type, data }: any) {
         </div>
       );
     case "price":
-      return <div className="text-left font-medium text-green-500">{data}</div>;
+      return <div className="text-start font-medium text-green-500">{data}</div>;
     case "boolean":
       return <div className="flex justify-center items-center">{isTruthy(data) ? <CircleCheck color="green" /> : <CircleX color="red" />}</div>;
     case "status": {
@@ -52,7 +55,7 @@ export function TableColumn({ type, data }: any) {
         expired: "bg-destructive/10 text-destructive border border-destructive/40",
       };
       const style = STATUS_STYLES[data] ?? "bg-muted text-muted-foreground";
-      return <span className={`px-2 py-0.5 rounded-full text-xs ${style}`}>{data}</span>;
+      return <span className={`px-2 py-0.5 rounded-full text-xs ${style}`}>{translated(t, `status.${data}`, String(data))}</span>;
     }
     default:
       return null;

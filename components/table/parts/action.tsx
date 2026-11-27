@@ -3,6 +3,7 @@
 import { Trash2, Pencil, Layers, Eye, ClipboardList } from "lucide-react";
 import type { TableActionButton } from "@/dto/table/table";
 import { PermissionGate } from "@/components/protection/authorization";
+import { useTranslations } from "next-intl";
 
 export function TableActionIcon({
   action,
@@ -15,12 +16,14 @@ export function TableActionIcon({
   query?: string;
   tabelName?: string;
 }) {
+  const t = useTranslations("table");
   const icon = (() => {
     switch (action?.name?.toLowerCase()) {
       case "delete":
         return (
           <button
-            title="Delete"
+            title={t("delete")}
+            aria-label={t("delete")}
             onClick={() => action?.onClick?.(row?.id, row)}
             className="cursor-pointer"
           >
@@ -30,7 +33,8 @@ export function TableActionIcon({
       case "edit":
         return (
           <button
-            title="Edit"
+            title={t("edit")}
+            aria-label={t("edit")}
             onClick={() => action?.onClick?.(row?.id, row)}
             className="cursor-pointer"
           >
@@ -40,7 +44,8 @@ export function TableActionIcon({
       case "select":
         return (
           <button
-            title="Manage Units"
+            title={t("manageUnits")}
+            aria-label={t("manageUnits")}
             onClick={() => action?.onClick?.(row?.id, row)}
             className="cursor-pointer"
           >
@@ -50,7 +55,8 @@ export function TableActionIcon({
       case "view":
         return (
           <button
-            title="View"
+            title={t("view")}
+            aria-label={t("view")}
             onClick={() => action?.onClick?.(row?.id, row)}
             className="cursor-pointer"
           >
@@ -60,7 +66,8 @@ export function TableActionIcon({
       case "submissions":
         return (
           <button
-            title="View Submissions"
+            title={t("viewSubmissions")}
+            aria-label={t("viewSubmissions")}
             onClick={() => action?.onClick?.(row?.id, row)}
             className="cursor-pointer"
           >

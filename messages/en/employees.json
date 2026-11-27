@@ -1,0 +1,37 @@
+{
+  "title": "Employees",
+  "columns": {
+    "firstName": "First Name",
+    "lastName": "Last Name",
+    "username": "Username",
+    "email": "Email",
+    "role": "Role",
+    "unit": "Unit",
+    "status": "Status"
+  },
+  "loadFailed": "Failed to load employees.",
+  "createFailed": "Failed to create employee.",
+  "updateFailed": "Failed to update employee.",
+  "unitsUpdated": "Assigned units updated.",
+  "unitsUpdateFailed": "Failed to update assigned units.",
+  "deleteTitle": "Delete employee",
+  "deleteBody": "Are you sure you want to delete this employee?",
+  "deleted": "Employee deleted.",
+  "deleteFailed": "Failed to delete employee.",
+  "add": "Add Employee",
+  "edit": "Edit Employee",
+  "assignUnitsTitle": "Assign Units — {name}",
+  "assignUnitsHint": "Select which units this employee can access. Their home unit is not shown here.",
+  "fields": {
+    "firstName": "First Name",
+    "lastName": "Last Name",
+    "username": "Username",
+    "email": "Email",
+    "password": "Password",
+    "role": "Role",
+    "noRole": "No Role",
+    "unit": "Unit",
+    "noUnit": "No Unit",
+    "active": "Active"
+  }
+}

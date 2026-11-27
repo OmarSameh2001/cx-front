@@ -18,20 +18,11 @@ import {
   showSuccessToast,
   showErrorToast,
 } from "@/utils/toaster/toaster";
+import { useTranslations } from "next-intl";
+import { HttpError } from "@/services/http";
 
 const employeeService = new EmployeeService();
 const lookupService = new LookupService();
-
-const COLUMNS = [
-  { key: "id", name: "#", type: "text" },
-  { key: "first_name", name: "First Name", type: "text" },
-  { key: "last_name", name: "Last Name", type: "text" },
-  { key: "username", name: "Username", type: "text" },
-  { key: "email", name: "Email", type: "text" },
-  { key: "role_display", name: "Role", type: "text" },
-  { key: "unit_display", name: "Unit", type: "text" },
-  { key: "is_active", name: "Status", type: "boolean" },
-];
 
 const EMPTY_CREATE: EmployeeCreate = {
   first_name: "",
@@ -46,6 +37,18 @@ const EMPTY_CREATE: EmployeeCreate = {
 };
 
 export default function EmployeesPage() {
+  const t = useTranslations("employees");
+  const tc = useTranslations("common");
+  const COLUMNS = [
+    { key: "id", name: "#", type: "text" },
+    { key: "first_name", name: t("columns.firstName"), type: "text" },
+    { key: "last_name", name: t("columns.lastName"), type: "text" },
+    { key: "username", name: t("columns.username"), type: "text" },
+    { key: "email", name: t("columns.email"), type: "text" },
+    { key: "role_display", name: t("columns.role"), type: "text" },
+    { key: "unit_display", name: t("columns.unit"), type: "text" },
+    { key: "is_active", name: t("columns.status"), type: "boolean" },
+  ];
   const [employees, setEmployees] = useState<EmployeeSummary[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -86,11 +89,11 @@ export default function EmployeesPage() {
       setEmployees(res.items);
       setTotal(res.total);
     } catch {
-      setError("Failed to load employees.");
+      setError(t("loadFailed"));
     } finally {
       setLoading(false);
     }
-  }, [currentPage, itemsPerPage]);
+  }, [currentPage, itemsPerPage, t]);
 
   const ensureLookups = useCallback(async () => {
     if (lookupsLoaded) return;
@@ -119,8 +122,8 @@ export default function EmployeesPage() {
       setCreateOpen(false);
       setCreateForm(EMPTY_CREATE);
       fetchEmployees();
-    } catch {
-      setCreateError("Failed to create employee.");
+    } catch (err) {
+      setCreateError(err instanceof HttpError ? err.message : t("createFailed"));
     } finally {
       setCreating(false);
     }
@@ -150,8 +153,8 @@ export default function EmployeesPage() {
       await employeeService.update(editId, editForm);
       setEditOpen(false);
       fetchEmployees();
-    } catch {
-      setEditError("Failed to update employee.");
+    } catch (err) {
+      setEditError(err instanceof HttpError ? err.message : t("updateFailed"));
     } finally {
       setUpdating(false);
     }
@@ -187,9 +190,9 @@ export default function EmployeesPage() {
         )
       );
       setAssignUnitsOpen(false);
-      showSuccessToast("Assigned units updated.");
+      showSuccessToast(t("unitsUpdated"));
     } catch {
-      showErrorToast("Failed to update assigned units.");
+      showErrorToast(t("unitsUpdateFailed"));
     } finally {
       setAssignUnitsSaving(false);
     }
@@ -197,16 +200,17 @@ export default function EmployeesPage() {
 
   function handleDelete(id: number) {
     showConfirmToast({
-      title: "Delete employee",
-      message: "Are you sure you want to delete this employee?",
-      confirmText: "Delete",
+      title: t("deleteTitle"),
+      message: t("deleteBody"),
+      confirmText: tc("delete"),
+      cancelText: tc("cancel"),
       onConfirm: async () => {
         try {
           await employeeService.remove(id);
-          showSuccessToast("Employee deleted.");
+          showSuccessToast(t("deleted"));
           fetchEmployees();
         } catch {
-          showErrorToast("Failed to delete employee.");
+          showErrorToast(t("deleteFailed"));
         }
       },
     });
@@ -230,7 +234,7 @@ export default function EmployeesPage() {
       {error && <p className="mb-4 text-red-600 text-sm">{error}</p>}
 
       <Table
-        name="Employees"
+        name={t("title")}
         columns={COLUMNS}
         data={tableRows}
         loading={loading}
@@ -243,7 +247,7 @@ export default function EmployeesPage() {
           ensureLookups();
         }}
         addNewPermission="employees:create"
-        buttonName="Add Employee"
+        buttonName={t("add")}
         actions={[
           { name: "edit", onClick: (id, row) => openEdit(id, row as EmployeeSummary), permission: "employees:update" },
           { name: "select", onClick: (_id, row) => openAssignUnits(row as EmployeeSummary), permission: "employees:update" },
@@ -264,7 +268,7 @@ export default function EmployeesPage() {
 
       {/* Create modal */}
       {createOpen && (
-        <Modal title="Add Employee" onClose={() => setCreateOpen(false)}>
+        <Modal title={t("add")} onClose={() => setCreateOpen(false)}>
           <EmployeeForm
             values={createForm}
             onChange={setCreateForm}
@@ -275,14 +279,14 @@ export default function EmployeesPage() {
             submitting={creating}
             onSubmit={handleCreate}
             onCancel={() => setCreateOpen(false)}
-            submitLabel="Create"
+            submitLabel={tc("create")}
           />
         </Modal>
       )}
 
       {/* Edit modal */}
       {editOpen && (
-        <Modal title="Edit Employee" onClose={() => setEditOpen(false)}>
+        <Modal title={t("edit")} onClose={() => setEditOpen(false)}>
           <EmployeeForm
             values={editForm}
             onChange={setEditForm}
@@ -293,7 +297,7 @@ export default function EmployeesPage() {
             submitting={updating}
             onSubmit={handleUpdate}
             onCancel={() => setEditOpen(false)}
-            submitLabel="Save"
+            submitLabel={tc("save")}
           />
           {editId !== null && (
             <div className="mt-4">
@@ -306,12 +310,12 @@ export default function EmployeesPage() {
       {/* Assign units modal */}
       {assignUnitsOpen && assignUnitsEmployee && (
         <Modal
-          title={`Assign Units — ${assignUnitsEmployee.first_name} ${assignUnitsEmployee.last_name}`}
+          title={t("assignUnitsTitle", { name: `${assignUnitsEmployee.first_name} ${assignUnitsEmployee.last_name}` })}
           onClose={() => setAssignUnitsOpen(false)}
         >
           <div className="space-y-4 px-6 pb-6 pt-2">
             <p className="text-sm text-muted-foreground">
-              Select which units this employee can access. Their home unit is not shown here.
+              {t("assignUnitsHint")}
             </p>
             <UnitsMultiSelect
               value={assignUnitsSelected}
@@ -323,14 +327,14 @@ export default function EmployeesPage() {
                 onClick={() => setAssignUnitsOpen(false)}
                 className="px-4 py-2 rounded border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 text-sm hover:bg-gray-50 dark:hover:bg-gray-700"
               >
-                Cancel
+                {tc("cancel")}
               </button>
               <button
                 onClick={handleSaveAssignedUnits}
                 disabled={assignUnitsSaving}
                 className="px-4 py-2 rounded bg-blue-700 text-white text-sm hover:bg-blue-800 disabled:opacity-50"
               >
-                {assignUnitsSaving ? "Saving..." : "Save"}
+                {assignUnitsSaving ? tc("saving") : tc("save")}
               </button>
             </div>
           </div>
@@ -349,6 +353,7 @@ function Modal({
   onClose: () => void;
   children: React.ReactNode;
 }) {
+  const tc = useTranslations("common");
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
       <div className="bg-white dark:bg-gray-800 rounded-xl shadow-xl w-full max-w-lg mx-4">
@@ -358,6 +363,7 @@ function Modal({
           </h2>
           <button
             onClick={onClose}
+            aria-label={tc("close")}
             className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
           >
             <X size={20} />
@@ -394,6 +400,8 @@ function EmployeeForm({
   onCancel: () => void;
   submitLabel: string;
 }) {
+  const t = useTranslations("employees.fields");
+  const tc = useTranslations("common");
   function set(field: string, value: unknown) {
     onChange({ ...values, [field]: value });
   }
@@ -403,7 +411,7 @@ function EmployeeForm({
   return (
     <div className="flex flex-col gap-4">
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <Field label="First Name">
+        <Field label={t("firstName")}>
           <input
             type="text"
             value={v.first_name ?? ""}
@@ -411,7 +419,7 @@ function EmployeeForm({
             className={inputCls}
           />
         </Field>
-        <Field label="Last Name">
+        <Field label={t("lastName")}>
           <input
             type="text"
             value={v.last_name ?? ""}
@@ -419,7 +427,7 @@ function EmployeeForm({
             className={inputCls}
           />
         </Field>
-        <Field label="Username">
+        <Field label={t("username")}>
           <input
             type="text"
             value={v.username ?? ""}
@@ -427,7 +435,7 @@ function EmployeeForm({
             className={inputCls}
           />
         </Field>
-        <Field label="Email">
+        <Field label={t("email")}>
           <input
             type="email"
             value={v.email ?? ""}
@@ -436,7 +444,7 @@ function EmployeeForm({
           />
         </Field>
         {showPassword && (
-          <Field label="Password" className="sm:col-span-2">
+          <Field label={t("password")} className="sm:col-span-2">
             <input
               type="password"
               value={v.password ?? ""}
@@ -445,7 +453,7 @@ function EmployeeForm({
             />
           </Field>
         )}
-        <Field label="Role">
+        <Field label={t("role")}>
           <select
             value={v.role_id ?? ""}
             onChange={(e) =>
@@ -453,7 +461,7 @@ function EmployeeForm({
             }
             className={inputCls}
           >
-            <option value="">No Role</option>
+            <option value="">{t("noRole")}</option>
             {roles.map((r) => (
               <option key={r.id} value={r.id}>
                 {r.name}
@@ -461,7 +469,7 @@ function EmployeeForm({
             ))}
           </select>
         </Field>
-        <Field label="Unit">
+        <Field label={t("unit")}>
           <select
             value={v.unit_id ?? ""}
             onChange={(e) =>
@@ -469,7 +477,7 @@ function EmployeeForm({
             }
             className={inputCls}
           >
-            <option value="">No Unit</option>
+            <option value="">{t("noUnit")}</option>
             {units.map((u) => (
               <option key={u.id} value={u.id}>
                 {u.name}
@@ -489,7 +497,7 @@ function EmployeeForm({
             htmlFor="emp-is-active"
             className="text-sm font-medium text-gray-700 dark:text-gray-300"
           >
-            Active
+            {t("active")}
           </label>
         </div>
       </div>
@@ -501,14 +509,14 @@ function EmployeeForm({
           onClick={onCancel}
           className="px-4 py-2 rounded border border-gray-300 dark:border-gray-600 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700"
         >
-          Cancel
+          {tc("cancel")}
         </button>
         <button
           onClick={onSubmit}
           disabled={submitting}
           className="px-4 py-2 rounded bg-blue-700 text-white text-sm hover:bg-blue-800 disabled:opacity-50"
         >
-          {submitting ? "Saving..." : submitLabel}
+          {submitting ? tc("saving") : submitLabel}
         </button>
       </div>
     </div>

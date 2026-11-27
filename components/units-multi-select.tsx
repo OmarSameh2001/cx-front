@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useTranslations } from "next-intl";
 import { X, ChevronDown } from "lucide-react";
 import type { LookupResult } from "@/dto/lookup/lookup";
 import { LookupService } from "@/services/lookup/lookup";
@@ -63,6 +64,8 @@ export function UnitsMultiSelect({
     onChange(value.filter((u) => u.id !== id));
   };
 
+  const t = useTranslations("organisation.unitsPicker");
+  const tc = useTranslations("common");
   const visibleResults = results.filter((u) => !excludeSet.has(u.id));
 
   return (
@@ -73,7 +76,7 @@ export function UnitsMultiSelect({
         className="w-full min-h-10 flex items-center gap-2 flex-wrap px-3 py-2 rounded-md border border-border bg-background hover:bg-muted/60 text-sm text-foreground"
       >
         {value.length === 0 ? (
-          <span className="text-muted-foreground">Select units...</span>
+          <span className="text-muted-foreground">{t("select")}</span>
         ) : (
           value.map((u) => (
             <span
@@ -89,14 +92,14 @@ export function UnitsMultiSelect({
                   remove(u.id);
                 }}
                 className="hover:text-destructive cursor-pointer"
-                aria-label={`Remove ${u.name}`}
+                aria-label={t("remove", { name: u.name })}
               >
                 <X className="h-3 w-3" />
               </span>
             </span>
           ))
         )}
-        <ChevronDown className="h-4 w-4 ml-auto text-muted-foreground" />
+        <ChevronDown className="h-4 w-4 ms-auto text-muted-foreground" />
       </button>
 
       {open && (
@@ -105,26 +108,27 @@ export function UnitsMultiSelect({
             className="fixed inset-0 z-10"
             onClick={() => setOpen(false)}
           />
-          <div className="absolute left-0 right-0 top-full mt-1 z-20 rounded-md border border-border bg-popover text-popover-foreground shadow-lg overflow-hidden">
+          <div className="absolute inset-x-0 top-full mt-1 z-20 rounded-md border border-border bg-popover text-popover-foreground shadow-lg overflow-hidden">
             <div className="p-2 border-b border-border">
               <input
                 autoFocus
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search units..."
+                placeholder={t("search")}
+                aria-label={t("search")}
                 className="w-full px-2 py-1.5 rounded-md bg-background border border-border outline-none focus:border-primary text-sm"
               />
             </div>
             <ul className="max-h-60 overflow-y-auto">
               {loading && (
                 <li className="px-3 py-2 text-sm text-muted-foreground">
-                  Loading...
+                  {tc("loading")}
                 </li>
               )}
               {!loading && visibleResults.length === 0 && (
                 <li className="px-3 py-2 text-sm text-muted-foreground">
-                  No units found.
+                  {t("none")}
                 </li>
               )}
               {!loading &&
@@ -136,7 +140,7 @@ export function UnitsMultiSelect({
                         type="button"
                         onClick={() => toggle(u)}
                         className={[
-                          "flex items-center gap-2 w-full px-3 py-2 text-sm text-left hover:bg-accent hover:text-accent-foreground",
+                          "flex items-center gap-2 w-full px-3 py-2 text-sm text-start hover:bg-accent hover:text-accent-foreground",
                           checked ? "bg-accent/60 text-accent-foreground" : "",
                         ].join(" ")}
                       >

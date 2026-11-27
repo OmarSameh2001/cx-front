@@ -1,0 +1,41 @@
+{
+  "title": "الردود",
+  "formTitle": "{form} — الردود",
+  "mine": "ردودي",
+  "columns": {
+    "submitter": "المجيب",
+    "status": "الحالة",
+    "attempt": "المحاولة",
+    "score": "الدرجة",
+    "started": "البدء",
+    "submitted": "الإرسال",
+    "formNumber": "رقم النموذج"
+  },
+  "allStatuses": "كل الحالات",
+  "status": {
+    "in_progress": "قيد التنفيذ",
+    "submitted": "تم الإرسال",
+    "late": "متأخر",
+    "expired": "منتهي"
+  },
+  "loadFailed": "تعذّر تحميل الردود",
+  "loadMineFailed": "تعذّر تحميل الردود",
+  "backToForm": "العودة إلى النموذج",
+  "searchSubmitter": "ابحث عن مجيب...",
+  "loadDetailFailed": "تعذّر التحميل",
+  "notFound": "الرد غير موجود.",
+  "backToMine": "العودة إلى ردودي",
+  "heading": "الرد رقم {id}",
+  "attemptNumber": "المحاولة رقم {number}",
+  "startedAt": "البدء: {date}",
+  "submittedAt": "الإرسال: {date}",
+  "scoreLine": "الدرجة: {score}",
+  "notRevealed": "ستظهر النتائج بعد أن ينشرها المراجع.",
+  "question": "السؤال {number}",
+  "skipped": "لم يُعرض على المجيب (تخطّاه التفرّع).",
+  "yourAnswer": "إجابتك:",
+  "referenceAnswer": "الإجابة المرجعية",
+  "correctAnswer": "الإجابة الصحيحة",
+  "correct": "صحيحة",
+  "incorrect": "خاطئة"
+}

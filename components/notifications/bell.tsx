@@ -7,6 +7,8 @@ import { Bell, CheckCheck } from "lucide-react";
 import { NotificationService } from "@/services/notification/notification";
 import type { NotificationItem } from "@/dto/notification/notification";
 import { showErrorToast } from "@/utils/toaster/toaster";
+import { useTranslations } from "next-intl";
+import { formatLocale } from "@/i18n/dynamic";
 
 const notificationService = new NotificationService();
 // the unread count is a cheap indexed query; once a minute per open tab
@@ -28,19 +30,23 @@ export function useUnreadAnnouncements(onChange: (unread: number) => void) {
   }, [onChange]);
 }
 
-export function timeAgo(iso: string): string {
+// "5 min ago"; `t` is useTranslations("notifications")
+export function timeAgo(iso: string, t: ReturnType<typeof useTranslations<"notifications">>): string {
   const seconds = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
-  if (seconds < 60) return "just now";
+  if (seconds < 60) return t("justNow");
   const minutes = Math.round(seconds / 60);
-  if (minutes < 60) return `${minutes} min ago`;
+  if (minutes < 60) return t("minutesAgo", { count: minutes });
   const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours} h ago`;
+  if (hours < 24) return t("hoursAgo", { count: hours });
   const days = Math.round(hours / 24);
-  if (days < 7) return `${days} d ago`;
-  return new Date(iso).toLocaleDateString();
+  if (days < 7) return t("daysAgo", { count: days });
+  // the page's language (set on <html> by the layout)
+  const locale = typeof document !== "undefined" ? document.documentElement.lang : "en";
+  return new Date(iso).toLocaleDateString(formatLocale(locale));
 }
 
 export function NotificationBell() {
+  const t = useTranslations("notifications");
   const router = useRouter();
   const [unread, setUnread] = useState(0);
   const [open, setOpen] = useState(false);
@@ -95,7 +101,7 @@ export function NotificationBell() {
       setItems(page.items);
       announceUnread(page.unread);
     } catch (e) {
-      showErrorToast(e instanceof Error ? e.message : "Could not load notifications");
+      showErrorToast(e instanceof Error ? e.message : t("loadFailed"));
     } finally {
       setLoading(false);
     }
@@ -124,7 +130,7 @@ export function NotificationBell() {
       const now = new Date().toISOString();
       setItems((prev) => prev.map((n) => ({ ...n, read_at: n.read_at ?? now })));
     } catch (e) {
-      showErrorToast(e instanceof Error ? e.message : "Could not mark notifications read");
+      showErrorToast(e instanceof Error ? e.message : t("markFailed"));
     }
   }
 
@@ -133,12 +139,12 @@ export function NotificationBell() {
       <button
         onClick={toggle}
         className="relative inline-flex items-center gap-2 rounded-lg px-2 py-2 text-sm font-medium text-foreground hover:bg-accent"
-        aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}
+        aria-label={unread ? t("bellUnread", { count: unread }) : t("title")}
         aria-expanded={open}
         data-testid="notification-bell"
       >
         <Bell />
-        <span className="hidden sm:inline">Notifications</span>
+        <span className="hidden sm:inline">{t("title")}</span>
         {unread > 0 && (
           <span className="absolute -top-0.5 start-6 min-w-5 rounded-full bg-destructive px-1.5 text-center text-[11px] font-semibold leading-5 text-destructive-foreground">
             {unread > 99 ? "99+" : unread}
@@ -150,20 +156,20 @@ export function NotificationBell() {
         <div
           className="fixed start-2 end-2 top-16 z-50 sm:absolute sm:start-0 sm:end-auto sm:top-full sm:mt-2 sm:w-96 rounded-xl border border-border bg-popover text-popover-foreground shadow-lg"
           role="dialog"
-          aria-label="Notifications"
+          aria-label={t("title")}
         >
           <div className="flex items-center justify-between border-b border-border px-4 py-3">
-            <span className="font-semibold">Notifications</span>
+            <span className="font-semibold">{t("title")}</span>
             {unread > 0 && (
               <button onClick={markAll} className="inline-flex items-center gap-1 text-xs text-primary hover:underline">
-                <CheckCheck size={14} /> Mark all read
+                <CheckCheck size={14} /> {t("markAllRead")}
               </button>
             )}
           </div>
           <ul className="max-h-[60vh] overflow-y-auto">
-            {loading && items.length === 0 && <li className="p-4 text-sm text-muted-foreground">Loading…</li>}
+            {loading && items.length === 0 && <li className="p-4 text-sm text-muted-foreground">{t("loading")}</li>}
             {!loading && items.length === 0 && (
-              <li className="p-4 text-sm text-muted-foreground">You have no notifications.</li>
+              <li className="p-4 text-sm text-muted-foreground">{t("none")}</li>
             )}
             {items.map((item) => (
               <li key={item.id} className="border-b border-border last:border-b-0">
@@ -177,7 +183,7 @@ export function NotificationBell() {
                       {item.title}
                     </span>
                     {item.body && <span className="block text-xs text-muted-foreground line-clamp-2">{item.body}</span>}
-                    <span className="block text-[11px] text-muted-foreground mt-1">{timeAgo(item.created_at)}</span>
+                    <span className="block text-[11px] text-muted-foreground mt-1">{timeAgo(item.created_at, t)}</span>
                   </span>
                 </button>
               </li>
@@ -185,7 +191,7 @@ export function NotificationBell() {
           </ul>
           <div className="border-t border-border px-4 py-2 text-center">
             <Link href="/notifications" onClick={() => setOpen(false)} className="text-sm text-primary hover:underline">
-              See all notifications
+              {t("seeAll")}
             </Link>
           </div>
         </div>

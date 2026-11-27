@@ -13,6 +13,7 @@ import type { FormCreatePayload, FormType } from "@/dto/form/form";
 import { AiService } from "@/services/ai/ai";
 import { HttpError } from "@/services/http";
 import { showErrorToast } from "@/utils/toaster/toaster";
+import { useTranslations } from "next-intl";
 
 const aiService = new AiService();
 
@@ -20,16 +21,17 @@ type Props = {
   onDraft: (payload: FormCreatePayload) => void;
 };
 
-function errorMessage(e: unknown): string {
+function errorMessage(e: unknown, t: ReturnType<typeof useTranslations<"builder.ai">>): string {
   if (e instanceof HttpError) {
-    if (e.code === "ai_unavailable") return `${e.message} Please try again later.`;
-    if (e.code === "ai_generation_failed") return `${e.message} Try rephrasing your description.`;
+    if (e.code === "ai_unavailable") return t("unavailable", { message: e.message });
+    if (e.code === "ai_generation_failed") return t("generationFailed", { message: e.message });
     return e.message;
   }
-  return "Failed to generate the form";
+  return t("failed");
 }
 
 export default function AiGeneratePanel({ onDraft }: Props) {
+  const t = useTranslations("builder.ai");
   const [open, setOpen] = useState(false);
   const [prompt, setPrompt] = useState("");
   const [type, setType] = useState<FormType | "">("");
@@ -64,7 +66,7 @@ export default function AiGeneratePanel({ onDraft }: Props) {
       onDraft(draft);
       setOpen(false);
     } catch (e) {
-      const msg = errorMessage(e);
+      const msg = errorMessage(e, t);
       showErrorToast(msg);
       setError(msg);
     } finally {
@@ -78,11 +80,11 @@ export default function AiGeneratePanel({ onDraft }: Props) {
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="w-full flex items-center justify-between gap-3 px-6 py-4 text-left"
+        className="w-full flex items-center justify-between gap-3 px-6 py-4 text-start"
       >
         <span className="flex items-center gap-2">
           <Sparkles className="h-4 w-4 text-primary" />
-          <span className="text-sm font-medium text-foreground">Generate with AI</span>
+          <span className="text-sm font-medium text-foreground">{t("title")}</span>
         </span>
         <ChevronDown
           className={[
@@ -96,7 +98,7 @@ export default function AiGeneratePanel({ onDraft }: Props) {
         <div className="px-6 pb-6 flex flex-col gap-4 border-t border-border pt-4">
           <label className="flex flex-col gap-1">
             <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-              Describe the form
+              {t("describe")}
             </span>
             <textarea
               value={prompt}
@@ -104,7 +106,7 @@ export default function AiGeneratePanel({ onDraft }: Props) {
               maxLength={AI_PROMPT_MAX_LENGTH}
               rows={4}
               disabled={generating}
-              placeholder="e.g. A customer satisfaction survey for our delivery service"
+              placeholder={t("promptPlaceholder")}
               className="px-3 py-2 rounded-md border border-border bg-background text-sm text-foreground outline-none focus:border-primary resize-y disabled:opacity-60"
             />
             <span className="text-xs text-muted-foreground self-end">
@@ -115,7 +117,7 @@ export default function AiGeneratePanel({ onDraft }: Props) {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <label className="flex flex-col gap-1">
               <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-                Form type
+                {t("formType")}
               </span>
               <select
                 value={type}
@@ -123,27 +125,27 @@ export default function AiGeneratePanel({ onDraft }: Props) {
                 disabled={generating}
                 className="px-3 py-2 rounded-md border border-border bg-background text-sm text-foreground outline-none focus:border-primary"
               >
-                <option value="">Auto</option>
-                <option value="questionnaire">Questionnaire</option>
-                <option value="exam">Exam</option>
+                <option value="">{t("auto")}</option>
+                <option value="questionnaire">{t("questionnaire")}</option>
+                <option value="exam">{t("exam")}</option>
               </select>
             </label>
             <label className="flex flex-col gap-1">
               <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-                Language
+                {t("language")}
               </span>
               <input
                 type="text"
                 value={language}
                 onChange={(e) => setLanguage(e.target.value)}
                 disabled={generating}
-                placeholder="e.g. English"
+                placeholder={t("languagePlaceholder")}
                 className="px-3 py-2 rounded-md border border-border bg-background text-sm text-foreground outline-none focus:border-primary"
               />
             </label>
             <label className="flex flex-col gap-1">
               <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-                Max questions
+                {t("maxQuestions")}
               </span>
               <input
                 type="number"
@@ -169,8 +171,8 @@ export default function AiGeneratePanel({ onDraft }: Props) {
           <div className="flex items-center justify-between gap-3 flex-wrap">
             <span className="text-xs text-muted-foreground">
               {generating
-                ? "Generating… this can take up to a couple of minutes."
-                : "The draft replaces the current form. Nothing is saved until you click Save form."}
+                ? t("generatingHint")
+                : t("replaceHint")}
             </span>
             <button
               type="button"
@@ -183,7 +185,7 @@ export default function AiGeneratePanel({ onDraft }: Props) {
               ) : (
                 <Sparkles className="h-4 w-4" />
               )}
-              {generating ? "Generating..." : "Generate draft"}
+              {generating ? t("generating") : t("generate")}
             </button>
           </div>
         </div>

@@ -1,0 +1,49 @@
+{
+  "fields": {
+    "first_name": "First Name",
+    "last_name": "Last Name",
+    "username": "Username",
+    "email": "Email",
+    "phone": "Phone",
+    "dob": "Date of Birth",
+    "gender": "Gender"
+  },
+  "loadFailed": "Failed to load your profile.",
+  "saveFailed": "Failed to save changes.",
+  "loading": "Loading profile...",
+  "unavailable": "Profile unavailable.",
+  "saving": "Saving",
+  "saved": "Profile updated.",
+  "personalInfo": "Personal Information",
+  "editHint": "Update your details and save.",
+  "viewHint": "Your saved profile details.",
+  "notSet": "Not set",
+  "signIn": {
+    "title": "Sign-in methods",
+    "subtitle": "Besides your password, you can sign in with these accounts.",
+    "linkedAs": "Linked as {email}",
+    "linked": "Linked",
+    "notLinked": "Not linked",
+    "lastUsed": "Last used {date}",
+    "neverUsed": "Not used yet",
+    "link": "Link",
+    "remove": "Remove",
+    "passwordPrompt": "Enter your password to link a {provider} account.",
+    "password": "Password",
+    "continue": "Continue",
+    "removeTitle": "Remove {provider} sign-in?",
+    "removeBody": "You won't be able to sign in with this {provider} account any more. Your password still works.",
+    "removed": "{provider} sign-in removed.",
+    "linkedToast": "Your {provider} account is linked. You can now use it to sign in.",
+    "none": "No other sign-in methods are available.",
+    "loadFailed": "Could not load your sign-in methods.",
+    "error": {
+      "link_failed": "The account couldn't be linked. Please try again.",
+      "in_use": "That account is already linked to another person.",
+      "already_linked": "You already have an account of this kind linked. Remove it first.",
+      "cancelled": "Linking was cancelled.",
+      "unavailable": "This sign-in method isn't available right now.",
+      "rate_limited": "Too many attempts. Please wait a moment and try again."
+    }
+  }
+}

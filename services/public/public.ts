@@ -1,5 +1,6 @@
 import { HTTP_ENV } from "@/utils/config/http-env";
 import { toHttpError } from "../http";
+import { currentLocale } from "@/i18n/client";
 import type {
   PublicForm,
   PublicSubmitRequest,
@@ -17,7 +18,10 @@ async function jsonOrThrow<T>(res: Response): Promise<T> {
 
 export const PublicService = {
   async getForm(token: string): Promise<PublicForm> {
-    const res = await fetch(`${baseUrl}/public/forms/${encodeURIComponent(token)}`);
+    // Accept-Language: the API's errors come back in the page's language
+    const res = await fetch(`${baseUrl}/public/forms/${encodeURIComponent(token)}`, {
+      headers: { "Accept-Language": currentLocale() },
+    });
     return jsonOrThrow<PublicForm>(res);
   },
   async submit(
@@ -28,7 +32,7 @@ export const PublicService = {
       `${baseUrl}/public/forms/${encodeURIComponent(token)}/submit`,
       {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "Accept-Language": currentLocale() },
         body: JSON.stringify(payload),
       }
     );

@@ -1,24 +1,37 @@
 'use client'
 
-import AppleLoginButton from "@/components/auth/company/apple";
-import GoogleLoginButton from "@/components/auth/company/google";
-import MicrosoftLoginButton from "@/components/auth/company/microsoft";
 import { useAuth } from "@/app/_providers/auth-provider";
+import { SSOButtons } from "@/components/auth/sso-buttons";
+import { LanguageSwitch } from "@/components/language-switch/language-switch";
+import { SSO_LOGIN_ERRORS } from "@/dto/auth/sso";
+import { adoptAccountLocale } from "@/i18n/client";
 import { AuthService } from "@/services/auth/auth";
-import { AuthValidator } from "@/utils/validator/auth";
+import { HttpError } from "@/services/http";
+import { AuthValidator, ValidationKey } from "@/utils/validator/auth";
+import { useTranslations } from "next-intl";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { showErrorToast, showSuccessToast } from "@/utils/toaster/toaster";
 
 const authService = new AuthService();
 
 export default function LoginForm() {
-
+    const t = useTranslations("auth");
+    const tv = useTranslations("validation");
+    const router = useRouter();
     const { setAuth } = useAuth();
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
-    const [emailError, setEmailError] = useState<string | undefined>();
-    const [passwordError, setPasswordError] = useState<string | undefined>();
+    const [emailError, setEmailError] = useState<ValidationKey | undefined>();
+    const [passwordError, setPasswordError] = useState<ValidationKey | undefined>();
     const [serverError, setServerError] = useState<string | undefined>();
+
+    // coming back from Google / Microsoft with an error (?sso_error=...)
+    const ssoCode = useSearchParams().get("sso_error");
+    const ssoError = ssoCode
+        ? t(`ssoError.${((SSO_LOGIN_ERRORS as readonly string[]).includes(ssoCode) ? ssoCode : "failed") as (typeof SSO_LOGIN_ERRORS)[number]}`)
+        : undefined;
+    const shownError = serverError ?? ssoError;
 
     async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
         e.preventDefault();
@@ -28,7 +41,7 @@ export default function LoginForm() {
         setEmailError(eErr);
         setPasswordError(pErr);
 
-        if (eErr || pErr) showErrorToast('Please fix input error and try again');
+        if (eErr || pErr) showErrorToast(t('fixInputs'));
         if (eErr || pErr) return;
 
         setServerError(undefined);
@@ -37,11 +50,13 @@ export default function LoginForm() {
             const response = await authService.employeeLogin(email, password);
             const { permissions, ...user } = response.user;
             const permissionsMap = Object.fromEntries(permissions.map(p => [p, true])) as Record<string, true>;
-            showSuccessToast('Welcome Back!')
+            showSuccessToast(t('welcomeBack'))
             setAuth(permissionsMap, user);
-        } catch {
-            showErrorToast('Invalid credentials. Please try again.')
-            setServerError('Invalid credentials. Please try again.');
+            if (adoptAccountLocale(response.user.locale)) router.refresh();
+        } catch (err) {
+            const message = err instanceof HttpError && err.status === 429 ? t('tooManyAttempts') : t('invalidCredentials');
+            showErrorToast(message)
+            setServerError(message);
         }
     }
 
@@ -50,20 +65,26 @@ export default function LoginForm() {
             <form onSubmit={handleSubmit}>
                 <div className="space-y-12">
                     <div className="border-b border-border pb-12">
-                        <h2 className="text-base/7 font-semibold text-foreground">Welcome to Customer Experience</h2>
-                        <p className="mt-1 text-sm/6 text-muted-foreground">Please Enter your credintials.</p>
+                        <div className="flex items-start justify-between gap-4">
+                            <div>
+                                <h2 className="text-base/7 font-semibold text-foreground">{t('welcome')}</h2>
+                                <p className="mt-1 text-sm/6 text-muted-foreground">{t('enterCredentials')}</p>
+                            </div>
+                            <LanguageSwitch compact />
+                        </div>
 
                         <div className="mt-10 grid grid-cols-1 gap-x-6 gap-y-8 sm:grid-cols-6">
 
                             <div className="sm:col-span-4">
                                 <label htmlFor="email" className="block text-sm/6 font-medium text-foreground">
-                                    Email address
+                                    {t('emailLabel')}
                                 </label>
                                 <div className="mt-2">
                                     <input
                                         id="email"
                                         name="email"
                                         type="email"
+                                        dir="ltr"
                                         autoComplete="email"
                                         onChange={(e) => setEmail(e.target.value)}
                                         value={email}
@@ -71,13 +92,13 @@ export default function LoginForm() {
                                     />
                                 </div>
                                 {emailError && (
-                                    <p className="mt-1 text-sm text-destructive">{emailError}</p>
+                                    <p className="mt-1 text-sm text-destructive">{tv(emailError)}</p>
                                 )}
                             </div>
 
                             <div className="col-span-4">
                                 <label htmlFor="password" className="block text-sm/6 font-medium text-foreground">
-                                    Password
+                                    {t('passwordLabel')}
                                 </label>
                                 <div className="mt-2">
                                     <input
@@ -91,14 +112,14 @@ export default function LoginForm() {
                                     />
                                 </div>
                                 {passwordError && (
-                                    <p className="mt-1 text-sm text-destructive">{passwordError}</p>
+                                    <p className="mt-1 text-sm text-destructive">{tv(passwordError)}</p>
                                 )}
                             </div>
 
                         </div>
 
-                        {serverError && (
-                            <p className="mt-4 text-sm text-destructive">{serverError}</p>
+                        {shownError && (
+                            <p role="alert" className="mt-4 text-sm text-destructive">{shownError}</p>
                         )}
                     </div>
                 </div>
@@ -108,22 +129,11 @@ export default function LoginForm() {
                         type="submit"
                         className="rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                     >
-                        Login
+                        {t('login')}
                     </button>
                 </div>
 
-                <div className="mt-6">
-                    <div className="relative flex items-center gap-4 mb-4">
-                        <div className="flex-1 border-t border-border" />
-                        <span className="text-sm text-muted-foreground shrink-0">Or continue with</span>
-                        <div className="flex-1 border-t border-border" />
-                    </div>
-                    <div className="flex items-center justify-between gap-3">
-                        <GoogleLoginButton />
-                        <AppleLoginButton />
-                        <MicrosoftLoginButton />
-                    </div>
-                </div>
+                <SSOButtons />
             </form>
         </div>
     );

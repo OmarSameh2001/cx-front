@@ -8,12 +8,13 @@ export interface QuestionFileLimits {
   keepOriginal?: boolean;
 }
 
-export const TYPE_PRESETS: { label: string; types: string[] | null }[] = [
-  { label: "Any allowed file", types: null },
-  { label: "PDF only", types: ["application/pdf"] },
-  { label: "Images only", types: ["image/*"] },
+// `key` names the label in messages/<locale>/files.json (presets.<key>)
+export const TYPE_PRESETS: { key: "any" | "pdf" | "images" | "documents"; types: string[] | null }[] = [
+  { key: "any", types: null },
+  { key: "pdf", types: ["application/pdf"] },
+  { key: "images", types: ["image/*"] },
   {
-    label: "Documents (PDF, Word, Excel)",
+    key: "documents",
     types: [
       "application/pdf",
       "application/msword",

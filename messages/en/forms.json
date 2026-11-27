@@ -1,0 +1,27 @@
+{
+  "title": "Forms",
+  "create": "Create Form",
+  "loadFailed": "Failed to load forms.",
+  "columns": {
+    "name": "Name",
+    "type": "Type",
+    "submitters": "Submitters",
+    "status": "Status",
+    "created": "Created"
+  },
+  "searchPlaceholder": "Search by name...",
+  "searchLabel": "Search forms by name",
+  "allTypes": "All types",
+  "questionnaire": "Questionnaire",
+  "exam": "Exam",
+  "allSubmitters": "All submitters",
+  "employee": "Employee",
+  "customer": "Customer",
+  "allStatuses": "All statuses",
+  "active": "Active",
+  "inactive": "Inactive",
+  "archived": "Archived",
+  "allForms": "All forms",
+  "mine": "Mine",
+  "myUnits": "My units"
+}

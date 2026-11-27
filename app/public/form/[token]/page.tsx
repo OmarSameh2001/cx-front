@@ -21,6 +21,8 @@ import {
   writePublicProgress,
 } from "@/utils/form/progress-storage";
 import { AuthValidator } from "@/utils/validator/auth";
+import { useTranslations } from "next-intl";
+import { LanguageSwitch } from "@/components/language-switch/language-switch";
 
 const NO_FIELDS: PublicFormField[] = [];
 
@@ -44,6 +46,9 @@ export default function PublicFormPage({
   params: Promise<{ token: string }>;
 }) {
   const { token } = use(params);
+  const t = useTranslations("publicForm");
+  const tv = useTranslations("validation");
+  const tc = useTranslations("common");
 
   const [form, setForm] = useState<PublicForm | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -90,7 +95,7 @@ export default function PublicFormPage({
       .catch((e) => {
         if (!cancelled)
           setLoadError(
-            e instanceof Error ? e.message : "Could not load the form"
+            e instanceof Error ? e.message : t("loadFailed")
           );
       })
       .finally(() => {
@@ -99,7 +104,7 @@ export default function PublicFormPage({
     return () => {
       cancelled = true;
     };
-  }, [token, restorePath]);
+  }, [token, restorePath, t]);
 
   // keep unsent progress through a refresh; cleared once submitted
   const pathKey = pager.path.join(",");
@@ -126,12 +131,12 @@ export default function PublicFormPage({
 
   function detailsInvalid() {
     if (!email.trim() || !firstName.trim() || !lastName.trim()) {
-      showErrorToast("Please fill in your email, first name and last name.");
+      showErrorToast(t("fillDetails"));
       return true;
     }
     const emailError = AuthValidator.email(email);
     if (emailError) {
-      showErrorToast(emailError);
+      showErrorToast(tv(emailError));
       return true;
     }
     return false;
@@ -154,7 +159,7 @@ export default function PublicFormPage({
     if (onFirstPage && detailsInvalid()) return;
     const missing = missingAnswer([pager.current.id]);
     if (missing) {
-      showErrorToast(`Please answer: ${missing.question}`);
+      showErrorToast(t("pleaseAnswer", { question: missing.question }));
       return;
     }
     pager.goNext();
@@ -174,7 +179,7 @@ export default function PublicFormPage({
     }
     const missing = missingAnswer(paged ? pager.path : null);
     if (missing) {
-      showErrorToast(`Please answer: ${missing.question}`);
+      showErrorToast(t("pleaseAnswer", { question: missing.question }));
       return;
     }
     setSubmitting(true);
@@ -188,11 +193,11 @@ export default function PublicFormPage({
         },
         answers,
       });
-      showSuccessToast("Thanks! Your response has been submitted.");
+      showSuccessToast(t("thanks"));
       clearPublicProgress(progressKey);
       setDone(true);
     } catch (e) {
-      showErrorToast(e instanceof Error ? e.message : "Could not submit");
+      showErrorToast(e instanceof Error ? e.message : t("submitFailed"));
       const aboutDetails =
         e instanceof HttpError &&
         e.fields.some((f) => f.startsWith("body.customer"));
@@ -205,7 +210,7 @@ export default function PublicFormPage({
   if (loading) {
     return (
       <div className="flex-1 min-h-screen bg-muted/40 flex items-center justify-center text-sm text-muted-foreground">
-        Loading...
+        {tc("loading")}
       </div>
     );
   }
@@ -214,10 +219,10 @@ export default function PublicFormPage({
       <div className="flex-1 min-h-screen bg-muted/40 flex items-center justify-center px-4">
         <div className="max-w-md rounded-lg bg-card text-card-foreground border border-border p-8 text-center">
           <h1 className="text-lg font-semibold text-foreground">
-            This form isn&apos;t available
+            {t("unavailableTitle")}
           </h1>
           <p className="text-sm text-muted-foreground mt-2">
-            {loadError ?? "The link may be expired or revoked."}
+            {loadError ?? t("unavailableBody")}
           </p>
         </div>
       </div>
@@ -229,9 +234,9 @@ export default function PublicFormPage({
       <div className="flex-1 min-h-screen bg-muted/40 flex items-center justify-center px-4">
         <div className="max-w-md rounded-lg bg-card text-card-foreground border border-border p-10 text-center flex flex-col items-center gap-3">
           <CheckCircle2 className="h-10 w-10 text-primary" />
-          <h1 className="text-lg font-semibold text-foreground">Submitted</h1>
+          <h1 className="text-lg font-semibold text-foreground">{t("submittedTitle")}</h1>
           <p className="text-sm text-muted-foreground">
-            Thanks for your response.
+            {t("submittedBody")}
           </p>
         </div>
       </div>
@@ -242,7 +247,10 @@ export default function PublicFormPage({
     <div className="flex-1 min-h-screen bg-muted/40">
       <div className="max-w-3xl mx-auto px-4 py-8 flex flex-col gap-4">
         <header className="rounded-lg bg-card text-card-foreground border border-border border-t-8 border-t-primary shadow-sm p-6">
-          <h1 className="text-2xl font-semibold text-foreground">{form.name}</h1>
+          <div className="flex items-start justify-between gap-3">
+            <h1 className="text-2xl font-semibold text-foreground">{form.name}</h1>
+            <LanguageSwitch compact />
+          </div>
           {form.description && (
             <p className="text-sm text-muted-foreground mt-2">
               {form.description}
@@ -252,10 +260,10 @@ export default function PublicFormPage({
 
         {onFirstPage && (
           <section className="rounded-lg bg-card text-card-foreground border border-border shadow-sm p-5 flex flex-col gap-3">
-            <h2 className="text-sm font-medium text-foreground">Your details</h2>
+            <h2 className="text-sm font-medium text-foreground">{t("yourDetails")}</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <LabeledInput
-                label="Email"
+                label={t("email")}
                 type="email"
                 value={email}
                 onChange={setEmail}
@@ -263,21 +271,21 @@ export default function PublicFormPage({
                 disabled={submitting}
               />
               <LabeledInput
-                label="Phone"
+                label={t("phone")}
                 type="tel"
                 value={phone}
                 onChange={setPhone}
                 disabled={submitting}
               />
               <LabeledInput
-                label="First name"
+                label={t("firstName")}
                 value={firstName}
                 onChange={setFirstName}
                 required
                 disabled={submitting}
               />
               <LabeledInput
-                label="Last name"
+                label={t("lastName")}
                 value={lastName}
                 onChange={setLastName}
                 required
@@ -309,8 +317,8 @@ export default function PublicFormPage({
               disabled={submitting}
               className="inline-flex items-center gap-1 px-4 py-2 rounded-md border border-border bg-background text-sm font-medium text-foreground hover:bg-muted/60 disabled:opacity-50"
             >
-              <ChevronLeft className="h-4 w-4" />
-              Previous
+              <ChevronLeft className="h-4 w-4 rtl:-scale-x-100" />
+              {t("previous")}
             </button>
           )}
           {paged && !pager.isLast ? (
@@ -318,19 +326,19 @@ export default function PublicFormPage({
               type="button"
               onClick={goNext}
               disabled={submitting}
-              className="ml-auto inline-flex items-center gap-1 px-5 py-2 rounded-md bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50"
+              className="ms-auto inline-flex items-center gap-1 px-5 py-2 rounded-md bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50"
             >
-              Next
-              <ChevronRight className="h-4 w-4" />
+              {t("next")}
+              <ChevronRight className="h-4 w-4 rtl:-scale-x-100" />
             </button>
           ) : (
             <button
               type="button"
               onClick={handleSubmit}
               disabled={submitting}
-              className="ml-auto px-5 py-2 rounded-md bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50"
+              className="ms-auto px-5 py-2 rounded-md bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50"
             >
-              {submitting ? "Submitting..." : "Submit"}
+              {submitting ? t("submitting") : t("submit")}
             </button>
           )}
         </div>
@@ -387,7 +395,7 @@ function PublicFormFields({
         <p className="text-sm font-medium text-foreground">
           {num}. {field.question}
           {field.is_required && (
-            <span className="text-destructive ml-1">*</span>
+            <span className="text-destructive ms-1">*</span>
           )}
         </p>
         {field.help_text && (
@@ -418,7 +426,7 @@ function PublicFormFields({
         const sFields = sortedFields.filter((f) => f.section_id === section.id);
         return (
           <div key={section.id} className="flex flex-col gap-4">
-            <div className="rounded-lg bg-card text-card-foreground border border-border border-l-4 border-l-primary shadow-sm p-5">
+            <div className="rounded-lg bg-card text-card-foreground border border-border border-s-4 border-s-primary shadow-sm p-5">
               <h2 className="text-base font-semibold text-foreground">
                 {section.title}
               </h2>
@@ -455,7 +463,7 @@ function LabeledInput({
     <label className="flex flex-col gap-1">
       <span className="text-xs font-medium text-muted-foreground">
         {label}
-        {required && <span className="text-destructive ml-0.5">*</span>}
+        {required && <span className="text-destructive ms-0.5">*</span>}
       </span>
       <input
         type={type}

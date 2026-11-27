@@ -6,7 +6,9 @@ import Table from "@/components/table/table";
 import { OrganisationService } from "@/services/organisation/organisation";
 import { RecordHistory } from "@/components/audit/record-history";
 import { UnitService } from "@/services/unit/unit";
+import { useTranslations } from "next-intl";
 import { useAuth } from "@/app/_providers/auth-provider";
+import { SignInSettingsPanel } from "@/components/auth/sign-in-settings";
 import { PermissionGate } from "@/components/protection/authorization";
 import LogoUpload from "@/components/file/logo-upload";
 import {
@@ -25,13 +27,6 @@ const orgService = new OrganisationService();
 const unitService = new UnitService();
 
 // ─── Organisations columns ───────────────────────────────────────────────────
-
-const ORG_COLUMNS = [
-  { key: "id", name: "#", type: "text" },
-  { key: "name", name: "Name", type: "text" },
-  { key: "industry", name: "Industry", type: "text" },
-  { key: "subscription_end", name: "Subscription End", type: "text" },
-];
 
 const EMPTY_ORG_CREATE: OrganisationCreate = { name: "" };
 
@@ -56,7 +51,16 @@ function buildTree(units: UnitSummary[]): UnitNode[] {
 // ─── Main page ───────────────────────────────────────────────────────────────
 
 export default function OrganisationPage() {
-  const { permissions, isAdmin } = useAuth();
+  const t = useTranslations("organisation");
+  const tc = useTranslations("common");
+  const { permissions, isAdmin, user } = useAuth();
+
+  const ORG_COLUMNS = [
+    { key: "id", name: "#", type: "text" },
+    { key: "name", name: t("columns.name"), type: "text" },
+    { key: "industry", name: t("columns.industry"), type: "text" },
+    { key: "subscription_end", name: t("columns.subscriptionEnd"), type: "text" },
+  ];
 
   const canReadOrg = isAdmin || !!permissions["organisations:read"];
   const canReadUnit = isAdmin || !!permissions["units:read"];
@@ -114,11 +118,11 @@ export default function OrganisationPage() {
       setOrgs(res.items);
       setOrgTotal(res.total);
     } catch {
-      showErrorToast("Failed to load organisations.");
+      showErrorToast(t("loadOrgsFailed"));
     } finally {
       setOrgLoading(false);
     }
-  }, [canReadOrg, orgPage, orgPerPage]);
+  }, [canReadOrg, orgPage, orgPerPage, t]);
 
   const fetchUnits = useCallback(async () => {
     if (!selectedOrg || !canReadUnit) return;
@@ -128,11 +132,11 @@ export default function OrganisationPage() {
       setUnits(res.items);
       setUnitTotal(res.total);
     } catch {
-      showErrorToast("Failed to load units.");
+      showErrorToast(t("loadUnitsFailed"));
     } finally {
       setUnitLoading(false);
     }
-  }, [selectedOrg, canReadUnit]);
+  }, [selectedOrg, canReadUnit, t]);
 
   useEffect(() => {
     fetchOrgs();
@@ -146,18 +150,18 @@ export default function OrganisationPage() {
   // ── Org handlers ──────────────────────────────────────────────────────────
   async function handleCreateOrg() {
     if (!createOrgForm.name.trim()) {
-      showErrorToast("Name is required.");
+      showErrorToast(t("nameRequired"));
       return;
     }
     setCreatingOrg(true);
     try {
       await orgService.create(createOrgForm);
-      showSuccessToast("Organisation created.");
+      showSuccessToast(t("orgCreated"));
       setCreateOrgOpen(false);
       setCreateOrgForm(EMPTY_ORG_CREATE);
       fetchOrgs();
     } catch {
-      showErrorToast("Failed to create organisation.");
+      showErrorToast(t("orgCreateFailed"));
     } finally {
       setCreatingOrg(false);
     }
@@ -186,7 +190,7 @@ export default function OrganisationPage() {
     setUpdatingOrg(true);
     try {
       await orgService.update(editOrgId, editOrgForm);
-      showSuccessToast("Organisation updated.");
+      showSuccessToast(t("orgUpdated"));
       setEditOrgOpen(false);
       if (selectedOrg?.id === editOrgId) {
         setSelectedOrg((prev) =>
@@ -195,7 +199,7 @@ export default function OrganisationPage() {
       }
       fetchOrgs();
     } catch {
-      showErrorToast("Failed to update organisation.");
+      showErrorToast(t("orgUpdateFailed"));
     } finally {
       setUpdatingOrg(false);
     }
@@ -203,17 +207,18 @@ export default function OrganisationPage() {
 
   function confirmDeleteOrg(id: number, row: OrganisationSummary) {
     showConfirmToast({
-      title: "Delete organisation",
-      message: `Delete "${row.name}"? This cannot be undone.`,
-      confirmText: "Delete",
+      title: t("deleteOrgTitle"),
+      message: t("deleteOrgBody", { name: row.name }),
+      confirmText: tc("delete"),
+      cancelText: tc("cancel"),
       onConfirm: async () => {
         try {
           await orgService.remove(id);
-          showSuccessToast("Organisation deleted.");
+          showSuccessToast(t("orgDeleted"));
           if (selectedOrg?.id === id) setSelectedOrg(null);
           fetchOrgs();
         } catch {
-          showErrorToast("Failed to delete organisation.");
+          showErrorToast(t("orgDeleteFailed"));
         }
       },
     });
@@ -228,17 +233,17 @@ export default function OrganisationPage() {
 
   async function handleCreateUnit() {
     if (!createUnitForm.name.trim()) {
-      showErrorToast("Name is required.");
+      showErrorToast(t("nameRequired"));
       return;
     }
     setCreatingUnit(true);
     try {
       await unitService.create(createUnitForm);
-      showSuccessToast("Unit created.");
+      showSuccessToast(t("unitCreated"));
       setCreateUnitOpen(false);
       fetchUnits();
     } catch {
-      showErrorToast("Failed to create unit.");
+      showErrorToast(t("unitCreateFailed"));
     } finally {
       setCreatingUnit(false);
     }
@@ -260,11 +265,11 @@ export default function OrganisationPage() {
     setUpdatingUnit(true);
     try {
       await unitService.update(editUnitId, selectedOrg.id, editUnitForm);
-      showSuccessToast("Unit updated.");
+      showSuccessToast(t("unitUpdated"));
       setEditUnitOpen(false);
       fetchUnits();
     } catch {
-      showErrorToast("Failed to update unit.");
+      showErrorToast(t("unitUpdateFailed"));
     } finally {
       setUpdatingUnit(false);
     }
@@ -272,17 +277,18 @@ export default function OrganisationPage() {
 
   function confirmDeleteUnit(id: number, row: UnitSummary) {
     showConfirmToast({
-      title: "Delete unit",
-      message: `Delete unit "${row.name}"?`,
-      confirmText: "Delete",
+      title: t("deleteUnitTitle"),
+      message: t("deleteUnitBody", { name: row.name }),
+      confirmText: tc("delete"),
+      cancelText: tc("cancel"),
       onConfirm: async () => {
         if (!selectedOrg) return;
         try {
           await unitService.remove(id, selectedOrg.id);
-          showSuccessToast("Unit deleted.");
+          showSuccessToast(t("unitDeleted"));
           fetchUnits();
         } catch {
-          showErrorToast("Failed to delete unit.");
+          showErrorToast(t("unitDeleteFailed"));
         }
       },
     });
@@ -301,10 +307,10 @@ export default function OrganisationPage() {
 
   const UNIT_COLUMNS = [
     { key: "id", name: "#", type: "text" },
-    { key: "name", name: "Name", type: "text" },
-    { key: "type", name: "Type", type: "text" },
-    { key: "parent_name", name: "Parent", type: "text" },
-    { key: "is_active", name: "Active", type: "boolean" },
+    { key: "name", name: t("columns.name"), type: "text" },
+    { key: "type", name: t("columns.type"), type: "text" },
+    { key: "parent_name", name: t("columns.parent"), type: "text" },
+    { key: "is_active", name: t("columns.active"), type: "boolean" },
   ];
 
   const unitIdToName = useMemo(() => {
@@ -332,9 +338,12 @@ export default function OrganisationPage() {
 
   return (
     <div className="flex-1 min-w-0 min-h-screen p-6 flex flex-col gap-6">
+      {/* the caller's own organisation: who may sign in with Google, Microsoft... */}
+      {(isAdmin || user?.is_platform_admin) && <SignInSettingsPanel />}
+
       {/* Organisations table */}
       <Table
-        name="Organisations"
+        name={t("organisations")}
         columns={ORG_COLUMNS}
         data={orgTableData}
         loading={orgLoading}
@@ -345,7 +354,7 @@ export default function OrganisationPage() {
           setCreateOrgOpen(true);
         }}
         addNewPermission="organisations:create"
-        buttonName="Add Organisation"
+        buttonName={t("addOrganisation")}
         actions={[
           {
             name: "select",
@@ -381,7 +390,7 @@ export default function OrganisationPage() {
               <span className="font-semibold text-gray-800 dark:text-gray-100">
                 {selectedOrg.name}
               </span>
-              <span className="text-sm text-gray-400 dark:text-gray-500">— Units</span>
+              <span className="text-sm text-gray-400 dark:text-gray-500">{t("unitsSuffix")}</span>
             </div>
             <div className="flex items-center gap-3">
               <PermissionGate permission="units:create">
@@ -389,11 +398,12 @@ export default function OrganisationPage() {
                   onClick={openCreateUnit}
                   className="px-3 py-1.5 rounded bg-blue-700 text-white text-sm hover:bg-blue-800"
                 >
-                  + Add Unit
+                  {t("addUnitButton")}
                 </button>
               </PermissionGate>
               <button
                 onClick={() => setSelectedOrg(null)}
+                aria-label={tc("close")}
                 className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
               >
                 <X size={18} />
@@ -404,25 +414,25 @@ export default function OrganisationPage() {
           {/* Sub-tabs */}
           <div className="flex gap-0 border-b border-gray-100 dark:border-gray-700 px-5">
             <TabButton active={unitTab === "tree"} onClick={() => setUnitTab("tree")}>
-              Tree
+              {t("tree")}
             </TabButton>
             <TabButton active={unitTab === "list"} onClick={() => setUnitTab("list")}>
-              List
+              {t("list")}
             </TabButton>
           </div>
 
           <div className="p-4">
             {unitLoading ? (
-              <p className="text-sm text-gray-400 py-6 text-center">Loading units…</p>
+              <p className="text-sm text-gray-400 py-6 text-center">{t("loadingUnits")}</p>
             ) : units.length === 0 ? (
               <p className="text-sm text-gray-400 py-6 text-center">
-                No units yet.{" "}
+                {t("noUnits")}{" "}
                 <PermissionGate permission="units:create">
                   <button
                     onClick={openCreateUnit}
                     className="text-blue-600 dark:text-blue-400 hover:underline"
                   >
-                    Add the first one.
+                    {t("addFirst")}
                   </button>
                 </PermissionGate>
               </p>
@@ -444,7 +454,7 @@ export default function OrganisationPage() {
                 base="units"
                 addNew={openCreateUnit}
                 addNewPermission="units:create"
-                buttonName="Add Unit"
+                buttonName={t("addUnit")}
                 actions={unitActions}
                 pagination={{
                   currentPage: unitPage,
@@ -465,27 +475,27 @@ export default function OrganisationPage() {
 
       {/* ── Org modals ── */}
       {createOrgOpen && (
-        <Modal title="Add Organisation" onClose={() => setCreateOrgOpen(false)}>
+        <Modal title={t("addOrganisation")} onClose={() => setCreateOrgOpen(false)}>
           <OrgForm
             values={createOrgForm}
             onChange={setCreateOrgForm}
             onSubmit={handleCreateOrg}
             onCancel={() => setCreateOrgOpen(false)}
             submitting={creatingOrg}
-            submitLabel="Create"
+            submitLabel={tc("create")}
           />
         </Modal>
       )}
 
       {editOrgOpen && (
-        <Modal title="Edit Organisation" onClose={() => setEditOrgOpen(false)}>
+        <Modal title={t("editOrganisation")} onClose={() => setEditOrgOpen(false)}>
           <OrgForm
             values={editOrgForm}
             onChange={setEditOrgForm}
             onSubmit={handleUpdateOrg}
             onCancel={() => setEditOrgOpen(false)}
             submitting={updatingOrg}
-            submitLabel="Save"
+            submitLabel={tc("save")}
             logo={
               editOrgId !== null && (
                 <LogoUpload
@@ -514,7 +524,7 @@ export default function OrganisationPage() {
 
       {/* ── Unit modals ── */}
       {createUnitOpen && selectedOrg && (
-        <Modal title="Add Unit" onClose={() => setCreateUnitOpen(false)}>
+        <Modal title={t("addUnit")} onClose={() => setCreateUnitOpen(false)}>
           <UnitForm
             values={createUnitForm}
             onChange={setCreateUnitForm}
@@ -522,13 +532,13 @@ export default function OrganisationPage() {
             onSubmit={handleCreateUnit}
             onCancel={() => setCreateUnitOpen(false)}
             submitting={creatingUnit}
-            submitLabel="Create"
+            submitLabel={tc("create")}
           />
         </Modal>
       )}
 
       {editUnitOpen && (
-        <Modal title="Edit Unit" onClose={() => setEditUnitOpen(false)}>
+        <Modal title={t("editUnit")} onClose={() => setEditUnitOpen(false)}>
           <UnitForm
             values={editUnitForm}
             onChange={setEditUnitForm}
@@ -536,7 +546,7 @@ export default function OrganisationPage() {
             onSubmit={handleUpdateUnit}
             onCancel={() => setEditUnitOpen(false)}
             submitting={updatingUnit}
-            submitLabel="Save"
+            submitLabel={tc("save")}
           />
           {editUnitId !== null && (
             <div className="mt-4">
@@ -588,6 +598,8 @@ function UnitTreeNode({
   onEdit: (id: number, row: UnitSummary) => void;
   onDelete: (id: number, row: UnitSummary) => void;
 }) {
+  const t = useTranslations("organisation");
+  const tc = useTranslations("common");
   const [open, setOpen] = useState(true);
   const hasChildren = node.children.length > 0;
 
@@ -595,14 +607,15 @@ function UnitTreeNode({
     <li>
       <div
         className="flex items-center gap-1 py-1.5 px-2 rounded hover:bg-gray-50 dark:hover:bg-gray-700/50 group"
-        style={{ paddingLeft: `${depth * 20 + 8}px` }}
+        style={{ paddingInlineStart: `${depth * 20 + 8}px` }}
       >
         <button
           onClick={() => setOpen((v) => !v)}
+          aria-label={t("expand")}
           className="shrink-0 w-4 h-4 flex items-center justify-center text-gray-400"
         >
           {hasChildren ? (
-            open ? <ChevronDown size={12} /> : <ChevronRight size={12} />
+            open ? <ChevronDown size={12} /> : <ChevronRight size={12} className="rtl:-scale-x-100" />
           ) : (
             <span className="w-3 h-3 rounded-full border border-gray-300 dark:border-gray-600 inline-block" />
           )}
@@ -613,19 +626,19 @@ function UnitTreeNode({
         </span>
 
         {node.type && (
-          <span className="text-xs text-gray-400 dark:text-gray-500 mr-2 hidden sm:block">
+          <span className="text-xs text-gray-400 dark:text-gray-500 me-2 hidden sm:block">
             {node.type}
           </span>
         )}
 
         <span
-          className={`text-xs px-1.5 py-0.5 rounded-full mr-1 ${
+          className={`text-xs px-1.5 py-0.5 rounded-full me-1 ${
             node.is_active
               ? "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400"
               : "bg-gray-100 text-gray-500 dark:bg-gray-700 dark:text-gray-400"
           }`}
         >
-          {node.is_active ? "active" : "inactive"}
+          {node.is_active ? t("activeBadge") : t("inactiveBadge")}
         </span>
 
         <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
@@ -634,7 +647,7 @@ function UnitTreeNode({
               onClick={() => onEdit(node.id, node)}
               className="px-2 py-0.5 text-xs rounded border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"
             >
-              Edit
+              {tc("edit")}
             </button>
           </PermissionGate>
           <PermissionGate permission="units:delete">
@@ -642,7 +655,7 @@ function UnitTreeNode({
               onClick={() => onDelete(node.id, node)}
               className="px-2 py-0.5 text-xs rounded border border-red-300 dark:border-red-800 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20"
             >
-              Delete
+              {tc("delete")}
             </button>
           </PermissionGate>
         </div>
@@ -680,6 +693,7 @@ function OrgForm({
   // the logo upload, when editing an existing organisation
   logo?: React.ReactNode;
 }) {
+  const t = useTranslations("organisation.fields");
   const v = values as Record<string, any>;
   function set(field: string, value: unknown) {
     onChange({ ...values, [field]: value });
@@ -689,11 +703,11 @@ function OrgForm({
     <div className="flex flex-col gap-4">
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         {logo && (
-          <Field label="Logo" className="sm:col-span-2">
+          <Field label={t("logo")} className="sm:col-span-2">
             {logo}
           </Field>
         )}
-        <Field label="Name *" className="sm:col-span-2">
+        <Field label={t("name")} className="sm:col-span-2">
           <input
             type="text"
             value={v.name ?? ""}
@@ -701,7 +715,7 @@ function OrgForm({
             className={inputCls}
           />
         </Field>
-        <Field label="Industry">
+        <Field label={t("industry")}>
           <input
             type="text"
             value={v.industry ?? ""}
@@ -709,7 +723,7 @@ function OrgForm({
             className={inputCls}
           />
         </Field>
-        <Field label="Subscription End">
+        <Field label={t("subscriptionEnd")}>
           <input
             type="date"
             value={v.subscription_end ?? ""}
@@ -717,7 +731,7 @@ function OrgForm({
             className={inputCls}
           />
         </Field>
-        <Field label="Contact Info" className="sm:col-span-2">
+        <Field label={t("contactInfo")} className="sm:col-span-2">
           <textarea
             rows={2}
             value={v.contact_info ?? ""}
@@ -755,6 +769,7 @@ function UnitForm({
   submitting: boolean;
   submitLabel: string;
 }) {
+  const t = useTranslations("organisation.fields");
   const v = values as Record<string, any>;
   function set(field: string, value: unknown) {
     onChange({ ...values, [field]: value });
@@ -763,7 +778,7 @@ function UnitForm({
   return (
     <div className="flex flex-col gap-4">
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <Field label="Name *" className="sm:col-span-2">
+        <Field label={t("name")} className="sm:col-span-2">
           <input
             type="text"
             value={v.name ?? ""}
@@ -771,16 +786,16 @@ function UnitForm({
             className={inputCls}
           />
         </Field>
-        <Field label="Type">
+        <Field label={t("type")}>
           <input
             type="text"
             value={v.type ?? ""}
             onChange={(e) => set("type", e.target.value || null)}
-            placeholder="e.g. Department"
+            placeholder={t("typePlaceholder")}
             className={inputCls}
           />
         </Field>
-        <Field label="Parent Unit">
+        <Field label={t("parentUnit")}>
           <select
             value={v.parent_unit_id ?? ""}
             onChange={(e) =>
@@ -788,7 +803,7 @@ function UnitForm({
             }
             className={inputCls}
           >
-            <option value="">None (root)</option>
+            <option value="">{t("noParent")}</option>
             {units.map((u) => (
               <option key={u.id} value={u.id}>
                 {u.name}
@@ -796,7 +811,7 @@ function UnitForm({
             ))}
           </select>
         </Field>
-        <Field label="Contact Info" className="sm:col-span-2">
+        <Field label={t("contactInfo")} className="sm:col-span-2">
           <textarea
             rows={2}
             value={v.contact_info ?? ""}
@@ -816,7 +831,7 @@ function UnitForm({
             htmlFor="unit-is-active"
             className="text-sm font-medium text-gray-700 dark:text-gray-300"
           >
-            Active
+            {t("active")}
           </label>
         </div>
       </div>
@@ -864,6 +879,7 @@ function Modal({
   onClose: () => void;
   children: React.ReactNode;
 }) {
+  const tc = useTranslations("common");
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
       <div className="bg-white dark:bg-gray-800 rounded-xl shadow-xl w-full max-w-lg mx-4">
@@ -873,6 +889,7 @@ function Modal({
           </h2>
           <button
             onClick={onClose}
+            aria-label={tc("close")}
             className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
           >
             <X size={20} />
@@ -895,20 +912,21 @@ function ModalActions({
   submitting: boolean;
   submitLabel: string;
 }) {
+  const tc = useTranslations("common");
   return (
     <div className="flex justify-end gap-2 pt-1">
       <button
         onClick={onCancel}
         className="px-4 py-2 rounded border border-gray-300 dark:border-gray-600 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700"
       >
-        Cancel
+        {tc("cancel")}
       </button>
       <button
         onClick={onSubmit}
         disabled={submitting}
         className="px-4 py-2 rounded bg-blue-700 text-white text-sm hover:bg-blue-800 disabled:opacity-50"
       >
-        {submitting ? "Saving..." : submitLabel}
+        {submitting ? tc("saving") : submitLabel}
       </button>
     </div>
   );

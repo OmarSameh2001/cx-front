@@ -15,27 +15,13 @@ import { HttpError } from "@/services/http";
 import { useAuth } from "@/app/_providers/auth-provider";
 import { AccessDenied } from "@/components/auth/access-denied";
 import { canReviewForm } from "@/utils/form/access";
+import { useLocale, useTranslations } from "next-intl";
+import { formatLocale } from "@/i18n/dynamic";
 
 const formService = new FormService();
 const submissionService = new SubmissionService();
 
-const STATUS_OPTIONS: { value: string; label: string }[] = [
-  { value: "", label: "All statuses" },
-  { value: "in_progress", label: "In progress" },
-  { value: "submitted", label: "Submitted" },
-  { value: "late", label: "Late" },
-  { value: "expired", label: "Expired" },
-];
-
-const COLUMNS = [
-  { key: "id", name: "#", type: "text" },
-  { key: "submitter_name", name: "Submitter", type: "text", sortable: false },
-  { key: "status", name: "Status", type: "status" },
-  { key: "attempt_number", name: "Attempt", type: "text" },
-  { key: "score_display", name: "Score", type: "text" },
-  { key: "started_at_display", name: "Started", type: "text" },
-  { key: "submitted_at_display", name: "Submitted", type: "text" },
-];
+const STATUSES = ["in_progress", "submitted", "late", "expired"] as const;
 
 const SORT_KEY_MAP: Record<string, string> = {
   status: "status",
@@ -51,8 +37,19 @@ export default function FormSubmissionsPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = use(params);
+  const t = useTranslations("submissions");
+  const locale = useLocale();
   const router = useRouter();
   const { user, isAdmin, permissions, loading: authLoading } = useAuth();
+  const COLUMNS = [
+    { key: "id", name: "#", type: "text" },
+    { key: "submitter_name", name: t("columns.submitter"), type: "text", sortable: false },
+    { key: "status", name: t("columns.status"), type: "status" },
+    { key: "attempt_number", name: t("columns.attempt"), type: "text" },
+    { key: "score_display", name: t("columns.score"), type: "text" },
+    { key: "started_at_display", name: t("columns.started"), type: "text" },
+    { key: "submitted_at_display", name: t("columns.submitted"), type: "text" },
+  ];
 
   const [form, setForm] = useState<FormRead | null>(null);
   // the backend refused the form outright (no access to it at all)
@@ -81,8 +78,8 @@ export default function FormSubmissionsPage({
 
   // debounce search input
   useEffect(() => {
-    const t = setTimeout(() => setDebouncedSearch(submitterSearch), 350);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setDebouncedSearch(submitterSearch), 350);
+    return () => clearTimeout(timer);
   }, [submitterSearch]);
 
   const fetchPage = useCallback(
@@ -112,13 +109,13 @@ export default function FormSubmissionsPage({
         setTotal(res.total);
       } catch (e) {
         if (thisReq !== reqId.current) return;
-        showErrorToast(e instanceof Error ? e.message : "Failed to load submissions");
+        showErrorToast(e instanceof Error ? e.message : t("loadFailed"));
       } finally {
         if (thisReq !== reqId.current) return;
         setLoading(false);
       }
     },
-    [id]
+    [id, t]
   );
 
   useEffect(() => {
@@ -155,10 +152,10 @@ export default function FormSubmissionsPage({
         ...sub,
         submitter_name: sub.submitter_name ?? "—",
         score_display: sub.score == null ? "—" : `${Math.round(sub.score)}/100`,
-        started_at_display: formatDate(sub.started_at),
-        submitted_at_display: sub.submitted_at ? formatDate(sub.submitted_at) : "—",
+        started_at_display: formatDate(sub.started_at, locale),
+        submitted_at_display: sub.submitted_at ? formatDate(sub.submitted_at, locale) : "—",
       })),
-    [items]
+    [items, locale]
   );
 
   // only the form's reviewers see its submissions; anyone else would just get
@@ -174,14 +171,15 @@ export default function FormSubmissionsPage({
         href={`/form/${id}`}
         className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
       >
-        <ArrowLeft className="h-4 w-4" />
-        Back to form
+        <ArrowLeft className="h-4 w-4 rtl:-scale-x-100" />
+        {t("backToForm")}
       </Link>
 
       <div className="flex flex-wrap items-center gap-3">
         <input
           type="text"
-          placeholder="Search submitter..."
+          placeholder={t("searchSubmitter")}
+          aria-label={t("searchSubmitter")}
           value={submitterSearch}
           onChange={(e) => {
             setSubmitterSearch(e.target.value);
@@ -194,16 +192,17 @@ export default function FormSubmissionsPage({
           onChange={(e) => applyStatus(e.target.value)}
           className="px-3 py-1.5 text-sm rounded border border-border bg-card text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
         >
-          {STATUS_OPTIONS.map((o) => (
-            <option key={o.value} value={o.value}>
-              {o.label}
+          <option value="">{t("allStatuses")}</option>
+          {STATUSES.map((s) => (
+            <option key={s} value={s}>
+              {t(`status.${s}`)}
             </option>
           ))}
         </select>
       </div>
 
       <Table
-        name={form ? `${form.name} — Submissions` : "Submissions"}
+        name={form ? t("formTitle", { form: form.name }) : t("title")}
         columns={COLUMNS}
         data={tableRows}
         loading={loading}
@@ -230,9 +229,9 @@ export default function FormSubmissionsPage({
   );
 }
 
-function formatDate(s: string): string {
+function formatDate(s: string, locale: string): string {
   try {
-    return new Date(s).toLocaleString();
+    return new Date(s).toLocaleString(formatLocale(locale));
   } catch {
     return s;
   }

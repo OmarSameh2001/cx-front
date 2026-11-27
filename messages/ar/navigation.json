@@ -1,0 +1,19 @@
+{
+  "appName": "تجربة المستخدم",
+  "appShort": "UX",
+  "assignedForms": "النماذج المسندة",
+  "mySubmissions": "ردودي",
+  "form": "النماذج",
+  "visualisation": "التحليلات المرئية",
+  "workflow": "سير العمل",
+  "visionIntelligence": "الرؤية الذكية",
+  "organisation": "المؤسسة",
+  "customers": "العملاء",
+  "employees": "الموظفون",
+  "roles": "الأدوار",
+  "audit": "سجل التدقيق",
+  "logout": "تسجيل الخروج",
+  "login": "تسجيل الدخول",
+  "register": "إنشاء حساب",
+  "examInProgress": "لا يمكنك مغادرة الاختبار أثناء إجرائه."
+}

@@ -12,6 +12,7 @@ import {
   CheckCircle2,
   Users,
 } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { useAuth } from "./_providers/auth-provider";
 
 function useInView(threshold = 0.15) {
@@ -63,66 +64,22 @@ function FadeIn({
 }
 
 const features = [
-  {
-    icon: <ClipboardList className="w-5 h-5" />,
-    title: "Forms & Exams",
-    description:
-      "Build custom forms and timed exams with question types, attempt limits, and auto-scoring — ready to assign in minutes.",
-  },
-  {
-    icon: <LayoutDashboard className="w-5 h-5" />,
-    title: "Personal Dashboard",
-    description:
-      "Every employee gets a focused dashboard showing their open tasks, progress, and full submission history.",
-  },
-  {
-    icon: <UserCog className="w-5 h-5" />,
-    title: "Employee Management",
-    description:
-      "Onboard and organise your workforce. Assign forms, track activity, and keep records in one place.",
-  },
-  {
-    icon: <UserLock className="w-5 h-5" />,
-    title: "Role-based Access",
-    description:
-      "Granular permissions control exactly who can create, view, and manage — from admins to read-only members.",
-  },
-  {
-    icon: <Building className="w-5 h-5" />,
-    title: "Multi-Organisation",
-    description:
-      "Operate across multiple organisations from a single platform, with data cleanly isolated between them.",
-  },
-  {
-    icon: <Users className="w-5 h-5" />,
-    title: "Submissions Tracking",
-    description:
-      "Review every response as it comes in. Filter by status, date, or employee — nothing slips through the cracks.",
-  },
-];
+  { key: "forms", icon: <ClipboardList className="w-5 h-5" /> },
+  { key: "dashboard", icon: <LayoutDashboard className="w-5 h-5" /> },
+  { key: "employees", icon: <UserCog className="w-5 h-5" /> },
+  { key: "roles", icon: <UserLock className="w-5 h-5" /> },
+  { key: "organisations", icon: <Building className="w-5 h-5" /> },
+  { key: "submissions", icon: <Users className="w-5 h-5" /> },
+] as const;
 
 const steps = [
-  {
-    step: "01",
-    title: "Create a form",
-    description:
-      "Design forms or exams with your choice of question types, time limits, and attempt rules.",
-  },
-  {
-    step: "02",
-    title: "Assign to employees",
-    description:
-      "Distribute instantly to individuals or entire groups with a deadline you control.",
-  },
-  {
-    step: "03",
-    title: "Track & review",
-    description:
-      "Monitor real-time progress and review all submissions from one central view.",
-  },
-];
+  { step: "01", key: "create" },
+  { step: "02", key: "assign" },
+  { step: "03", key: "track" },
+] as const;
 
 export default function Home() {
+  const t = useTranslations("home");
   const { user, loading } = useAuth();
   const isLoggedIn = !loading && !!user?.id;
 
@@ -141,16 +98,14 @@ export default function Home() {
         />
         <FadeIn className="flex flex-col items-center gap-6 max-w-2xl w-full mx-auto relative z-10">
           <span className="text-xs font-semibold tracking-widest uppercase text-primary border border-primary/30 bg-primary/8 px-3 py-1 rounded-full w-fit">
-            Customer Experience Platform
+            {t("badge")}
           </span>
           <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight leading-tight text-foreground">
-            Manage your team&apos;s<br />
-            <span className="text-primary">experience at scale</span>
+            {t("heroLine1")}<br />
+            <span className="text-primary">{t("heroLine2")}</span>
           </h1>
           <p className="text-base sm:text-lg text-muted-foreground max-w-lg">
-            CX App unifies forms, exams, submissions, and employee management
-            into one streamlined platform — with role-based access built in
-            from day one.
+            {t("heroBody")}
           </p>
 
           {!loading && (
@@ -160,7 +115,7 @@ export default function Home() {
                   href="/dashboard"
                   className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary text-primary-foreground px-6 py-3 text-sm font-semibold shadow-sm hover:opacity-90 active:scale-95 transition-all"
                 >
-                  Go to Dashboard <ChevronRight className="w-4 h-4" />
+                  {t("goToDashboard")} <ChevronRight className="w-4 h-4 rtl:-scale-x-100" />
                 </Link>
               ) : (
                 <>
@@ -168,13 +123,13 @@ export default function Home() {
                     href="/login"
                     className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary text-primary-foreground px-6 py-3 text-sm font-semibold shadow-sm hover:opacity-90 active:scale-95 transition-all"
                   >
-                    Sign in <ChevronRight className="w-4 h-4" />
+                    {t("signIn")} <ChevronRight className="w-4 h-4 rtl:-scale-x-100" />
                   </Link>
                   <a
                     href="#features"
                     className="inline-flex items-center justify-center gap-2 rounded-lg border border-border bg-card text-card-foreground px-6 py-3 text-sm font-semibold hover:bg-muted active:scale-95 transition-all"
                   >
-                    Learn more
+                    {t("learnMore")}
                   </a>
                 </>
               )}
@@ -187,24 +142,23 @@ export default function Home() {
       <section id="features" className="px-4 py-20 max-w-6xl mx-auto w-full">
         <FadeIn className="text-center mb-12">
           <h2 className="text-2xl sm:text-3xl font-bold text-foreground">
-            Everything you need, nothing you don&apos;t
+            {t("featuresTitle")}
           </h2>
           <p className="text-muted-foreground mt-3 text-sm sm:text-base max-w-xl mx-auto">
-            A focused toolkit to handle employee forms, exams, and
-            organisation management end-to-end.
+            {t("featuresBody")}
           </p>
         </FadeIn>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {features.map((feature, i) => (
-            <FadeIn key={feature.title} delay={i * 75} className="h-full">
+            <FadeIn key={feature.key} delay={i * 75} className="h-full">
               <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-6 h-full hover:border-primary/40 hover:shadow-md transition-all duration-200">
                 <div className="w-9 h-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
                   {feature.icon}
                 </div>
-                <h3 className="font-semibold text-foreground">{feature.title}</h3>
+                <h3 className="font-semibold text-foreground">{t(`features.${feature.key}.title`)}</h3>
                 <p className="text-sm text-muted-foreground leading-relaxed">
-                  {feature.description}
+                  {t(`features.${feature.key}.description`)}
                 </p>
               </div>
             </FadeIn>
@@ -217,10 +171,10 @@ export default function Home() {
         <div className="max-w-4xl mx-auto w-full">
           <FadeIn className="text-center mb-12">
             <h2 className="text-2xl sm:text-3xl font-bold text-foreground">
-              How it works
+              {t("howTitle")}
             </h2>
             <p className="text-muted-foreground mt-3 text-sm sm:text-base">
-              Up and running in three simple steps.
+              {t("howBody")}
             </p>
           </FadeIn>
 
@@ -232,9 +186,9 @@ export default function Home() {
                     {s.step}
                   </span>
                   <div>
-                    <h3 className="font-semibold text-foreground">{s.title}</h3>
+                    <h3 className="font-semibold text-foreground">{t(`steps.${s.key}.title`)}</h3>
                     <p className="text-sm text-muted-foreground mt-1.5 leading-relaxed">
-                      {s.description}
+                      {t(`steps.${s.key}.description`)}
                     </p>
                   </div>
                 </div>
@@ -251,20 +205,18 @@ export default function Home() {
             <CheckCircle2 className="w-6 h-6" />
           </div>
           <h2 className="text-2xl sm:text-3xl font-bold text-foreground">
-            Ready to get started?
+            {t("ctaTitle")}
           </h2>
           <p className="text-muted-foreground text-sm sm:text-base">
-            {isLoggedIn
-              ? "Jump back into your dashboard and pick up where you left off."
-              : "Sign in to begin managing your team's experience."}
+            {isLoggedIn ? t("ctaSignedIn") : t("ctaSignedOut")}
           </p>
           {!loading && (
             <Link
               href={isLoggedIn ? "/dashboard" : "/login"}
               className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary text-primary-foreground px-8 py-3 text-sm font-semibold shadow-sm hover:opacity-90 active:scale-95 transition-all"
             >
-              {isLoggedIn ? "Go to Dashboard" : "Sign in"}{" "}
-              <ChevronRight className="w-4 h-4" />
+              {isLoggedIn ? t("goToDashboard") : t("signIn")}{" "}
+              <ChevronRight className="w-4 h-4 rtl:-scale-x-100" />
             </Link>
           )}
         </FadeIn>

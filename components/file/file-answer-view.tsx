@@ -7,12 +7,14 @@ import type { FileAnswer } from "@/dto/file/file";
 import { FileUploadService } from "@/services/file/file-upload";
 import { formatBytes } from "@/utils/file/question-limits";
 import { showErrorToast } from "@/utils/toaster/toaster";
+import { useTranslations } from "next-intl";
 
 const fileService = new FileUploadService();
 
 // A file answer in a response: name, size, a thumbnail for images, and a
 // download button. Links are fetched when needed (they expire in minutes).
 export default function FileAnswerView({ answer }: { answer: FileAnswer }) {
+  const t = useTranslations("files");
   const [thumb, setThumb] = useState<string | null>(null);
   const [downloading, setDownloading] = useState(false);
   const isImage = answer.content_type.startsWith("image/");
@@ -43,7 +45,7 @@ export default function FileAnswerView({ answer }: { answer: FileAnswer }) {
       a.click();
       a.remove();
     } catch (e) {
-      showErrorToast(e instanceof Error ? e.message : "Couldn't download the file.");
+      showErrorToast(e instanceof Error ? e.message : t("downloadFailed"));
     } finally {
       setDownloading(false);
     }
@@ -58,18 +60,18 @@ export default function FileAnswerView({ answer }: { answer: FileAnswer }) {
       )}
       <div className="flex-1 min-w-0">
         <p className="text-sm text-foreground font-medium truncate">{answer.name}</p>
-        <p className="text-xs text-muted-foreground">{formatBytes(answer.size)}</p>
+        <p className="text-xs text-muted-foreground" dir="ltr">{formatBytes(answer.size)}</p>
       </div>
       <button
         type="button"
         onClick={download}
         disabled={downloading}
         // the text is hidden on phones; keep a name for screen readers
-        aria-label={`Download ${answer.name}`}
+        aria-label={t("downloadName", { name: answer.name })}
         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-border text-xs font-medium text-foreground hover:bg-muted disabled:opacity-60 shrink-0"
       >
         <Download className="h-3.5 w-3.5" />
-        <span className="hidden sm:inline">{downloading ? "Opening…" : "Download"}</span>
+        <span className="hidden sm:inline">{downloading ? t("opening") : t("download")}</span>
       </button>
     </div>
   );

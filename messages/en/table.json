@@ -1,0 +1,28 @@
+{
+  "table": "Table",
+  "addNew": "Add New {name}",
+  "actions": "Actions",
+  "loading": "loading",
+  "empty": "No data found try to change your filters",
+  "delete": "Delete",
+  "edit": "Edit",
+  "manageUnits": "Manage Units",
+  "view": "View",
+  "viewSubmissions": "View Submissions",
+  "previous": "Previous",
+  "next": "Next",
+  "show": "Show:",
+  "perPage": "per page",
+  "pageOf": "Page <b>{page}</b> of <b>{total}</b>",
+  "pagination": "Pagination",
+  "status": {
+    "active": "active",
+    "inactive": "inactive",
+    "archived": "archived",
+    "draft": "draft",
+    "in_progress": "in_progress",
+    "submitted": "submitted",
+    "late": "late",
+    "expired": "expired"
+  }
+}

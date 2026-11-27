@@ -1,0 +1,28 @@
+{
+  "table": "جدول",
+  "addNew": "إضافة {name}",
+  "actions": "الإجراءات",
+  "loading": "جارٍ التحميل",
+  "empty": "لا توجد بيانات، جرّب تغيير عوامل التصفية",
+  "delete": "حذف",
+  "edit": "تعديل",
+  "manageUnits": "إدارة الوحدات",
+  "view": "عرض",
+  "viewSubmissions": "عرض الردود",
+  "previous": "السابق",
+  "next": "التالي",
+  "show": "عرض:",
+  "perPage": "لكل صفحة",
+  "pageOf": "صفحة <b>{page}</b> من <b>{total}</b>",
+  "pagination": "التنقل بين الصفحات",
+  "status": {
+    "active": "نشط",
+    "inactive": "غير نشط",
+    "archived": "مؤرشف",
+    "draft": "مسودة",
+    "in_progress": "قيد التنفيذ",
+    "submitted": "تم الإرسال",
+    "late": "متأخر",
+    "expired": "منتهي"
+  }
+}

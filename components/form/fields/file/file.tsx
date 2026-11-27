@@ -1,6 +1,7 @@
 "use client";
 
 import { UploadCloud } from "lucide-react";
+import { useTranslations } from "next-intl";
 
 import type { FormField } from "@/dto/form/form-field";
 import {
@@ -20,6 +21,7 @@ interface Props {
 // Builder view of a file question: a preview of the upload box, and this
 // question's own limits. They can only tighten the organisation's limits.
 export default function FileField({ field, onChange, locked }: Props) {
+  const t = useTranslations("files");
   const limits = parseQuestionLimits(field?.options);
   const preset = presetIndexFor(limits.types);
   const editable = !!field && !!onChange && !locked;
@@ -30,14 +32,14 @@ export default function FileField({ field, onChange, locked }: Props) {
     onChange?.({ options: serializeQuestionLimits(next, field?.options) });
   }
 
-  const typeLabel = TYPE_PRESETS[preset].types ? TYPE_PRESETS[preset].label : "Allowed files";
-  const sizeLabel = limits.maxMb ? `up to ${limits.maxMb} MB` : "up to the organisation's limit";
+  const typeLabel = TYPE_PRESETS[preset].types ? t(`presets.${TYPE_PRESETS[preset].key}`) : t("allowedFiles");
+  const sizeLabel = limits.maxMb ? t("upToMb", { mb: limits.maxMb }) : t("upToOrgLimit");
 
   return (
     <div className="flex flex-col gap-3">
       <div className="border-2 border-dashed border-border rounded-md p-4 sm:p-6 flex flex-col items-center justify-center gap-2 bg-muted/30 text-center">
         <UploadCloud className="h-8 w-8 text-muted-foreground" />
-        <p className="text-sm text-foreground font-medium">Click to upload or drag and drop</p>
+        <p className="text-sm text-foreground font-medium">{t("clickOrDrop")}</p>
         <p className="text-xs text-muted-foreground">
           {typeLabel}, {sizeLabel}
         </p>
@@ -46,12 +48,12 @@ export default function FileField({ field, onChange, locked }: Props) {
       {field && (
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-            Max size (MB)
+            {t("maxSize")}
             <input
               type="number"
               min={0.1}
               step={0.1}
-              placeholder="Organisation limit"
+              placeholder={t("orgLimit")}
               value={limits.maxMb ?? ""}
               disabled={!editable}
               onChange={(e) => update({ ...limits, maxMb: e.target.value ? Number(e.target.value) : undefined })}
@@ -59,7 +61,7 @@ export default function FileField({ field, onChange, locked }: Props) {
             />
           </label>
           <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-            Allowed files
+            {t("allowedFiles")}
             <select
               value={preset}
               disabled={!editable}
@@ -67,8 +69,8 @@ export default function FileField({ field, onChange, locked }: Props) {
               className={inputCls}
             >
               {TYPE_PRESETS.map((p, i) => (
-                <option key={p.label} value={i}>
-                  {p.label}
+                <option key={p.key} value={i}>
+                  {t(`presets.${p.key}`)}
                 </option>
               ))}
             </select>
@@ -81,7 +83,7 @@ export default function FileField({ field, onChange, locked }: Props) {
               onChange={(e) => update({ ...limits, keepOriginal: e.target.checked })}
               className="h-4 w-4 accent-primary"
             />
-            Keep original images (no compression)
+            {t("keepOriginal")}
           </label>
         </div>
       )}

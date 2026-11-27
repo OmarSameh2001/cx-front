@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { UploadCloud } from "lucide-react";
+import { useTranslations } from "next-intl";
 
 interface Props {
   onFile: (file: File) => void;
@@ -15,6 +16,7 @@ interface Props {
 
 // Click or drop a file. Shows a progress bar while `progress` is set.
 export default function FileDropzone({ onFile, accept, hint, disabled, progress = null, label }: Props) {
+  const t = useTranslations("files");
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
   const busy = progress !== null;
@@ -30,7 +32,7 @@ export default function FileDropzone({ onFile, accept, hint, disabled, progress 
       role="button"
       tabIndex={inactive ? -1 : 0}
       aria-disabled={inactive}
-      aria-label={label ?? "Upload a file"}
+      aria-label={label ?? t("uploadFile")}
       onClick={() => !inactive && input.current?.click()}
       onKeyDown={(e) => {
         if (!inactive && (e.key === "Enter" || e.key === " ")) {
@@ -57,15 +59,15 @@ export default function FileDropzone({ onFile, accept, hint, disabled, progress 
       <UploadCloud className="h-7 w-7 text-muted-foreground" />
       {busy ? (
         <div className="w-full max-w-xs flex flex-col gap-1">
-          <p className="text-sm text-foreground font-medium">Uploading… {Math.round((progress ?? 0) * 100)}%</p>
+          <p className="text-sm text-foreground font-medium">{t("uploading", { percent: Math.round((progress ?? 0) * 100) })}</p>
           <div className="h-2 w-full rounded-full bg-muted overflow-hidden">
             <div className="h-full bg-primary transition-all" style={{ width: `${Math.round((progress ?? 0) * 100)}%` }} />
           </div>
         </div>
       ) : (
         <p className="text-sm text-foreground font-medium">
-          <span className="hidden sm:inline">Click to upload or drag and drop</span>
-          <span className="sm:hidden">Tap to upload</span>
+          <span className="hidden sm:inline">{t("clickOrDrop")}</span>
+          <span className="sm:hidden">{t("tap")}</span>
         </p>
       )}
       {hint && <p className="text-xs text-muted-foreground">{hint}</p>}

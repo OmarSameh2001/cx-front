@@ -14,6 +14,8 @@ export type UserResponse = {
   // organisation admin (holds the system role) and platform admin flags
   is_admin?: boolean;
   is_platform_admin?: boolean;
+  // the language saved on the account (null: not chosen yet)
+  locale?: string | null;
 };
 
 export type LoginResponse = {

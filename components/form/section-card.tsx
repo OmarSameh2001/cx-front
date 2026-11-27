@@ -27,6 +27,7 @@ import {
   type BranchTarget,
 } from "@/utils/form/branching";
 import FieldCard from "./field-card";
+import { useTranslations } from "next-intl";
 
 interface Props {
   section: FormSection;
@@ -76,6 +77,7 @@ export default function SectionCard({
   onFocusField,
   onReorderFields,
 }: Props) {
+  const t = useTranslations("builder");
   const gradableFields = fields.filter((f) => GRADABLE_TYPES.includes(f.type));
   const totalFieldScore = gradableFields.reduce((s, f) => s + f.score_weight, 0);
   // only one question per section may branch
@@ -124,7 +126,7 @@ export default function SectionCard({
             type="button"
             {...attributes}
             {...listeners}
-            aria-label="Drag section to reorder"
+            aria-label={t("dragSection")}
             className="absolute top-1 left-1/2 -translate-x-1/2 text-muted-foreground hover:text-foreground cursor-grab active:cursor-grabbing p-1"
           >
             <GripVertical className="h-4 w-4 rotate-90" />
@@ -133,7 +135,7 @@ export default function SectionCard({
 
         <div className="p-5 pt-7 flex flex-col gap-3">
           <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-            Section {position} of {totalSections}
+            {t("sectionOf", { position, total: totalSections })}
           </span>
           <div className="flex items-start gap-3 flex-col md:flex-row">
             <div className="flex-1 w-full flex flex-col gap-2">
@@ -141,7 +143,8 @@ export default function SectionCard({
                 type="text"
                 value={section.title}
                 onChange={(e) => onUpdateSection({ title: e.target.value })}
-                placeholder="Section title"
+                placeholder={t("sectionTitle")}
+                aria-label={t("sectionTitle")}
                 className="w-full bg-muted/40 hover:bg-muted/60 focus:bg-transparent border-b border-transparent focus:border-primary outline-none px-3 py-2 text-base font-medium text-foreground rounded-t-md transition"
               />
               <input
@@ -152,7 +155,8 @@ export default function SectionCard({
                     description: e.target.value || null,
                   })
                 }
-                placeholder="Section description (optional)"
+                placeholder={t("sectionDescription")}
+                aria-label={t("sectionDescription")}
                 className="w-full bg-transparent border-b border-border focus:border-primary outline-none px-3 py-1 text-xs text-muted-foreground"
               />
             </div>
@@ -161,11 +165,11 @@ export default function SectionCard({
               <div className="flex flex-col gap-1 min-w-[160px]">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs text-muted-foreground">
-                    {scoringMode === "percentage" ? "Section %" : "Section weight"}
+                    {scoringMode === "percentage" ? t("sectionPercent") : t("sectionWeight")}
                   </span>
                   {scoringMode === "percentage" && gradableFields.length > 0 && (
                     <span className={["text-xs", totalFieldScore > 100 ? "text-destructive" : "text-muted-foreground"].join(" ")}>
-                      Q: {totalFieldScore}%
+                      {t("questionsPercent", { percent: totalFieldScore })}
                     </span>
                   )}
                 </div>
@@ -211,7 +215,7 @@ export default function SectionCard({
               <button
                 type="button"
                 onClick={onDeleteSection}
-                aria-label="Delete section"
+                aria-label={t("deleteSection")}
                 className="p-2 rounded-md text-muted-foreground hover:text-destructive hover:bg-muted/60 mt-1"
               >
                 <Trash2 className="h-4 w-4" />
@@ -222,7 +226,7 @@ export default function SectionCard({
           {branchTargets && (
             <label className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-3 pt-1">
               <span className="text-xs text-muted-foreground shrink-0">
-                After this section, go to
+                {t("afterSection")}
               </span>
               <select
                 value={encodeTarget(section.next_section_id)}
@@ -233,7 +237,7 @@ export default function SectionCard({
                 className="w-full sm:w-72 px-3 py-2 rounded-md border border-border bg-background text-sm text-foreground outline-none focus:border-primary disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 <option value="">
-                  {isLastSection ? "Submit form (default)" : "Next section (default)"}
+                  {isLastSection ? t("submitDefault") : t("nextDefault")}
                 </option>
                 {branchTargets.map((t) => (
                   <option key={encodeTarget(t.value)} value={encodeTarget(t.value)}>
@@ -247,7 +251,7 @@ export default function SectionCard({
       </div>
 
       {/* Fields within this section */}
-      <div className="pl-4 flex flex-col gap-3 border-l-2 border-border ml-2">
+      <div className="ps-4 flex flex-col gap-3 border-s-2 border-border ms-2">
         <DndContext
           sensors={sensors}
           collisionDetection={closestCenter}
@@ -273,7 +277,7 @@ export default function SectionCard({
                 branchTargets={branchTargets}
                 branchDisabledReason={
                   branchingField && branchingField.id !== field.id
-                    ? "Another question in this section already branches. Only one question per section can."
+                    ? t("oneBranchPerSection")
                     : null
                 }
               />
@@ -288,7 +292,7 @@ export default function SectionCard({
             className="flex items-center gap-2 px-4 py-2 rounded-lg border border-dashed border-border text-muted-foreground hover:text-foreground hover:border-primary hover:bg-muted/40 text-sm transition"
           >
             <Plus className="h-4 w-4" />
-            Add question
+            {t("addQuestion")}
           </button>
         )}
       </div>

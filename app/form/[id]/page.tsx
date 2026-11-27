@@ -69,14 +69,13 @@ import { useAuth } from "@/app/_providers/auth-provider";
 import { AccessDenied } from "@/components/auth/access-denied";
 import { RecordHistory } from "@/components/audit/record-history";
 import { canReviewForm } from "@/utils/form/access";
+import { useTranslations } from "next-intl";
+import { useBranchLabels } from "@/utils/form/use-branch-labels";
 
 const formService = new FormService();
 const lookupService = new LookupService();
 
-const SUBMITTER_OPTIONS: { value: SubmitterType; label: string }[] = [
-  { value: "employee", label: "Employee" },
-  { value: "customer", label: "Customer" },
-];
+const SUBMITTER_OPTIONS: SubmitterType[] = ["employee", "customer"];
 
 function toEditorField(fld: FormFieldRead, editorId?: string): FormField {
   return {
@@ -191,6 +190,9 @@ export default function FormEditPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = use(params);
+  const t = useTranslations("builder");
+  const tc = useTranslations("common");
+  const branchLabels = useBranchLabels();
   const router = useRouter();
   const { user, permissions, isAdmin } = useAuth();
   const nextSectionId = useRef(1);
@@ -270,7 +272,7 @@ export default function FormEditPage({
           if (!cancelled) setForbidden(true);
           return;
         }
-        showErrorToast(e instanceof Error ? e.message : "Could not load form");
+        showErrorToast(e instanceof Error ? e.message : t("loadFailed"));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -278,7 +280,7 @@ export default function FormEditPage({
     return () => {
       cancelled = true;
     };
-  }, [id, loadStructure]);
+  }, [id, loadStructure, t]);
 
   useEffect(() => {
     if (hasUnits) {
@@ -384,7 +386,7 @@ export default function FormEditPage({
     applySections(
       [],
       fields.map((f) => ({ ...f, section_id: null })),
-      "Branching rules were removed because the form no longer has sections."
+      t("branchingRemovedNoSections")
     );
   };
 
@@ -400,7 +402,7 @@ export default function FormEditPage({
         .filter((s) => s.id !== sectionId)
         .map((s, i) => ({ ...s, order: i })),
       fields.filter((f) => f.section_id !== sectionId),
-      "Branching rules that pointed to the deleted section were cleared."
+      t("branchingClearedDeleted")
     );
   };
 
@@ -430,7 +432,7 @@ export default function FormEditPage({
     applySections(
       arrayMove(sections, oldIndex, newIndex).map((s, i) => ({ ...s, order: i })),
       fields,
-      "Branching rules that no longer point to a later section were cleared."
+      t("branchingClearedOrder")
     );
   };
 
@@ -449,8 +451,8 @@ export default function FormEditPage({
     setFields(cleaned.fields);
     showInfoToast(
       next === "exam"
-        ? "Branching was removed because exams don't support it."
-        : gradingClearedMessage(next)
+        ? t("branchingRemovedExam")
+        : t(gradingClearedMessage(next))
     );
   };
 
@@ -479,9 +481,7 @@ export default function FormEditPage({
 
   async function handleSave() {
     if (!canSubmit) {
-      showErrorToast(
-        "Please fill the form name, at least one submitter type, and all questions."
-      );
+      showErrorToast(t("fillRequired"));
       return;
     }
     const parsedTimeLimit = timeLimit.trim() === "" ? null : Number(timeLimit);
@@ -491,14 +491,14 @@ export default function FormEditPage({
       parsedTimeLimit != null &&
       (!Number.isFinite(parsedTimeLimit) || parsedTimeLimit < 1)
     ) {
-      showErrorToast("Time limit must be a positive number");
+      showErrorToast(t("timeLimitPositive"));
       return;
     }
     if (
       parsedMaxAttempts != null &&
       (!Number.isFinite(parsedMaxAttempts) || parsedMaxAttempts < 1)
     ) {
-      showErrorToast("Max attempts must be a positive number");
+      showErrorToast(t("maxAttemptsPositive"));
       return;
     }
 
@@ -524,10 +524,10 @@ export default function FormEditPage({
       }
       if (branched.changed) {
         showInfoToast(
-          "Some branching rules were no longer valid and were removed before saving."
+          t("branchingInvalidRemoved")
         );
       }
-      if (cleaned.changed) showInfoToast(gradingClearedMessage(formType));
+      if (cleaned.changed) showInfoToast(t(gradingClearedMessage(formType)));
       structure = {
         type: formType,
         fields: withExamRules(formType, cleaned.fields).map(toFieldPayload),
@@ -553,12 +553,12 @@ export default function FormEditPage({
       setForm(updated);
       // new fields now have ids; the next save must send them
       loadStructure(updated, editorIdsAfterSave(sentFields, updated));
-      showSuccessToast("Form saved");
+      showSuccessToast(t("saved"));
     } catch (e) {
       if (e instanceof HttpError && e.code === "form_has_submissions") {
         await lockAfterConflict();
       } else {
-        showErrorToast(e instanceof Error ? e.message : "Failed to save form");
+        showErrorToast(e instanceof Error ? e.message : t("saveFailed"));
       }
     } finally {
       setBusy(false);
@@ -582,7 +582,7 @@ export default function FormEditPage({
     }
     setStructureLocked(true);
     showWarningToast(
-      "This form has responses, so only wording can be changed. Structural edits were undone; save again to keep your wording changes.",
+      t("lockedAfterConflict"),
       7000
     );
   }
@@ -596,10 +596,10 @@ export default function FormEditPage({
     setBusy(true);
     try {
       const copy = await formService.duplicate(form.id);
-      showSuccessToast("Copy created. It's inactive, so you can change it freely.");
+      showSuccessToast(t("copyCreated"));
       router.push(`/form/${copy.id}`);
     } catch (e) {
-      showErrorToast(e instanceof Error ? e.message : "Couldn't duplicate the form");
+      showErrorToast(e instanceof Error ? e.message : t("duplicateFailed"));
     } finally {
       setBusy(false);
     }
@@ -608,9 +608,9 @@ export default function FormEditPage({
   const lockReason = !form
     ? null
     : form.is_active
-    ? "Deactivate the form before editing."
+    ? t("deactivateFirst")
     : form.created_by !== null && user?.id !== form.created_by
-    ? "Only the form creator can edit it."
+    ? t("creatorOnly")
     : null;
 
   const allowsPublic =
@@ -626,9 +626,9 @@ export default function FormEditPage({
     if (!publicUrl) return;
     try {
       await navigator.clipboard.writeText(publicUrl);
-      showSuccessToast("Public link copied");
+      showSuccessToast(t("linkCopied"));
     } catch {
-      showErrorToast("Couldn't copy. Select and copy manually.");
+      showErrorToast(t("copyFailed"));
     }
   }
 
@@ -639,10 +639,10 @@ export default function FormEditPage({
       const updated = await formService.rotatePublicToken(form.id);
       setForm(updated);
       showSuccessToast(
-        form.public_token ? "Public link rotated" : "Public link generated"
+        form.public_token ? t("linkRotated") : t("linkGenerated")
       );
     } catch (e) {
-      showErrorToast(e instanceof Error ? e.message : "Failed");
+      showErrorToast(e instanceof Error ? e.message : t("failed"));
     } finally {
       setBusy(false);
     }
@@ -651,18 +651,18 @@ export default function FormEditPage({
   function revoke() {
     if (!form) return;
     showConfirmToast({
-      title: "Revoke public link?",
-      message:
-        "The current link will stop working. You can generate a new one later.",
-      confirmText: "Revoke",
+      title: t("revokeTitle"),
+      message: t("revokeBody"),
+      confirmText: t("revoke"),
+      cancelText: t("cancel"),
       onConfirm: async () => {
         setBusy(true);
         try {
           const updated = await formService.revokePublicToken(form.id);
           setForm(updated);
-          showSuccessToast("Public link revoked");
+          showSuccessToast(t("linkRevoked"));
         } catch (e) {
-          showErrorToast(e instanceof Error ? e.message : "Failed");
+          showErrorToast(e instanceof Error ? e.message : t("failed"));
         } finally {
           setBusy(false);
         }
@@ -678,8 +678,8 @@ export default function FormEditPage({
             href="/form"
             className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
           >
-            <ArrowLeft className="h-4 w-4" />
-            Back to forms
+            <ArrowLeft className="h-4 w-4 rtl:-scale-x-100" />
+            {t("backToForms")}
           </Link>
           {form && canReviewForm(form, { userId: user?.id, isAdmin, permissions }) && (
             <Link
@@ -687,20 +687,20 @@ export default function FormEditPage({
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs border border-border bg-card hover:bg-muted/60 text-foreground"
             >
               <ClipboardList className="h-3.5 w-3.5" />
-              View submissions
+              {t("viewSubmissions")}
             </Link>
           )}
         </div>
 
         {loading ? (
           <div className="rounded-lg bg-card border border-border p-10 text-center text-sm text-muted-foreground">
-            Loading...
+            {tc("loading")}
           </div>
         ) : forbidden ? (
           <AccessDenied />
         ) : !form ? (
           <div className="rounded-lg bg-card border border-border p-10 text-center text-sm text-muted-foreground">
-            Form not found.
+            {t("notFound")}
           </div>
         ) : (
           <>
@@ -709,7 +709,7 @@ export default function FormEditPage({
                 <div className="flex items-center gap-2">
                   <Lock className="h-4 w-4 shrink-0" />
                   <span>
-                    <span className="font-medium">Read-only.</span> {lockReason}
+                    <span className="font-medium">{t("readOnly")}</span> {lockReason}
                   </span>
                 </div>
                 {form.is_active && form.created_by === user?.id && (
@@ -723,16 +723,16 @@ export default function FormEditPage({
                         setForm(updated);
                         // responses may have come in while it was active
                         setStructureLocked(!!updated.has_submissions);
-                        showSuccessToast("Form deactivated — you can now edit it.");
+                        showSuccessToast(t("deactivated"));
                       } catch (e) {
-                        showErrorToast(e instanceof Error ? e.message : "Failed");
+                        showErrorToast(e instanceof Error ? e.message : t("failed"));
                       } finally {
                         setBusy(false);
                       }
                     }}
                     className="shrink-0 px-3 py-1.5 rounded-md text-xs border border-yellow-500/60 hover:bg-yellow-500/20 disabled:opacity-50 font-medium"
                   >
-                    Deactivate
+                    {t("deactivate")}
                   </button>
                 )}
               </div>
@@ -744,13 +744,11 @@ export default function FormEditPage({
                   <Lock className="h-4 w-4 shrink-0 mt-0.5 text-primary" />
                   <span>
                     <span className="font-medium">
-                      This form has responses; only wording can be changed.
+                      {t("hasResponses")}
                     </span>{" "}
                     <span className="text-muted-foreground">
-                      You can still edit titles, descriptions, question text, help
-                      text, required flags, question order and the form settings.
-                      {canDuplicate &&
-                        " To change the structure, duplicate it: the copy starts from the last saved version, with no responses."}
+                      {t("hasResponsesHint")}
+                      {canDuplicate && ` ${t("duplicateHint")}`}
                     </span>
                   </span>
                 </div>
@@ -762,7 +760,7 @@ export default function FormEditPage({
                     className="self-start shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs border border-primary/40 bg-background text-foreground hover:bg-primary/10 disabled:opacity-50 font-medium"
                   >
                     <Copy className="h-3.5 w-3.5" />
-                    Duplicate form
+                    {t("duplicateForm")}
                   </button>
                 )}
               </div>
@@ -774,29 +772,31 @@ export default function FormEditPage({
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="Untitled form"
+                placeholder={t("untitled")}
+                aria-label={t("untitled")}
                 className="w-full bg-transparent outline-none border-b border-transparent focus:border-primary text-2xl font-semibold text-foreground placeholder:text-muted-foreground py-1"
               />
               <input
                 type="text"
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                placeholder="Form description"
+                placeholder={t("descriptionPlaceholder")}
+                aria-label={t("descriptionPlaceholder")}
                 className="w-full bg-transparent outline-none border-b border-transparent focus:border-primary text-sm text-foreground placeholder:text-muted-foreground py-1"
               />
 
               <div className="flex flex-col gap-2 pt-2">
                 <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-                  Submitter type
+                  {t("submitterType")}
                 </span>
                 <div className="flex gap-2 flex-wrap">
                   {SUBMITTER_OPTIONS.map((opt) => {
-                    const active = submitterType.includes(opt.value);
+                    const active = submitterType.includes(opt);
                     return (
                       <button
-                        key={opt.value}
+                        key={opt}
                         type="button"
-                        onClick={() => toggleSubmitter(opt.value)}
+                        onClick={() => toggleSubmitter(opt)}
                         disabled={hasUnits}
                         className={[
                           "px-3 py-1.5 rounded-full text-sm border transition-colors",
@@ -806,21 +806,21 @@ export default function FormEditPage({
                           hasUnits ? "opacity-60 cursor-not-allowed" : "",
                         ].join(" ")}
                       >
-                        {opt.label}
+                        {t(`submitter.${opt}`)}
                       </button>
                     );
                   })}
                 </div>
                 {hasUnits && (
                   <span className="text-xs text-muted-foreground">
-                    Locked to Employee while units are assigned.
+                    {t("lockedToEmployee")}
                   </span>
                 )}
               </div>
 
               <div className="flex flex-col gap-2 pt-2">
                 <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-                  Assigned units
+                  {t("assignedUnits")}
                 </span>
                 <UnitsMultiSelect
                   value={selectedUnits}
@@ -830,7 +830,7 @@ export default function FormEditPage({
 
               <div className="flex flex-col gap-2 pt-2">
                 <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-                  Form type
+                  {t("formType")}
                 </span>
                 <div className="flex gap-2 flex-wrap">
                   {(["questionnaire", "exam"] as FormType[]).map((opt) => {
@@ -849,14 +849,14 @@ export default function FormEditPage({
                           structureLocked ? "opacity-60 cursor-not-allowed" : "",
                         ].join(" ")}
                       >
-                        {opt}
+                        {t(`formTypeOption.${opt}`)}
                       </button>
                     );
                   })}
                 </div>
                 {structureLocked && (
                   <span className="text-xs text-muted-foreground">
-                    The form type can&apos;t change once there are responses.
+                    {t("typeLocked")}
                   </span>
                 )}
               </div>
@@ -865,28 +865,28 @@ export default function FormEditPage({
                 {formType === "exam" && (
                   <label className="flex flex-col gap-1">
                     <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-                      Time limit (minutes)
+                      {t("timeLimitMinutes")}
                     </span>
                     <input
                       type="number"
                       min={1}
                       value={timeLimit}
                       onChange={(e) => setTimeLimit(e.target.value)}
-                      placeholder="e.g. 30"
+                      placeholder={t("timeLimitPlaceholder")}
                       className="px-3 py-2 rounded-md border border-border bg-background text-sm text-foreground outline-none focus:border-primary"
                     />
                   </label>
                 )}
                 <label className="flex flex-col gap-1">
                   <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-                    Max attempts
+                    {t("maxAttempts")}
                   </span>
                   <input
                     type="number"
                     min={1}
                     value={maxAttempts}
                     onChange={(e) => setMaxAttempts(e.target.value)}
-                    placeholder={formType === "exam" ? "1" : "unlimited"}
+                    placeholder={formType === "exam" ? "1" : t("unlimited")}
                     className="px-3 py-2 rounded-md border border-border bg-background text-sm text-foreground outline-none focus:border-primary"
                   />
                 </label>
@@ -898,7 +898,7 @@ export default function FormEditPage({
                     className="h-4 w-4 accent-primary"
                   />
                   <span className="text-sm text-foreground">
-                    Reveal results to submitters
+                    {t("revealResults")}
                   </span>
                 </label>
               </div>
@@ -908,13 +908,13 @@ export default function FormEditPage({
             <div className="flex items-center justify-between px-1 flex-wrap gap-2">
               <span className="text-sm text-muted-foreground">
                 {hasSections
-                  ? `${sections.length} section${sections.length !== 1 ? "s" : ""}`
-                  : "Flat layout"}
+                  ? t("sectionsCount", { count: sections.length })
+                  : t("flatLayout")}
               </span>
               <div className="flex items-center gap-2 flex-wrap">
                 {formType === "exam" && (
                   <div className="flex items-center gap-2">
-                    <span className="text-xs text-muted-foreground">Scoring</span>
+                    <span className="text-xs text-muted-foreground">{t("scoring")}</span>
                     <div className="flex items-center rounded-md border border-border overflow-hidden text-xs">
                       <button
                         type="button"
@@ -926,7 +926,7 @@ export default function FormEditPage({
                             : "bg-background text-muted-foreground hover:bg-muted/60",
                         ].join(" ")}
                       >
-                        Points
+                        {t("points")}
                       </button>
                       <button
                         type="button"
@@ -954,7 +954,7 @@ export default function FormEditPage({
                     onClick={removeSections}
                     className="text-xs text-muted-foreground hover:text-foreground underline underline-offset-2"
                   >
-                    Remove sections
+                    {t("removeSections")}
                   </button>
                 )}
                 {!structureLocked && (
@@ -964,7 +964,7 @@ export default function FormEditPage({
                     className="flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-border bg-background text-sm text-foreground hover:bg-muted/60"
                   >
                     <LayoutList className="h-4 w-4" />
-                    {hasSections ? "Add section" : "Add sections"}
+                    {hasSections ? t("addSection") : t("addSections")}
                   </button>
                 )}
               </div>
@@ -996,7 +996,7 @@ export default function FormEditPage({
                         totalSections={sections.length}
                         branchTargets={
                           formType === "questionnaire"
-                            ? sectionBranchTargets(sections, section.id)
+                            ? sectionBranchTargets(sections, section.id, branchLabels)
                             : undefined
                         }
                         locked={structureLocked}
@@ -1057,7 +1057,7 @@ export default function FormEditPage({
                     className="self-center mt-2 flex items-center gap-2 px-5 py-2.5 rounded-md bg-primary text-primary-foreground hover:opacity-90 shadow-sm text-sm font-medium"
                   >
                     <Plus className="h-4 w-4" />
-                    Add question
+                    {t("addQuestion")}
                   </button>
                 )}
               </>
@@ -1068,20 +1068,21 @@ export default function FormEditPage({
               <div className="flex items-center gap-2">
                 <Link2 className="h-4 w-4 text-muted-foreground" />
                 <h2 className="text-sm font-semibold text-foreground">
-                  Public link
+                  {t("publicLink")}
                 </h2>
               </div>
 
               {!allowsPublic ? (
                 <p className="text-sm text-muted-foreground">
-                  Public links are only available for questionnaires that accept
-                  customer submissions.
+                  {t("publicOnly")}
                 </p>
               ) : form.public_token && publicUrl ? (
                 <div className="flex flex-col gap-2">
                   <div className="flex items-center gap-2 rounded-md border border-border bg-background px-3 py-2">
                     <input
                       readOnly
+                      dir="ltr"
+                      aria-label={t("publicUrl")}
                       value={publicUrl}
                       className="flex-1 bg-transparent outline-none text-sm text-foreground"
                     />
@@ -1091,7 +1092,7 @@ export default function FormEditPage({
                       className="inline-flex items-center gap-1 px-2 py-1 rounded text-xs border border-border hover:bg-muted/60"
                     >
                       <Copy className="h-3 w-3" />
-                      Copy
+                      {t("copy")}
                     </button>
                   </div>
                   <div className="flex gap-2 flex-wrap">
@@ -1102,7 +1103,7 @@ export default function FormEditPage({
                       className="inline-flex items-center gap-1 px-3 py-1.5 rounded-md text-xs border border-border hover:bg-muted/60 disabled:opacity-50"
                     >
                       <RefreshCw className="h-3 w-3" />
-                      Rotate
+                      {t("rotate")}
                     </button>
                     <button
                       type="button"
@@ -1111,14 +1112,14 @@ export default function FormEditPage({
                       className="inline-flex items-center gap-1 px-3 py-1.5 rounded-md text-xs border border-destructive/40 text-destructive hover:bg-destructive/10 disabled:opacity-50"
                     >
                       <Trash2 className="h-3 w-3" />
-                      Revoke
+                      {t("revoke")}
                     </button>
                   </div>
                 </div>
               ) : (
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <p className="text-sm text-muted-foreground">
-                    No public link yet.
+                    {t("noLinkYet")}
                   </p>
                   <button
                     type="button"
@@ -1127,7 +1128,7 @@ export default function FormEditPage({
                     className="inline-flex items-center gap-1 px-3 py-1.5 rounded-md text-xs bg-primary text-primary-foreground hover:opacity-90 disabled:opacity-50"
                   >
                     <Link2 className="h-3 w-3" />
-                    Generate link
+                    {t("generateLink")}
                   </button>
                 </div>
               )}
@@ -1144,24 +1145,24 @@ export default function FormEditPage({
                     try {
                       const updated = await formService.activate(form.id);
                       setForm(updated);
-                      showSuccessToast("Form activated.");
+                      showSuccessToast(t("activated"));
                     } catch (e) {
-                      showErrorToast(e instanceof Error ? e.message : "Failed");
+                      showErrorToast(e instanceof Error ? e.message : t("failed"));
                     } finally {
                       setBusy(false);
                     }
                   }}
                   className="px-4 py-2 rounded-md border border-border bg-background text-foreground text-sm font-medium hover:bg-muted/60 disabled:opacity-50"
                 >
-                  Activate
+                  {t("activate")}
                 </button>
               )}
-              <div className="flex gap-2 ml-auto">
+              <div className="flex gap-2 ms-auto">
                 <Link
                   href="/form"
                   className="px-4 py-2 rounded-md border border-border bg-background text-foreground text-sm font-medium hover:bg-muted/60"
                 >
-                  Cancel
+                  {t("cancel")}
                 </Link>
                 <button
                   type="button"
@@ -1171,7 +1172,7 @@ export default function FormEditPage({
                   className="inline-flex items-center gap-1.5 px-5 py-2 rounded-md bg-primary text-primary-foreground text-sm font-medium hover:opacity-90 disabled:opacity-50"
                 >
                   {lockReason && <AlertCircle className="h-3.5 w-3.5" />}
-                  {busy ? "Saving..." : "Save form"}
+                  {busy ? t("saving") : t("saveForm")}
                 </button>
               </div>
             </div>

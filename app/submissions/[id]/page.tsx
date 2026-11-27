@@ -11,6 +11,8 @@ import type {
 import { showErrorToast } from "@/utils/toaster/toaster";
 import FileAnswerView from "@/components/file/file-answer-view";
 import { isFileAnswer } from "@/dto/file/file";
+import { useLocale, useTranslations } from "next-intl";
+import { formatLocale, translated } from "@/i18n/dynamic";
 
 const submissionService = new SubmissionService();
 
@@ -27,6 +29,10 @@ export default function SubmissionDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = use(params);
+  const t = useTranslations("submissions");
+  const tt = useTranslations("table");
+  const tc = useTranslations("common");
+  const locale = useLocale();
 
   const [detail, setDetail] = useState<SubmissionDetail | null>(null);
   const [loading, setLoading] = useState(true);
@@ -41,7 +47,7 @@ export default function SubmissionDetailPage({
       })
       .catch((e) => {
         if (!cancelled)
-          showErrorToast(e instanceof Error ? e.message : "Could not load");
+          showErrorToast(e instanceof Error ? e.message : t("loadDetailFailed"));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -49,19 +55,19 @@ export default function SubmissionDetailPage({
     return () => {
       cancelled = true;
     };
-  }, [id]);
+  }, [id, t]);
 
   if (loading) {
     return (
       <div className="flex-1 min-h-screen bg-muted/40 flex items-center justify-center text-sm text-muted-foreground">
-        Loading...
+        {tc("loading")}
       </div>
     );
   }
   if (!detail) {
     return (
       <div className="flex-1 min-h-screen bg-muted/40 flex items-center justify-center text-sm text-muted-foreground">
-        Submission not found.
+        {t("notFound")}
       </div>
     );
   }
@@ -75,14 +81,14 @@ export default function SubmissionDetailPage({
           href="/submissions/mine"
           className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
         >
-          <ArrowLeft className="h-4 w-4" />
-          Back to my submissions
+          <ArrowLeft className="h-4 w-4 rtl:-scale-x-100" />
+          {t("backToMine")}
         </Link>
 
         <header className="rounded-lg bg-card text-card-foreground border border-border shadow-sm p-6 flex flex-col gap-2">
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <h1 className="text-xl font-semibold text-foreground">
-              Submission #{detail.id}
+              {t("heading", { id: detail.id })}
             </h1>
             <span
               className={[
@@ -90,22 +96,22 @@ export default function SubmissionDetailPage({
                 STATUS_TONE[detail.status] ?? "",
               ].join(" ")}
             >
-              {detail.status}
+              {translated(tt, `status.${detail.status}`, detail.status)}
             </span>
           </div>
           <div className="flex flex-wrap gap-4 text-xs text-muted-foreground">
-            <span>Attempt #{detail.attempt_number}</span>
-            <span>Started: {formatDate(detail.started_at)}</span>
+            <span>{t("attemptNumber", { number: detail.attempt_number })}</span>
+            <span>{t("startedAt", { date: formatDate(detail.started_at, locale) })}</span>
             {detail.submitted_at && (
-              <span>Submitted: {formatDate(detail.submitted_at)}</span>
+              <span>{t("submittedAt", { date: formatDate(detail.submitted_at, locale) })}</span>
             )}
-            <span>Score: {detail.score == null ? "—" : detail.score}</span>
+            <span>{t("scoreLine", { score: detail.score == null ? "—" : detail.score })}</span>
           </div>
         </header>
 
         {!revealed ? (
           <div className="rounded-lg bg-card text-card-foreground border border-border p-8 text-center text-sm text-muted-foreground">
-            Results will be available once your reviewer publishes them.
+            {t("notRevealed")}
           </div>
         ) : (
           <div className="flex flex-col gap-3">
@@ -133,15 +139,16 @@ function FieldReveal({
   field: SubmissionDetailField;
   answer: unknown;
 }) {
+  const t = useTranslations("submissions");
   // set by the backend for finalized submissions only
   if (field.skipped) {
     return (
       <div className="rounded-lg bg-muted/40 text-card-foreground border border-dashed border-border p-5 flex flex-col gap-2">
         <p className="text-sm font-medium text-muted-foreground">
-          {idx + 1}. {field.question ?? `Question ${idx + 1}`}
+          {idx + 1}. {field.question ?? t("question", { number: idx + 1 })}
         </p>
         <p className="text-xs text-muted-foreground italic">
-          Not shown to the respondent (skipped by branching).
+          {t("skipped")}
         </p>
       </div>
     );
@@ -150,19 +157,19 @@ function FieldReveal({
   return (
     <div className="rounded-lg bg-card text-card-foreground border border-border shadow-sm p-5 flex flex-col gap-2">
       <p className="text-sm font-medium text-foreground">
-        {idx + 1}. {field.question ?? `Question ${idx + 1}`}
+        {idx + 1}. {field.question ?? t("question", { number: idx + 1 })}
       </p>
       {field.type === "file" && isFileAnswer(answer) ? (
         <FileAnswerView answer={answer} />
       ) : (
         <p className="text-xs text-muted-foreground">
-          Your answer:{" "}
+          {t("yourAnswer")}{" "}
           <span className="text-foreground">{renderAnswer(answer)}</span>
         </p>
       )}
       {field.right_answer != null && (
         <p className="text-xs text-muted-foreground">
-          {field.type === "text" ? "Reference answer" : "Correct answer"}:{" "}
+          {field.type === "text" ? t("referenceAnswer") : t("correctAnswer")}:{" "}
           <span className="text-foreground">{field.right_answer}</span>
         </p>
       )}
@@ -173,7 +180,7 @@ function FieldReveal({
             correct ? "text-green-700 dark:text-green-400" : "text-destructive",
           ].join(" ")}
         >
-          {correct ? "Correct" : "Incorrect"}
+          {correct ? t("correct") : t("incorrect")}
         </p>
       )}
     </div>
@@ -213,9 +220,9 @@ function isCorrect(
   return String(answer ?? "").trim() === field.right_answer.trim();
 }
 
-function formatDate(s: string): string {
+function formatDate(s: string, locale: string): string {
   try {
-    return new Date(s).toLocaleString();
+    return new Date(s).toLocaleString(formatLocale(locale));
   } catch {
     return s;
   }

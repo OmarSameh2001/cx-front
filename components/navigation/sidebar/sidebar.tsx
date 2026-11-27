@@ -1,5 +1,7 @@
 "use client"
 import { BrainCircuit, Building, ChartColumn, ClipboardList, Form, History, LayoutDashboard, LogOut, UserCog, UserLock, UserRound, UserRoundCheck, UserRoundPlus, UserStar, Workflow } from "lucide-react";
+import { useTranslations } from "next-intl";
+import type { Messages } from "@/i18n/messages";
 import { AuthService } from "@/services/auth/auth";
 import Link from "next/link";
 import { useAuth } from "@/app/_providers/auth-provider";
@@ -7,62 +9,57 @@ import { useNavigationGuard } from "@/app/_providers/navigation-guard-provider";
 import { showWarningToast } from "@/utils/toaster/toaster";
 import { ThemeToggle } from "../../theme-toggle/theme";
 import { NotificationBell } from "../../notifications/bell";
+import { LanguageSwitch } from "../../language-switch/language-switch";
 
 type icon = React.ReactNode;
+type Label = keyof Messages["navigation"];
 type NavItem =
-    | { label: string; href: string; children?: never; icon?: icon; permission: string }
-    | { label: string; href?: never; permission?: string; children: { label: string; href: string; icon?: icon }[]; icon?: icon };
+    | { label: Label; href: string; children?: never; icon?: icon; permission: string }
+    | { label: Label; href?: never; permission?: string; children: { label: Label; href: string; icon?: icon }[]; icon?: icon };
 
 const navItems: NavItem[] = [
     {
-        label: "Assigned forms",
+        label: "assignedForms",
         icon: <LayoutDashboard />,
         href: "/dashboard",
         permission: "",
     },
     {
-        label: "My submissions",
+        label: "mySubmissions",
         icon: <ClipboardList />,
         href: "/submissions/mine",
         permission: "",
     },
     {
-        label: "Form",
+        label: "form",
         icon: <Form />,
         href: "/form",
         permission: "forms",
-        // children: [
-        //     { label: "View", href: "/form" },
-        //     { label: "Create", href: "/form" },
-        // ],
     },
     {
-        label: "Visualisation", permission: "visualisation", href: '#'//"/visualisation"
+        label: "visualisation", permission: "visualisation", href: '#'//"/visualisation"
         , icon: <ChartColumn />
     },
     {
-        label: "Workflow",
+        label: "workflow",
         icon: <Workflow />,
         href: '#',//"/workflow",
         permission: "workflows",
-        // children: [
-        //     { label: "Existing", href: "/workflow/existing" },
-        //     { label: "Create", href: "/workflow/create" },
-        // ],
     },
-    { label: "Vision Intelligence", permission: "vision-intelligence", href: '#',//"/vision-intelligence",
+    { label: "visionIntelligence", permission: "vision-intelligence", href: '#',//"/vision-intelligence",
      icon: <BrainCircuit /> },
-    { label: "Organisation", permission: "organisations", href: "/organisation", icon: <Building /> },
-    { label: "Customers", permission: "customers", href: '#',//"/customers",
+    { label: "organisation", permission: "organisations", href: "/organisation", icon: <Building /> },
+    { label: "customers", permission: "customers", href: '#',//"/customers",
      icon: <UserStar /> },
-    { label: "Employees", permission: "employees", href: "/employees", icon: <UserCog /> },
-    { label: "Roles", permission: "roles", href: "/roles", icon: <UserLock /> },
-    { label: "Audit log", permission: "audit", href: "/audit", icon: <History /> },
+    { label: "employees", permission: "employees", href: "/employees", icon: <UserCog /> },
+    { label: "roles", permission: "roles", href: "/roles", icon: <UserLock /> },
+    { label: "audit", permission: "audit", href: "/audit", icon: <History /> },
 ];
 
 const authService = new AuthService();
 
 export default function SideBar() {
+    const t = useTranslations("navigation");
     const { permissions, isAdmin, user, loading, clearAuth } = useAuth();
     const { isGuarded } = useNavigationGuard();
 
@@ -71,7 +68,7 @@ export default function SideBar() {
 
     async function handleLogout() {
         if (isGuarded) {
-            showWarningToast("You cannot leave the exam while it is in progress.");
+            showWarningToast(t("examInProgress"));
             return;
         }
         await authService.logout();
@@ -87,10 +84,11 @@ export default function SideBar() {
             <div className="px-1 sm:px-4 py-3 sm:py-6 flex flex-col justify-center items-center">
                 <Link href="/" className="flex flex-col sm:flex-row h-10 sm:w-32 gap-2 justify-center items-center rounded-lg bg-background/500 text-xs text-foreground">
                     <UserRound />
-                    <span className="font-bold hidden sm:inline">User Experience</span>
-                    <span className="font-bold inline sm:hidden">UX</span>
+                    <span className="font-bold hidden sm:inline">{t("appName")}</span>
+                    <span className="font-bold inline sm:hidden">{t("appShort")}</span>
                 </Link>
                 <ThemeToggle />
+                <LanguageSwitch />
                 {!loading && user?.id && (
                     <div className="mt-3">
                         <NotificationBell />
@@ -104,7 +102,7 @@ export default function SideBar() {
                                 <details className="group [&_summary::-webkit-details-marker]:hidden">
                                     <summary className="flex cursor-pointer items-center justify-between rounded-lg px-2 py-2">
                                         <span className="text-sm font-medium flex items-center gap-2">{item.icon}
-                                            <span className="hidden sm:inline">{item.label}</span></span>
+                                            <span className="hidden sm:inline">{t(item.label)}</span></span>
                                         <span className="shrink-0 transition duration-300 group-open:-rotate-180">
                                             <svg xmlns="http://www.w3.org/2000/svg" className="size-5" viewBox="0 0 20 20" fill="currentColor">
                                                 <path fillRule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clipRule="evenodd" />
@@ -118,7 +116,7 @@ export default function SideBar() {
                                                     href={child.href}
                                                     className="block rounded-lg px-6 py-2 text-sm font-medium"
                                                 >
-                                                    {child.label}
+                                                    {t(child.label)}
                                                 </Link>
                                             </li>
                                         ))}
@@ -129,10 +127,10 @@ export default function SideBar() {
                             <li key={item.label}>
                                 <Link
                                     href={item.href}
-                                    title={item.label}
+                                    title={t(item.label)}
                                     className="block rounded-lg px-2 py-2 text-sm font-medium flex items-center gap-2"
                                 >
-                                    {item.icon} <span className="hidden sm:inline">{item.label}</span>
+                                    {item.icon} <span className="hidden sm:inline">{t(item.label)}</span>
                                 </Link>
                             </li>
                         )
@@ -143,7 +141,7 @@ export default function SideBar() {
                         <ul className="space-y-1">
                             <li>
                                 <button onClick={handleLogout} className="w-full block rounded-lg px-2 py-2 text-sm font-medium flex items-center gap-2 text-destructive">
-                                    <LogOut /> <span className="hidden sm:inline">Logout</span>
+                                    <LogOut className="rtl:-scale-x-100" /> <span className="hidden sm:inline">{t("logout")}</span>
                                 </button>
                             </li>
                         </ul>
@@ -154,12 +152,12 @@ export default function SideBar() {
                         <ul className="space-y-1">
                             <li>
                                 <Link href="/login" className="block rounded-lg px-2 py-2 text-sm font-medium flex items-center gap-2">
-                                    <UserRoundCheck /> <span className="hidden sm:inline">Login</span>
+                                    <UserRoundCheck /> <span className="hidden sm:inline">{t("login")}</span>
                                 </Link>
                             </li>
                             <li>
                                 <Link href="/register" className="block rounded-lg px-2 py-2 text-sm font-medium flex items-center gap-2">
-                                    <UserRoundPlus /> <span className="hidden sm:inline">Register</span>
+                                    <UserRoundPlus /> <span className="hidden sm:inline">{t("register")}</span>
                                 </Link>
                             </li>
                         </ul>

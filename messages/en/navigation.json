@@ -1,0 +1,19 @@
+{
+  "appName": "User Experience",
+  "appShort": "UX",
+  "assignedForms": "Assigned forms",
+  "mySubmissions": "My submissions",
+  "form": "Form",
+  "visualisation": "Visualisation",
+  "workflow": "Workflow",
+  "visionIntelligence": "Vision Intelligence",
+  "organisation": "Organisation",
+  "customers": "Customers",
+  "employees": "Employees",
+  "roles": "Roles",
+  "audit": "Audit log",
+  "logout": "Logout",
+  "login": "Login",
+  "register": "Register",
+  "examInProgress": "You cannot leave the exam while it is in progress."
+}

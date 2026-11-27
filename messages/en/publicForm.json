@@ -1,0 +1,20 @@
+{
+  "fillDetails": "Please fill in your email, first name and last name.",
+  "pleaseAnswer": "Please answer: {question}",
+  "thanks": "Thanks! Your response has been submitted.",
+  "submitFailed": "Could not submit",
+  "loadFailed": "Could not load the form",
+  "unavailableTitle": "This form isn't available",
+  "unavailableBody": "The link may be expired or revoked.",
+  "submittedTitle": "Submitted",
+  "submittedBody": "Thanks for your response.",
+  "yourDetails": "Your details",
+  "email": "Email",
+  "phone": "Phone",
+  "firstName": "First name",
+  "lastName": "Last name",
+  "previous": "Previous",
+  "next": "Next",
+  "submitting": "Submitting...",
+  "submit": "Submit"
+}

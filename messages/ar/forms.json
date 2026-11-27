@@ -1,0 +1,27 @@
+{
+  "title": "النماذج",
+  "create": "إنشاء نموذج",
+  "loadFailed": "تعذّر تحميل النماذج.",
+  "columns": {
+    "name": "الاسم",
+    "type": "النوع",
+    "submitters": "المجيبون",
+    "status": "الحالة",
+    "created": "تاريخ الإنشاء"
+  },
+  "searchPlaceholder": "ابحث بالاسم...",
+  "searchLabel": "البحث في النماذج بالاسم",
+  "allTypes": "كل الأنواع",
+  "questionnaire": "استبيان",
+  "exam": "اختبار",
+  "allSubmitters": "كل المجيبين",
+  "employee": "موظف",
+  "customer": "عميل",
+  "allStatuses": "كل الحالات",
+  "active": "نشط",
+  "inactive": "غير نشط",
+  "archived": "مؤرشف",
+  "allForms": "كل النماذج",
+  "mine": "نماذجي",
+  "myUnits": "وحداتي"
+}

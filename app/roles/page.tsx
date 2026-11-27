@@ -10,6 +10,7 @@ import {
   showSuccessToast,
   showConfirmToast,
 } from "@/utils/toaster/toaster";
+import { useTranslations } from "next-intl";
 import type {
   PermissionCreate,
   PermissionRead,
@@ -19,18 +20,6 @@ import type {
 } from "@/dto/role/role";
 
 const roleService = new RoleService();
-
-const ROLE_COLUMNS = [
-  { key: "id", name: "#", type: "text" },
-  { key: "name", name: "Name", type: "text" },
-  { key: "is_system", name: "System Role", type: "boolean" },
-];
-
-const PERMISSION_COLUMNS = [
-  { key: "id", name: "#", type: "text" },
-  { key: "resource", name: "Resource", type: "text" },
-  { key: "action", name: "Action", type: "text" },
-];
 
 type Tab = "roles" | "permissions";
 
@@ -46,7 +35,21 @@ const EMPTY_PERMISSION: PermissionCreate = {
 };
 
 export default function RolesPage() {
+  const t = useTranslations("roles");
+  const tc = useTranslations("common");
   const [tab, setTab] = useState<Tab>("roles");
+
+  const ROLE_COLUMNS = [
+    { key: "id", name: "#", type: "text" },
+    { key: "name", name: t("columns.name"), type: "text" },
+    { key: "is_system", name: t("columns.isSystem"), type: "boolean" },
+  ];
+
+  const PERMISSION_COLUMNS = [
+    { key: "id", name: "#", type: "text" },
+    { key: "resource", name: t("columns.resource"), type: "text" },
+    { key: "action", name: t("columns.action"), type: "text" },
+  ];
 
   // -------- Roles state --------
   const [roles, setRoles] = useState<RoleSummary[]>([]);
@@ -89,11 +92,11 @@ export default function RolesPage() {
       setRoles(res.items);
       setRoleTotal(res.total);
     } catch {
-      showErrorToast("Failed to load roles.");
+      showErrorToast(t("loadRolesFailed"));
     } finally {
       setRoleLoading(false);
     }
-  }, [rolePage, rolePerPage]);
+  }, [rolePage, rolePerPage, t]);
 
   const fetchPermissions = useCallback(async () => {
     setPermLoading(true);
@@ -101,11 +104,11 @@ export default function RolesPage() {
       const res = await roleService.listPermissions();
       setPermissions(res);
     } catch {
-      showErrorToast("Failed to load permissions.");
+      showErrorToast(t("loadPermissionsFailed"));
     } finally {
       setPermLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     fetchRoles();
@@ -118,18 +121,18 @@ export default function RolesPage() {
   // -------- Role handlers --------
   async function handleCreateRole() {
     if (!createRoleForm.name.trim()) {
-      showErrorToast("Role name is required.");
+      showErrorToast(t("nameRequired"));
       return;
     }
     setCreatingRole(true);
     try {
       await roleService.create(createRoleForm);
-      showSuccessToast("Role created.");
+      showSuccessToast(t("roleCreated"));
       setCreateRoleOpen(false);
       setCreateRoleForm(EMPTY_ROLE);
       fetchRoles();
     } catch {
-      showErrorToast("Failed to create role.");
+      showErrorToast(t("roleCreateFailed"));
     } finally {
       setCreatingRole(false);
     }
@@ -144,7 +147,7 @@ export default function RolesPage() {
       setEditRoleName(role.name);
       setEditRolePerms(role.permissions.map((p) => p.id));
     } catch {
-      showErrorToast("Failed to load role.");
+      showErrorToast(t("roleLoadFailed"));
       setEditRoleOpen(false);
       setEditRoleId(null);
     } finally {
@@ -155,7 +158,7 @@ export default function RolesPage() {
   async function handleSaveRole() {
     if (editRoleId === null) return;
     if (!editRoleName.trim()) {
-      showErrorToast("Role name is required.");
+      showErrorToast(t("nameRequired"));
       return;
     }
     setSavingRole(true);
@@ -174,12 +177,12 @@ export default function RolesPage() {
           permission_ids: editRolePerms,
         });
       }
-      showSuccessToast("Role updated.");
+      showSuccessToast(t("roleUpdated"));
       setEditRoleOpen(false);
       setEditRoleId(null);
       fetchRoles();
     } catch {
-      showErrorToast("Failed to update role.");
+      showErrorToast(t("roleUpdateFailed"));
     } finally {
       setSavingRole(false);
     }
@@ -187,20 +190,21 @@ export default function RolesPage() {
 
   function confirmDeleteRole(id: number, row: RoleSummary) {
     if (row.is_system) {
-      showErrorToast("System roles cannot be deleted.");
+      showErrorToast(t("systemNotDeletable"));
       return;
     }
     showConfirmToast({
-      title: "Delete role",
-      message: `Delete role "${row.name}"?`,
-      confirmText: "Delete",
+      title: t("deleteRoleTitle"),
+      message: t("deleteRoleBody", { name: row.name }),
+      confirmText: tc("delete"),
+      cancelText: tc("cancel"),
       onConfirm: async () => {
         try {
           await roleService.remove(id);
-          showSuccessToast("Role deleted.");
+          showSuccessToast(t("roleDeleted"));
           fetchRoles();
         } catch {
-          showErrorToast("Failed to delete role.");
+          showErrorToast(t("roleDeleteFailed"));
         }
       },
     });
@@ -209,18 +213,18 @@ export default function RolesPage() {
   // -------- Permission handlers --------
   async function handleCreatePermission() {
     if (!createPermForm.resource.trim() || !createPermForm.action.trim()) {
-      showErrorToast("Resource and action are required.");
+      showErrorToast(t("permissionFieldsRequired"));
       return;
     }
     setCreatingPerm(true);
     try {
       await roleService.createPermission(createPermForm);
-      showSuccessToast("Permission created.");
+      showSuccessToast(t("permissionCreated"));
       setCreatePermOpen(false);
       setCreatePermForm(EMPTY_PERMISSION);
       fetchPermissions();
     } catch {
-      showErrorToast("Failed to create permission.");
+      showErrorToast(t("permissionCreateFailed"));
     } finally {
       setCreatingPerm(false);
     }
@@ -228,16 +232,17 @@ export default function RolesPage() {
 
   function confirmDeletePermission(id: number, row: PermissionRead) {
     showConfirmToast({
-      title: "Delete permission",
-      message: `Delete permission "${row.resource}:${row.action}"?`,
-      confirmText: "Delete",
+      title: t("deletePermissionTitle"),
+      message: t("deletePermissionBody", { permission: `${row.resource}:${row.action}` }),
+      confirmText: tc("delete"),
+      cancelText: tc("cancel"),
       onConfirm: async () => {
         try {
           await roleService.removePermissionById(id);
-          showSuccessToast("Permission deleted.");
+          showSuccessToast(t("permissionDeleted"));
           fetchPermissions();
         } catch {
-          showErrorToast("Failed to delete permission.");
+          showErrorToast(t("permissionDeleteFailed"));
         }
       },
     });
@@ -247,12 +252,10 @@ export default function RolesPage() {
     setSeeding(true);
     try {
       const res = await roleService.seedPermissions();
-      showSuccessToast(
-        `Seed complete: ${res.created.length} created, ${res.existing} existing.`
-      );
+      showSuccessToast(t("seedDone", { created: res.created.length, existing: res.existing }));
       fetchPermissions();
     } catch {
-      showErrorToast("Failed to seed permissions.");
+      showErrorToast(t("seedFailed"));
     } finally {
       setSeeding(false);
     }
@@ -286,19 +289,19 @@ export default function RolesPage() {
     <div className="flex-1 min-w-0 min-h-screen p-6">
       <div className="mb-4 flex gap-2 border-b border-gray-200 dark:border-gray-700">
         <TabButton active={tab === "roles"} onClick={() => setTab("roles")}>
-          Roles
+          {t("roles")}
         </TabButton>
         <TabButton
           active={tab === "permissions"}
           onClick={() => setTab("permissions")}
         >
-          Permissions
+          {t("permissions")}
         </TabButton>
       </div>
 
       {tab === "roles" && (
         <Table
-          name="Roles"
+          name={t("roles")}
           columns={ROLE_COLUMNS}
           data={roleTableData}
           loading={roleLoading}
@@ -309,7 +312,7 @@ export default function RolesPage() {
             setCreateRoleOpen(true);
           }}
           addNewPermission="roles:create"
-          buttonName="Add Role"
+          buttonName={t("addRole")}
           actions={[
             { name: "edit", onClick: (id) => openEditRole(id), permission: "roles:update" },
             { name: "delete", onClick: (id, row) => confirmDeleteRole(id, row as RoleSummary), permission: "roles:delete" },
@@ -340,7 +343,7 @@ export default function RolesPage() {
             </button>
           </div> */}
           <Table
-            name="Permissions"
+            name={t("permissions")}
             columns={PERMISSION_COLUMNS}
             data={permTableData}
             loading={permLoading}
@@ -351,7 +354,7 @@ export default function RolesPage() {
               setCreatePermOpen(true);
             }}
             addNewPermission="roles:create"
-            buttonName="Add Permission"
+            buttonName={t("addPermission")}
             actions={[
               {
                 name: "delete",
@@ -377,12 +380,12 @@ export default function RolesPage() {
       {/* Create role modal */}
       {createRoleOpen && (
         <Modal
-          title="Add Role"
+          title={t("addRole")}
           onClose={() => setCreateRoleOpen(false)}
           wide
         >
           <div className="flex flex-col gap-4">
-            <Field label="Name">
+            <Field label={t("fields.name")}>
               <input
                 type="text"
                 value={createRoleForm.name}
@@ -409,10 +412,10 @@ export default function RolesPage() {
                 htmlFor="role-is-system"
                 className="text-sm font-medium text-gray-700 dark:text-gray-300"
               >
-                System role
+                {t("fields.systemRole")}
               </label>
             </div>
-            <Field label="Permissions">
+            <Field label={t("fields.permissions")}>
               <PermissionPicker
                 groups={groupedPermissions}
                 selected={createRoleForm.permission_ids ?? []}
@@ -425,7 +428,7 @@ export default function RolesPage() {
               onCancel={() => setCreateRoleOpen(false)}
               onSubmit={handleCreateRole}
               submitting={creatingRole}
-              submitLabel="Create"
+              submitLabel={tc("create")}
             />
           </div>
         </Modal>
@@ -434,7 +437,7 @@ export default function RolesPage() {
       {/* Edit role modal */}
       {editRoleOpen && (
         <Modal
-          title="Edit Role"
+          title={t("editRole")}
           onClose={() => {
             setEditRoleOpen(false);
             setEditRoleId(null);
@@ -442,10 +445,10 @@ export default function RolesPage() {
           wide
         >
           {editRoleLoading ? (
-            <p className="text-sm text-gray-500">Loading...</p>
+            <p className="text-sm text-gray-500">{tc("loading")}</p>
           ) : (
             <div className="flex flex-col gap-4">
-              <Field label="Name">
+              <Field label={t("fields.name")}>
                 <input
                   type="text"
                   value={editRoleName}
@@ -453,7 +456,7 @@ export default function RolesPage() {
                   className={inputCls}
                 />
               </Field>
-              <Field label="Permissions">
+              <Field label={t("fields.permissions")}>
                 <PermissionPicker
                   groups={groupedPermissions}
                   selected={editRolePerms}
@@ -467,7 +470,7 @@ export default function RolesPage() {
                 }}
                 onSubmit={handleSaveRole}
                 submitting={savingRole}
-                submitLabel="Save"
+                submitLabel={tc("save")}
               />
               {editRoleId !== null && <RecordHistory key={editRoleId} entityType="role" entityId={editRoleId} />}
             </div>
@@ -477,10 +480,10 @@ export default function RolesPage() {
 
       {/* Create permission modal */}
       {createPermOpen && (
-        <Modal title="Add Permission" onClose={() => setCreatePermOpen(false)}>
+        <Modal title={t("addPermission")} onClose={() => setCreatePermOpen(false)}>
           <div className="flex flex-col gap-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <Field label="Resource">
+              <Field label={t("fields.resource")}>
                 <input
                   type="text"
                   value={createPermForm.resource}
@@ -490,11 +493,11 @@ export default function RolesPage() {
                       resource: e.target.value,
                     })
                   }
-                  placeholder="e.g. roles"
+                  placeholder={t("fields.resourcePlaceholder")}
                   className={inputCls}
                 />
               </Field>
-              <Field label="Action">
+              <Field label={t("fields.action")}>
                 <input
                   type="text"
                   value={createPermForm.action}
@@ -504,7 +507,7 @@ export default function RolesPage() {
                       action: e.target.value,
                     })
                   }
-                  placeholder="e.g. read"
+                  placeholder={t("fields.actionPlaceholder")}
                   className={inputCls}
                 />
               </Field>
@@ -513,7 +516,7 @@ export default function RolesPage() {
               onCancel={() => setCreatePermOpen(false)}
               onSubmit={handleCreatePermission}
               submitting={creatingPerm}
-              submitLabel="Create"
+              submitLabel={tc("create")}
             />
           </div>
         </Modal>
@@ -554,6 +557,7 @@ function PermissionPicker({
   selected: number[];
   onChange: (ids: number[]) => void;
 }) {
+  const t = useTranslations("roles");
   const selectedSet = new Set(selected);
 
   function toggle(id: number) {
@@ -579,7 +583,7 @@ function PermissionPicker({
   if (groups.length === 0) {
     return (
       <p className="text-sm text-gray-500">
-        No permissions available. Seed defaults or add one first.
+        {t("noPermissions")}
       </p>
     );
   }
@@ -606,7 +610,7 @@ function PermissionPicker({
                 {resource}
               </span>
             </label>
-            <div className="pl-6 flex flex-wrap gap-3">
+            <div className="ps-6 flex flex-wrap gap-3">
               {perms.map((p) => (
                 <label
                   key={p.id}
@@ -640,6 +644,7 @@ function Modal({
   children: React.ReactNode;
   wide?: boolean;
 }) {
+  const tc = useTranslations("common");
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
       <div
@@ -653,6 +658,7 @@ function Modal({
           </h2>
           <button
             onClick={onClose}
+            aria-label={tc("close")}
             className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
           >
             <X size={20} />
@@ -675,20 +681,21 @@ function ModalActions({
   submitting: boolean;
   submitLabel: string;
 }) {
+  const tc = useTranslations("common");
   return (
     <div className="flex justify-end gap-2 pt-1">
       <button
         onClick={onCancel}
         className="px-4 py-2 rounded border border-gray-300 dark:border-gray-600 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700"
       >
-        Cancel
+        {tc("cancel")}
       </button>
       <button
         onClick={onSubmit}
         disabled={submitting}
         className="px-4 py-2 rounded bg-blue-700 text-white text-sm hover:bg-blue-800 disabled:opacity-50"
       >
-        {submitting ? "Saving..." : submitLabel}
+        {submitting ? tc("saving") : submitLabel}
       </button>
     </div>
   );

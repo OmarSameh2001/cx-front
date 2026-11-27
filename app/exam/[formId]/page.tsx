@@ -21,6 +21,8 @@ import {
 import { firstMissingRequired, isAnswerMissing, orderedSections } from "@/utils/form/branching";
 import { useSectionPager } from "@/utils/form/use-section-pager";
 import { useNavigationGuard } from "@/app/_providers/navigation-guard-provider";
+import { useTranslations } from "next-intl";
+import { translated } from "@/i18n/dynamic";
 
 const submissionService = new SubmissionService();
 
@@ -44,6 +46,9 @@ export default function ExamPage({
   params: Promise<{ formId: string }>;
 }) {
   const { formId } = use(params);
+  const t = useTranslations("exam");
+  const tc = useTranslations("common");
+  const tt = useTranslations("table");
   const router = useRouter();
 
   const [form, setForm] = useState<RespondentForm | null>(null);
@@ -93,7 +98,7 @@ export default function ExamPage({
         }
       } catch (e) {
         if (!cancelled)
-          setError(e instanceof Error ? e.message : "Could not start exam");
+          setError(e instanceof Error ? e.message : t("startFailed"));
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -101,7 +106,7 @@ export default function ExamPage({
     return () => {
       cancelled = true;
     };
-  }, [formId, router]);
+  }, [formId, router, t]);
 
   // --- live clock for countdown ---
   useEffect(() => {
@@ -120,7 +125,7 @@ export default function ExamPage({
         .then((latest) => {
           setSubmission(latest);
           if (latest.status !== "in_progress") {
-            showWarningToast(`Submission is ${latest.status}`);
+            showWarningToast(t("nowStatus", { status: translated(tt, `status.${latest.status}`, latest.status) }));
             router.replace(`/submissions/${latest.id}`);
           }
         })
@@ -134,7 +139,7 @@ export default function ExamPage({
       window.removeEventListener("focus", onFocus);
       document.removeEventListener("visibilitychange", onFocus);
     };
-  }, [router]);
+  }, [router, t, tt]);
 
   // --- block tab close / refresh while in progress ---
   useEffect(() => {
@@ -148,9 +153,7 @@ export default function ExamPage({
   }, []);
 
   const leaveMessage =
-    form?.type === "exam"
-      ? "You cannot leave the exam while it is in progress."
-      : "You cannot leave this form while it is in progress.";
+    form?.type === "exam" ? t("leaveExam") : t("leaveForm");
 
   // --- block browser back button while in progress ---
   useEffect(() => {
@@ -228,7 +231,7 @@ export default function ExamPage({
     if (remainingMs > 0) return;
     if (submittedRef.current) return;
     submittedRef.current = true;
-    showWarningToast("Time is up. Submitting your answers...");
+    showWarningToast(t("timeUp"));
     doSubmit(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [remainingMs]);
@@ -244,15 +247,15 @@ export default function ExamPage({
       });
       setSubmission(final);
       submittedRef.current = true;
-      showSuccessToast("Submission saved");
+      showSuccessToast(t("saved"));
       router.replace(`/submissions/${final.id}`);
     } catch (e) {
       submittedRef.current = false;
-      showErrorToast(e instanceof Error ? e.message : "Submit failed");
+      showErrorToast(e instanceof Error ? e.message : t("submitFailed"));
     } finally {
       setSubmitting(false);
     }
-  }, [router, saveDraft]);
+  }, [router, saveDraft, t]);
 
   function doSubmit(auto = false) {
     const s = submissionRef.current;
@@ -267,12 +270,10 @@ export default function ExamPage({
         ? form.fields.filter((f) => isAnswerMissing(answersRef.current[String(f.id)])).length
         : 0;
     showConfirmToast({
-      title: unanswered > 0 ? "Submit with unanswered questions?" : "Submit answers?",
-      message:
-        unanswered > 0
-          ? `You have ${unanswered} unanswered question${unanswered === 1 ? "" : "s"}; they will score 0. You can't edit after this.`
-          : "You can't edit after this.",
-      confirmText: unanswered > 0 ? "Submit anyway" : "Submit",
+      title: unanswered > 0 ? t("confirmUnansweredTitle") : t("confirmTitle"),
+      message: unanswered > 0 ? t("confirmUnansweredBody", { count: unanswered }) : t("confirmBody"),
+      confirmText: unanswered > 0 ? t("submitAnyway") : t("submit"),
+      cancelText: tc("cancel"),
       onConfirm: () => void runSubmit(),
     });
   }
@@ -302,7 +303,7 @@ export default function ExamPage({
     if (!pager.current) return;
     const missing = missingOn([pager.current.id]);
     if (missing) {
-      showErrorToast(`Please answer: ${missing.question}`);
+      showErrorToast(t("pleaseAnswer", { question: missing.question }));
       return;
     }
     void saveDraft();
@@ -319,7 +320,7 @@ export default function ExamPage({
     if (paged) {
       const missing = missingOn(pager.path);
       if (missing) {
-        showErrorToast(`Please answer: ${missing.question}`);
+        showErrorToast(t("pleaseAnswer", { question: missing.question }));
         return;
       }
     }
@@ -329,20 +330,20 @@ export default function ExamPage({
   if (loading) {
     return (
       <div className="flex-1 min-h-screen bg-muted/40 flex items-center justify-center text-sm text-muted-foreground">
-        Loading...
+        {tc("loading")}
       </div>
     );
   }
   if (error || !form || !submission) {
     return (
       <div className="flex-1 min-h-screen bg-muted/40 flex flex-col items-center justify-center gap-4">
-        <p className="text-sm text-destructive">{error ?? "Could not load form"}</p>
+        <p className="text-sm text-destructive">{error ?? t("loadFailed")}</p>
         <button
           type="button"
           onClick={() => router.push("/dashboard")}
           className="px-4 py-2 rounded-md border border-border text-sm"
         >
-          Back to dashboard
+          {t("backToDashboard")}
         </button>
       </div>
     );
@@ -366,8 +367,8 @@ export default function ExamPage({
             }}
             className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
           >
-            <ArrowLeft className="h-4 w-4" />
-            Back
+            <ArrowLeft className="h-4 w-4 rtl:-scale-x-100" />
+            {t("back")}
           </button>
           {isExam && remainingMs != null && (
             <CountdownChip remainingMs={remainingMs} />
@@ -382,12 +383,12 @@ export default function ExamPage({
             </p>
           )}
           <div className="flex flex-wrap gap-3 mt-3 text-xs text-muted-foreground">
-            <span>Attempt #{submission.attempt_number}</span>
+            <span>{t("attempt", { number: submission.attempt_number })}</span>
             {form.max_attempts != null && (
-              <span>Max attempts: {form.max_attempts}</span>
+              <span>{t("maxAttempts", { count: form.max_attempts })}</span>
             )}
             {form.time_limit_minutes != null && (
-              <span>Time limit: {form.time_limit_minutes} min</span>
+              <span>{t("timeLimit", { count: form.time_limit_minutes })}</span>
             )}
           </div>
         </header>
@@ -414,18 +415,18 @@ export default function ExamPage({
               disabled={submitting}
               className="inline-flex items-center gap-1 px-4 py-2 rounded-md border border-border bg-background text-sm font-medium text-foreground hover:bg-muted/60 disabled:opacity-50"
             >
-              <ChevronLeft className="h-4 w-4" />
-              Previous
+              <ChevronLeft className="h-4 w-4 rtl:-scale-x-100" />
+              {t("previous")}
             </button>
           )}
-          <div className="flex flex-wrap gap-2 ml-auto">
+          <div className="flex flex-wrap gap-2 ms-auto">
             <button
               type="button"
               onClick={() => void saveDraft()}
               disabled={submitting}
               className="px-4 py-2 rounded-md border border-border bg-background text-sm font-medium disabled:opacity-50"
             >
-              Save draft
+              {t("saveDraft")}
             </button>
             {paged && !pager.isLast ? (
               <button
@@ -434,8 +435,8 @@ export default function ExamPage({
                 disabled={submitting}
                 className="inline-flex items-center gap-1 px-5 py-2 rounded-md bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50"
               >
-                Next
-                <ChevronRight className="h-4 w-4" />
+                {t("next")}
+                <ChevronRight className="h-4 w-4 rtl:-scale-x-100" />
               </button>
             ) : (
               <button
@@ -444,7 +445,7 @@ export default function ExamPage({
                 disabled={submitting || expired}
                 className="px-5 py-2 rounded-md bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50"
               >
-                {submitting ? "Submitting..." : "Submit"}
+                {submitting ? t("submitting") : t("submit")}
               </button>
             )}
           </div>
@@ -522,7 +523,7 @@ function FormFields({
         const sFields = sortedFields.filter((f) => f.section_id === section.id);
         return (
           <div key={section.id} className="flex flex-col gap-4">
-            <div className="rounded-lg bg-card text-card-foreground border border-border border-l-4 border-l-primary shadow-sm p-5">
+            <div className="rounded-lg bg-card text-card-foreground border border-border border-s-4 border-s-primary shadow-sm p-5">
               <h2 className="text-base font-semibold text-foreground">
                 {section.title}
               </h2>
@@ -568,7 +569,7 @@ function FieldAnswerCard({
         <p className="text-sm font-medium text-foreground">
           {num}. {field.question}
           {field.is_required && (
-            <span className="text-destructive ml-1">*</span>
+            <span className="text-destructive ms-1">*</span>
           )}
         </p>
         {field.help_text && (
@@ -586,6 +587,7 @@ function FieldAnswerCard({
 }
 
 function CountdownChip({ remainingMs }: { remainingMs: number }) {
+  const t = useTranslations("exam");
   const ms = Math.max(0, remainingMs);
   const totalSec = Math.floor(ms / 1000);
   const mm = String(Math.floor(totalSec / 60)).padStart(2, "0");
@@ -593,6 +595,9 @@ function CountdownChip({ remainingMs }: { remainingMs: number }) {
   const danger = ms <= 60_000;
   return (
     <span
+      dir="ltr"
+      role="timer"
+      aria-label={t("timeLeft")}
       className={[
         "inline-flex items-center gap-1 text-sm font-mono px-3 py-1 rounded-full border",
         danger

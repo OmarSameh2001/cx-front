@@ -4,10 +4,9 @@ import { validRightAnswer, type FormField } from "@/dto/form/form-field";
 // The backend's default section weight; it must stay above 0.
 export const DEFAULT_SECTION_WEIGHT = 1;
 
-export function gradingClearedMessage(formType: FormType): string {
-  return formType === "exam"
-    ? "Correct answers that no longer matched their options were cleared."
-    : "Correct answers and scores were removed because questionnaires aren't graded.";
+// the builder message (messages/<locale>/builder.json) saying what was cleared
+export function gradingClearedMessage(formType: FormType): "gradingClearedExam" | "gradingClearedQuestionnaire" {
+  return formType === "exam" ? "gradingClearedExam" : "gradingClearedQuestionnaire";
 }
 
 /**

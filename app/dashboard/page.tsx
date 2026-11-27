@@ -6,21 +6,16 @@ import { Clock, FileText, RotateCw } from "lucide-react";
 import { FormService } from "@/services/form/form";
 import type { AssignedFormSummary, MyStatus } from "@/dto/form/form";
 import { showErrorToast } from "@/utils/toaster/toaster";
+import { useTranslations } from "next-intl";
 
 const formService = new FormService();
 
 const OPEN_STATUSES: MyStatus[] = ["not_started", "in_progress"];
 const DONE_STATUSES: MyStatus[] = ["submitted", "late", "expired"];
 
-const STATUS_LABEL: Record<MyStatus, string> = {
-  not_started: "Not started",
-  in_progress: "In progress",
-  submitted: "Submitted",
-  late: "Submitted (late)",
-  expired: "Expired",
-};
-
 export default function DashboardPage() {
+  const t = useTranslations("dashboard");
+  const tc = useTranslations("common");
   const [tab, setTab] = useState<"open" | "done">("open");
   const [items, setItems] = useState<AssignedFormSummary[]>([]);
   const [loading, setLoading] = useState(true);
@@ -34,7 +29,7 @@ export default function DashboardPage() {
         if (!cancelled) setItems(page.items);
       })
       .catch(() => {
-        if (!cancelled) showErrorToast("Could not load assigned forms");
+        if (!cancelled) showErrorToast(t("loadFailed"));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -42,7 +37,7 @@ export default function DashboardPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [t]);
 
   const filtered = useMemo(() => {
     const allow = tab === "open" ? OPEN_STATUSES : DONE_STATUSES;
@@ -52,31 +47,28 @@ export default function DashboardPage() {
   return (
     <div className="flex-1 min-w-0 min-h-screen p-6 flex flex-col gap-6">
       <header>
-        <h1 className="text-2xl font-semibold text-foreground">My forms</h1>
+        <h1 className="text-2xl font-semibold text-foreground">{t("title")}</h1>
         <p className="text-sm text-muted-foreground mt-1">
-          Forms assigned to you. Pick one up where you left off, or review what
-          you&apos;ve submitted.
+          {t("subtitle")}
         </p>
       </header>
 
       <div className="flex gap-2 border-b border-border">
         <TabButton active={tab === "open"} onClick={() => setTab("open")}>
-          Open to answer
+          {t("openTab")}
         </TabButton>
         <TabButton active={tab === "done"} onClick={() => setTab("done")}>
-          Completed
+          {t("doneTab")}
         </TabButton>
       </div>
 
       {loading ? (
         <div className="rounded-lg bg-card text-card-foreground border border-border p-10 text-center text-sm text-muted-foreground">
-          Loading...
+          {tc("loading")}
         </div>
       ) : filtered.length === 0 ? (
         <div className="rounded-lg bg-card text-card-foreground border border-border p-10 text-center text-sm text-muted-foreground">
-          {tab === "open"
-            ? "No forms waiting for you."
-            : "You haven't submitted anything yet."}
+          {tab === "open" ? t("noneOpen") : t("noneDone")}
         </div>
       ) : (
         <div className="grid gap-3 grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
@@ -121,6 +113,8 @@ function FormCard({
   form: AssignedFormSummary;
   tab: "open" | "done";
 }) {
+  const t = useTranslations("dashboard");
+  const tc = useTranslations("common");
   const isExam = form.type === "exam";
   const href =
     tab === "open"
@@ -131,9 +125,9 @@ function FormCard({
   const ctaLabel =
     tab === "open"
       ? form.my_status === "in_progress"
-        ? "Resume"
-        : "Start"
-      : "View";
+        ? t("resume")
+        : t("start")
+      : t("view");
 
   return (
     <Link
@@ -155,15 +149,15 @@ function FormCard({
               : "bg-muted text-muted-foreground border-border",
           ].join(" ")}
         >
-          {form.type}
+          {tc(`formType.${form.type}`)}
         </span>
       </div>
       <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
-        <span>Status: {STATUS_LABEL[form.my_status]}</span>
+        <span>{t("statusLine", { status: tc(`myStatus.${form.my_status}`) })}</span>
         {form.time_limit_minutes != null && (
           <span className="flex items-center gap-1">
             <Clock className="h-3 w-3" />
-            {form.time_limit_minutes} min
+            {tc("minutes", { count: form.time_limit_minutes })}
           </span>
         )}
         {form.max_attempts != null && (
@@ -174,7 +168,7 @@ function FormCard({
         )}
       </div>
       <div className="pt-2 border-t border-border text-sm font-medium text-primary">
-        {ctaLabel} →
+        {ctaLabel} <span className="rtl:hidden">→</span><span className="ltr:hidden">←</span>
       </div>
     </Link>
   );

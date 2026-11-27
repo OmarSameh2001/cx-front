@@ -13,19 +13,15 @@ import type {
   NotificationChannel,
   NotificationItem,
 } from "@/dto/notification/notification";
+import { useLocale, useTranslations } from "next-intl";
+import { formatLocale, translated } from "@/i18n/dynamic";
 
 const notificationService = new NotificationService();
 const PAGE_SIZE = 20;
 
-const CHANNEL_LABELS: Record<NotificationChannel, string> = {
-  in_app: "In-app",
-  email: "Email",
-  sms: "SMS",
-  whatsapp: "WhatsApp",
-  slack: "Slack",
-};
-
 export default function NotificationsPage() {
+  const t = useTranslations("notifications");
+  const locale = useLocale();
   const { isAdmin, user } = useAuth();
   const canManage = isAdmin || !!user?.is_admin || !!user?.is_platform_admin;
 
@@ -54,7 +50,7 @@ export default function NotificationsPage() {
         setNextBefore(page.next_before_id);
       })
       .catch((e) => {
-        if (!stale) showErrorToast(e instanceof Error ? e.message : "Could not load notifications");
+        if (!stale) showErrorToast(e instanceof Error ? e.message : t("loadFailed"));
       })
       .finally(() => {
         if (!stale) setLoading(false);
@@ -62,7 +58,7 @@ export default function NotificationsPage() {
     return () => {
       stale = true;
     };
-  }, [unreadOnly, reloadKey]);
+  }, [unreadOnly, reloadKey, t]);
 
   function reload() {
     setLoading(true);
@@ -78,7 +74,7 @@ export default function NotificationsPage() {
       setNextBefore(page.next_before_id);
       announceUnread(page.unread);
     } catch (e) {
-      showErrorToast(e instanceof Error ? e.message : "Could not load more");
+      showErrorToast(e instanceof Error ? e.message : t("loadMoreFailed"));
     } finally {
       setLoadingMore(false);
     }
@@ -94,7 +90,7 @@ export default function NotificationsPage() {
           .filter((n) => !(unreadOnly && read && n.id === item.id))
       );
     } catch (e) {
-      showErrorToast(e instanceof Error ? e.message : "Could not update the notification");
+      showErrorToast(e instanceof Error ? e.message : t("updateFailed"));
     }
   }
 
@@ -107,9 +103,9 @@ export default function NotificationsPage() {
         const now = new Date().toISOString();
         setItems((prev) => prev.map((n) => ({ ...n, read_at: n.read_at ?? now })));
       }
-      if (r.marked) showSuccessToast(`Marked ${r.marked} as read`);
+      if (r.marked) showSuccessToast(t("markedRead", { count: r.marked }));
     } catch (e) {
-      showErrorToast(e instanceof Error ? e.message : "Could not mark notifications read");
+      showErrorToast(e instanceof Error ? e.message : t("markFailed"));
     }
   }
 
@@ -118,8 +114,8 @@ export default function NotificationsPage() {
       <section className="rounded-xl border border-border bg-card">
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-4">
           <div>
-            <h1 className="text-xl font-semibold text-card-foreground">Notifications</h1>
-            <p className="text-sm text-muted-foreground">{unread} unread</p>
+            <h1 className="text-xl font-semibold text-card-foreground">{t("title")}</h1>
+            <p className="text-sm text-muted-foreground">{t("unreadCount", { count: unread })}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <div className="inline-flex rounded-md border border-border overflow-hidden text-sm">
@@ -133,7 +129,7 @@ export default function NotificationsPage() {
                   }}
                   className={`px-3 py-1.5 ${unreadOnly === only ? "bg-primary text-primary-foreground" : "bg-background text-foreground hover:bg-accent"}`}
                 >
-                  {only ? "Unread" : "All"}
+                  {only ? t("unread") : t("all")}
                 </button>
               ))}
             </div>
@@ -142,15 +138,15 @@ export default function NotificationsPage() {
               disabled={unread === 0}
               className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm text-foreground hover:bg-accent disabled:opacity-50"
             >
-              <CheckCheck size={16} /> Mark all read
+              <CheckCheck size={16} /> {t("markAllRead")}
             </button>
           </div>
         </header>
         <ul>
-          {loading && <li className="p-6 text-center text-sm text-muted-foreground">Loading…</li>}
+          {loading && <li className="p-6 text-center text-sm text-muted-foreground">{t("loading")}</li>}
           {!loading && items.length === 0 && (
             <li className="p-6 text-center text-sm text-muted-foreground">
-              {unreadOnly ? "Nothing unread." : "You have no notifications yet."}
+              {unreadOnly ? t("nothingUnread") : t("noneYet")}
             </li>
           )}
           {!loading &&
@@ -173,15 +169,15 @@ export default function NotificationsPage() {
                     <p className={`text-sm ${item.read_at ? "text-foreground" : "font-semibold text-foreground"}`}>{item.title}</p>
                   )}
                   {item.body && <p className="text-sm text-muted-foreground break-words">{item.body}</p>}
-                  <p className="mt-1 text-xs text-muted-foreground" title={new Date(item.created_at).toLocaleString()}>
-                    {timeAgo(item.created_at)}
+                  <p className="mt-1 text-xs text-muted-foreground" title={new Date(item.created_at).toLocaleString(formatLocale(locale))}>
+                    {timeAgo(item.created_at, t)}
                   </p>
                 </div>
                 <button
                   onClick={() => setRead(item, !item.read_at)}
                   className="self-start rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-accent-foreground"
-                  title={item.read_at ? "Mark as unread" : "Mark as read"}
-                  aria-label={item.read_at ? "Mark as unread" : "Mark as read"}
+                  title={item.read_at ? t("markUnread") : t("markRead")}
+                  aria-label={item.read_at ? t("markUnread") : t("markRead")}
                 >
                   {item.read_at ? <Mail size={18} /> : <MailOpen size={18} />}
                 </button>
@@ -195,7 +191,7 @@ export default function NotificationsPage() {
               disabled={loadingMore}
               className="rounded-md border border-border px-4 py-2 text-sm text-foreground hover:bg-accent disabled:opacity-50"
             >
-              {loadingMore ? "Loading…" : "Load older"}
+              {loadingMore ? t("loading") : t("loadOlder")}
             </button>
           </div>
         )}
@@ -207,6 +203,8 @@ export default function NotificationsPage() {
 }
 
 function ChannelsPanel({ onSent }: { onSent: () => void }) {
+  const t = useTranslations("notifications.channels");
+  const channelName = (c: NotificationChannel) => t(`names.${c}`);
   const [channels, setChannels] = useState<ChannelInfo[]>([]);
   const [chosen, setChosen] = useState<Set<NotificationChannel>>(new Set(["in_app"]));
   const [results, setResults] = useState<ChannelResult[]>([]);
@@ -216,8 +214,8 @@ function ChannelsPanel({ onSent }: { onSent: () => void }) {
     notificationService
       .channels()
       .then((r) => setChannels(r.channels))
-      .catch((e) => showErrorToast(e instanceof Error ? e.message : "Could not load channels"));
-  }, []);
+      .catch((e) => showErrorToast(e instanceof Error ? e.message : t("loadFailed")));
+  }, [t]);
 
   function toggle(channel: NotificationChannel) {
     setChosen((prev) => {
@@ -230,7 +228,7 @@ function ChannelsPanel({ onSent }: { onSent: () => void }) {
 
   async function sendTest() {
     if (chosen.size === 0) {
-      showWarningToast("Pick at least one channel");
+      showWarningToast(t("pickOne"));
       return;
     }
     setSending(true);
@@ -238,11 +236,11 @@ function ChannelsPanel({ onSent }: { onSent: () => void }) {
       const r = await notificationService.sendTest([...chosen]);
       setResults(r.results);
       const failed = r.results.filter((x) => x.status === "failed");
-      if (failed.length) showErrorToast(`${failed.map((f) => CHANNEL_LABELS[f.channel]).join(", ")} failed`);
-      else showSuccessToast("Test sent");
+      if (failed.length) showErrorToast(t("failed", { channels: failed.map((f) => channelName(f.channel)).join(", ") }));
+      else showSuccessToast(t("sent"));
       onSent();
     } catch (e) {
-      showErrorToast(e instanceof Error ? e.message : "Could not send the test");
+      showErrorToast(e instanceof Error ? e.message : t("sendFailed"));
     } finally {
       setSending(false);
     }
@@ -253,9 +251,9 @@ function ChannelsPanel({ onSent }: { onSent: () => void }) {
   return (
     <section className="rounded-xl border border-border bg-card">
       <header className="border-b border-border px-4 py-4">
-        <h2 className="text-lg font-semibold text-card-foreground">Channels</h2>
+        <h2 className="text-lg font-semibold text-card-foreground">{t("title")}</h2>
         <p className="text-sm text-muted-foreground">
-          Providers are set on the server (EMAIL_PROVIDERS, SMS_PROVIDERS…) and tried in order. Send yourself a test to check one works.
+          {t("subtitle")}
         </p>
       </header>
       <div className="overflow-x-auto">
@@ -263,10 +261,10 @@ function ChannelsPanel({ onSent }: { onSent: () => void }) {
           <thead className="bg-muted text-xs uppercase text-muted-foreground">
             <tr>
               <th className="p-2 w-10" />
-              <th className="p-2 text-left">Channel</th>
-              <th className="p-2 text-left">Status</th>
-              <th className="p-2 text-left">Providers, in order</th>
-              <th className="p-2 text-left">Last test</th>
+              <th className="p-2 text-start">{t("channel")}</th>
+              <th className="p-2 text-start">{t("status")}</th>
+              <th className="p-2 text-start">{t("providers")}</th>
+              <th className="p-2 text-start">{t("lastTest")}</th>
             </tr>
           </thead>
           <tbody>
@@ -280,26 +278,26 @@ function ChannelsPanel({ onSent }: { onSent: () => void }) {
                       checked={chosen.has(c.channel)}
                       disabled={!c.enabled}
                       onChange={() => toggle(c.channel)}
-                      aria-label={`Test ${CHANNEL_LABELS[c.channel]}`}
+                      aria-label={t("test", { channel: channelName(c.channel) })}
                       className="accent-primary"
                     />
                   </td>
-                  <td className="p-2 font-medium text-foreground">{CHANNEL_LABELS[c.channel]}</td>
+                  <td className="p-2 font-medium text-foreground">{channelName(c.channel)}</td>
                   <td className="p-2">
                     <span
                       className={`rounded border px-2 py-0.5 text-xs ${c.enabled ? "border-success/50 bg-success/10 text-foreground" : "border-border bg-muted text-muted-foreground"}`}
                     >
-                      {c.enabled ? "On" : "Off"}
+                      {c.enabled ? t("on") : t("off")}
                     </span>
                   </td>
                   <td className="p-2 text-muted-foreground">
-                    {c.channel === "in_app" ? "Built in" : c.providers.length ? c.providers.join(" → ") : `Available: ${c.available.join(", ")}`}
+                    {c.channel === "in_app" ? t("builtIn") : c.providers.length ? <span dir="ltr">{c.providers.join(" → ")}</span> : t("available", { providers: c.available.join(", ") })}
                   </td>
                   <td className="p-2">
                     {result && (
                       <span className={result.status === "failed" ? "text-destructive" : "text-foreground"}>
-                        {result.status}
-                        {result.provider ? ` via ${result.provider}` : ""}
+                        {translated(t, `results.${result.status}`, result.status)}
+                        {result.provider ? ` ${t("via", { provider: result.provider })}` : ""}
                         {result.detail ? ` — ${result.detail}` : ""}
                       </span>
                     )}
@@ -316,7 +314,7 @@ function ChannelsPanel({ onSent }: { onSent: () => void }) {
           disabled={sending}
           className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
         >
-          <Send size={16} /> {sending ? "Sending…" : "Send me a test"}
+          <Send size={16} className="rtl:-scale-x-100" /> {sending ? t("sending") : t("send")}
         </button>
       </div>
     </section>

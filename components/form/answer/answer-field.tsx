@@ -2,6 +2,7 @@
 
 import type { FormFieldRead } from "@/dto/form/form";
 import FileAnswerInput from "./file-answer-input";
+import { useTranslations } from "next-intl";
 
 interface Props {
   field: FormFieldRead;
@@ -11,6 +12,7 @@ interface Props {
 }
 
 export default function AnswerField({ field, value, onChange, disabled }: Props) {
+  const tc = useTranslations("common");
   const inputCls =
     "w-full px-3 py-2 rounded-md border border-border bg-background outline-none focus:border-primary text-sm text-foreground disabled:opacity-60";
 
@@ -20,7 +22,7 @@ export default function AnswerField({ field, value, onChange, disabled }: Props)
       const options =
         field.type === "boolean" ? ["true", "false"] : field.options ?? [];
       const labels: Record<string, string> =
-        field.type === "boolean" ? { true: "Yes", false: "No" } : {};
+        field.type === "boolean" ? { true: tc("yes"), false: tc("no") } : {};
       const selected = value == null ? "" : String(value);
       return (
         <div className="flex flex-col gap-2">

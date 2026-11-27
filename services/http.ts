@@ -1,4 +1,5 @@
 import { HTTP_ENV } from "@/utils/config/http-env";
+import { currentLocale } from "@/i18n/client";
 
 // Next.js extends RequestInit with `next` for server-side cache control.
 type RequestOptions = Omit<RequestInit, "body"> & {
@@ -34,7 +35,10 @@ export class HttpError extends Error {
     // stable code from {"error": "..."} bodies, e.g. "form_has_submissions"
     public code?: string,
     // dotted locations of Pydantic errors, e.g. "body.customer.email"
-    public fields: string[] = []
+    public fields: string[] = [],
+    // for errors made in the browser: the values of the `code`'s message, so
+    // the page can show it in its language (API errors arrive translated)
+    public params?: Record<string, string | number>
   ) {
     super(message);
     this.name = "HttpError";
@@ -111,13 +115,16 @@ export class HttpService {
     const url = `${this.baseUrl}${path}`;
 
     // Serialize body and inject Content-Type only when a body is present.
+    // Accept-Language: the API answers (errors included) in the page's language.
     const init: RequestInit & { next?: RequestOptions["next"] } = {
       credentials: "include",
       ...rest,
-      ...(body !== undefined && {
-        body: JSON.stringify(body),
-        headers: { "Content-Type": "application/json", ...rest.headers },
-      }),
+      headers: {
+        "Accept-Language": currentLocale(),
+        ...(body !== undefined && { "Content-Type": "application/json" }),
+        ...(rest.headers as Record<string, string> | undefined),
+      },
+      ...(body !== undefined && { body: JSON.stringify(body) }),
       ...(next && { next }),
     };
 

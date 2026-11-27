@@ -1,4 +1,5 @@
 import { HTTP_ENV } from "@/utils/config/http-env";
+import { currentLocale } from "@/i18n/client";
 import { compressImage } from "@/utils/file/compress-image";
 import { formatBytes } from "@/utils/file/question-limits";
 import type { Page } from "@/dto/common/page";
@@ -39,14 +40,17 @@ function typeAllowed(type: string, patterns: string[]): boolean {
 async function prepare(file: File, limits: EffectiveLimits): Promise<File> {
   const type = file.type || "application/octet-stream";
   if (!typeAllowed(type, limits.allowed_types)) {
-    throw new HttpError(`Files of type ${file.type || "unknown"} are not allowed here.`, 415, "file_type_not_allowed");
+    throw new HttpError(`Files of type ${file.type || "unknown"} are not allowed here.`, 415, "file_type_not_allowed", [],
+      { type: file.type || "?" });
   }
   const ready = await compressImage(file, limits.image);
   if (ready.size > limits.max_bytes) {
     throw new HttpError(
       `${file.name} is ${formatBytes(ready.size)}; the limit is ${formatBytes(limits.max_bytes)}.`,
       413,
-      "file_too_large"
+      "file_too_large",
+      [],
+      { name: file.name, size: formatBytes(ready.size), limit: formatBytes(limits.max_bytes) }
     );
   }
   return ready;
@@ -64,9 +68,9 @@ export function sendToStorage(target: UploadTarget, file: File, opts: UploadOpti
     xhr.onload = () =>
       xhr.status >= 200 && xhr.status < 300
         ? resolve()
-        : reject(new HttpError(`Upload failed (${xhr.status}). Please try again.`, xhr.status, "upload_failed"));
-    xhr.onerror = () => reject(new HttpError("Upload failed: check your connection and try again.", 0, "upload_failed"));
-    xhr.onabort = () => reject(new HttpError("Upload cancelled.", 0, "upload_cancelled"));
+        : reject(new HttpError(`Upload failed (${xhr.status}). Please try again.`, xhr.status, "upload_failed_status", [], { status: xhr.status }));
+    xhr.onerror = () => reject(new HttpError("Upload failed: check your connection and try again.", 0, "upload_failed", [], {}));
+    xhr.onabort = () => reject(new HttpError("Upload cancelled.", 0, "upload_cancelled", [], {}));
     opts.signal?.addEventListener("abort", () => xhr.abort(), { once: true });
 
     if (target.method === "PUT") {
@@ -166,14 +170,16 @@ export class FileUploadService extends HttpService {
 /** Anonymous respondents of a public form link. */
 export const PublicFileUpload = {
   async limits(token: string, fieldId: number): Promise<EffectiveLimits> {
-    const res = await fetch(`${HTTP_ENV.API_URL ?? ""}/public/forms/${encodeURIComponent(token)}/fields/${fieldId}/limits`);
+    const res = await fetch(`${HTTP_ENV.API_URL ?? ""}/public/forms/${encodeURIComponent(token)}/fields/${fieldId}/limits`, {
+      headers: { "Accept-Language": currentLocale() },
+    });
     if (!res.ok) throw await toHttpError(res, "Couldn't check this question's file limits.");
     return res.json();
   },
 
   async add(token: string, fieldId: number, file: File, opts: UploadOptions = {}): Promise<UploadResult> {
     const base = `${HTTP_ENV.API_URL ?? ""}/public/forms/${encodeURIComponent(token)}/uploads`;
-    const json = { "Content-Type": "application/json" };
+    const json = { "Content-Type": "application/json", "Accept-Language": currentLocale() };
     const ready = await prepare(file, await PublicFileUpload.limits(token, fieldId));
     const startRes = await fetch(base, {
       method: "POST",

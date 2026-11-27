@@ -7,20 +7,23 @@ import Table from "@/components/table/table";
 import { SubmissionService } from "@/services/submission/submission";
 import type { SubmissionRead } from "@/dto/submission/submission";
 import { showErrorToast } from "@/utils/toaster/toaster";
+import { useLocale, useTranslations } from "next-intl";
+import { formatLocale } from "@/i18n/dynamic";
 
 const submissionService = new SubmissionService();
 
-const COLUMNS = [
-  { key: "id", name: "#", type: "text" },
-  { key: "form_id", name: "Form #", type: "text" },
-  { key: "attempt_number", name: "Attempt", type: "text" },
-  { key: "status", name: "Status", type: "status" },
-  { key: "started_at_display", name: "Started", type: "text" },
-  { key: "submitted_at_display", name: "Submitted", type: "text" },
-  { key: "score_display", name: "Score", type: "text" },
-];
-
 export default function MySubmissionsPage() {
+  const t = useTranslations("submissions");
+  const locale = useLocale();
+  const COLUMNS = [
+    { key: "id", name: "#", type: "text" },
+    { key: "form_id", name: t("columns.formNumber"), type: "text" },
+    { key: "attempt_number", name: t("columns.attempt"), type: "text" },
+    { key: "status", name: t("columns.status"), type: "status" },
+    { key: "started_at_display", name: t("columns.started"), type: "text" },
+    { key: "submitted_at_display", name: t("columns.submitted"), type: "text" },
+    { key: "score_display", name: t("columns.score"), type: "text" },
+  ];
   const params = useSearchParams();
   const formId = params.get("form_id");
   const router = useRouter();
@@ -47,7 +50,7 @@ export default function MySubmissionsPage() {
         }
       })
       .catch(() => {
-        if (!cancelled) showErrorToast("Could not load submissions");
+        if (!cancelled) showErrorToast(t("loadMineFailed"));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -55,7 +58,7 @@ export default function MySubmissionsPage() {
     return () => {
       cancelled = true;
     };
-  }, [formId, currentPage, itemsPerPage]);
+  }, [formId, currentPage, itemsPerPage, t]);
 
   const totalPages = Math.max(1, Math.ceil(total / itemsPerPage));
   const hasNextPage = currentPage < totalPages;
@@ -64,17 +67,17 @@ export default function MySubmissionsPage() {
     () =>
       items.map((s) => ({
         ...s,
-        started_at_display: formatDate(s.started_at),
-        submitted_at_display: s.submitted_at ? formatDate(s.submitted_at) : "—",
+        started_at_display: formatDate(s.started_at, locale),
+        submitted_at_display: s.submitted_at ? formatDate(s.submitted_at, locale) : "—",
         score_display: s.score == null ? "—" : `${Math.round(s.score)}/100`,
       })),
-    [items]
+    [items, locale]
   );
 
   return (
     <div className="flex-1 min-w-0 min-h-screen p-6">
       <Table
-        name="My Submissions"
+        name={t("mine")}
         columns={COLUMNS}
         data={tableRows}
         loading={loading}
@@ -99,9 +102,9 @@ export default function MySubmissionsPage() {
   );
 }
 
-function formatDate(s: string): string {
+function formatDate(s: string, locale: string): string {
   try {
-    return new Date(s).toLocaleString();
+    return new Date(s).toLocaleString(formatLocale(locale));
   } catch {
     return s;
   }

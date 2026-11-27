@@ -1,0 +1,13 @@
+{
+  "title": "My forms",
+  "subtitle": "Forms assigned to you. Pick one up where you left off, or review what you've submitted.",
+  "openTab": "Open to answer",
+  "doneTab": "Completed",
+  "noneOpen": "No forms waiting for you.",
+  "noneDone": "You haven't submitted anything yet.",
+  "loadFailed": "Could not load assigned forms",
+  "statusLine": "Status: {status}",
+  "resume": "Resume",
+  "start": "Start",
+  "view": "View"
+}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef } from "react";
+import { useTranslations } from "next-intl";
 import { Plus, Square, X } from "lucide-react";
 import {
   MIN_CHOICE_OPTIONS,
@@ -20,6 +21,7 @@ interface Props {
 }
 
 export default function MultiChoice({ field, onChange, locked, onRenaming }: Props) {
+  const t = useTranslations("builder");
   const options = field.options ?? [];
   // text of the option when editing started; the correct answers follow on blur
   const renameFrom = useRef<string | null>(null);
@@ -66,7 +68,8 @@ export default function MultiChoice({ field, onChange, locked, onRenaming }: Pro
             }}
             onChange={(e) => updateOption(i, e.target.value)}
             onBlur={(e) => finishRename(e.target.value)}
-            placeholder={`Option ${i + 1}`}
+            placeholder={t("option", { number: i + 1 })}
+            aria-label={t("option", { number: i + 1 })}
             className="flex-1 bg-transparent border-b border-transparent hover:border-border focus:border-primary outline-none py-1 text-sm text-foreground"
           />
           {options.length > MIN_CHOICE_OPTIONS && !locked && (
@@ -74,7 +77,7 @@ export default function MultiChoice({ field, onChange, locked, onRenaming }: Pro
               type="button"
               onClick={() => removeOption(i)}
               className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive transition"
-              aria-label="Remove option"
+              aria-label={t("removeOption")}
             >
               <X className="h-4 w-4" />
             </button>
@@ -88,7 +91,7 @@ export default function MultiChoice({ field, onChange, locked, onRenaming }: Pro
           className="flex items-center gap-2 text-sm text-muted-foreground hover:text-primary mt-1 w-fit"
         >
           <Plus className="h-4 w-4" />
-          Add option
+          {t("addOption")}
         </button>
       )}
     </div>

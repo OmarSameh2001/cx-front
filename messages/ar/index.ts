@@ -1,0 +1,46 @@
+// Every message category of this language. The categories (and their keys)
+// must be the same in every language: see i18n/locales.ts.
+import type { Messages } from "@/i18n/messages";
+import common from "./common.json";
+import auth from "./auth.json";
+import validation from "./validation.json";
+import navigation from "./navigation.json";
+import home from "./home.json";
+import dashboard from "./dashboard.json";
+import forms from "./forms.json";
+import builder from "./builder.json";
+import submissions from "./submissions.json";
+import exam from "./exam.json";
+import employees from "./employees.json";
+import organisation from "./organisation.json";
+import roles from "./roles.json";
+import profile from "./profile.json";
+import publicForm from "./publicForm.json";
+import notifications from "./notifications.json";
+import audit from "./audit.json";
+import files from "./files.json";
+import table from "./table.json";
+
+const messages: Messages = {
+  common,
+  auth,
+  validation,
+  navigation,
+  home,
+  dashboard,
+  forms,
+  builder,
+  submissions,
+  exam,
+  employees,
+  organisation,
+  roles,
+  profile,
+  publicForm,
+  notifications,
+  audit,
+  files,
+  table,
+};
+
+export default messages;

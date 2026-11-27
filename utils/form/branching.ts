@@ -129,27 +129,48 @@ export function decodeTarget(value: string): SectionTarget | null {
   return Number(value);
 }
 
-export function sectionLabel(section: { title: string }, index: number): string {
-  const title = section.title.trim();
-  return `Section ${index + 1}${title ? `: ${title}` : ""}`;
+/** The words these helpers show; pages pass them in the page's language. */
+export type BranchLabels = {
+  section: (number: number, title: string) => string;
+  end: string;
+  yes: string;
+  no: string;
+};
+
+export const ENGLISH_BRANCH_LABELS: BranchLabels = {
+  section: (number, title) => `Section ${number}${title ? `: ${title}` : ""}`,
+  end: "End form",
+  yes: "Yes",
+  no: "No",
+};
+
+export function sectionLabel(section: { title: string }, index: number, labels: BranchLabels = ENGLISH_BRANCH_LABELS): string {
+  return labels.section(index + 1, section.title.trim());
 }
 
 /** Valid jump targets from a section: every later section, then "End form". */
-export function sectionBranchTargets(sections: FormSection[], sectionId: number): BranchTarget[] {
+export function sectionBranchTargets(
+  sections: FormSection[],
+  sectionId: number,
+  labels: BranchLabels = ENGLISH_BRANCH_LABELS
+): BranchTarget[] {
   const ordered = orderedSections(sections);
   const i = ordered.findIndex((s) => s.id === sectionId);
   const later = ordered
-    .map((s, idx) => ({ value: s.id as SectionTarget, label: sectionLabel(s, idx) }))
+    .map((s, idx) => ({ value: s.id as SectionTarget, label: sectionLabel(s, idx, labels) }))
     .slice(i + 1);
-  return [...later, { value: "end", label: "End form" }];
+  return [...later, { value: "end", label: labels.end }];
 }
 
 /** The answers a question can branch on, as branching keys with display labels. */
-export function branchAnswers(field: Pick<FormField, "type" | "options">): { key: string; label: string }[] {
+export function branchAnswers(
+  field: Pick<FormField, "type" | "options">,
+  labels: BranchLabels = ENGLISH_BRANCH_LABELS
+): { key: string; label: string }[] {
   if (field.type === "boolean") {
     return [
-      { key: "true", label: "Yes" },
-      { key: "false", label: "No" },
+      { key: "true", label: labels.yes },
+      { key: "false", label: labels.no },
     ];
   }
   if (field.type === "single_choice") {

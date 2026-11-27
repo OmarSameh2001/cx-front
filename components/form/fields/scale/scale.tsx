@@ -1,6 +1,7 @@
 "use client";
 
 import type { FormField } from "@/dto/form/form-field";
+import { useTranslations } from "next-intl";
 
 interface Props {
   field: FormField;
@@ -10,6 +11,7 @@ interface Props {
 const SCALE_LENGTH = 5;
 
 export default function ScaleField({ field, onChange }: Props) {
+  const t = useTranslations("builder");
   const labels = field.options ?? ["", ""];
   const [low = "", high = ""] = labels;
 
@@ -29,24 +31,24 @@ export default function ScaleField({ field, onChange }: Props) {
 
       <div className="flex flex-col gap-2 max-w-sm">
         <div className="flex items-center gap-3">
-          <span className="text-xs text-muted-foreground w-4 text-right">1</span>
+          <span className="text-xs text-muted-foreground w-4 text-end">1</span>
           <input
             type="text"
             value={low}
             onChange={(e) => setLow(e.target.value)}
-            placeholder="Label (optional)"
+            placeholder={t("scaleLabel")}
             className="flex-1 bg-transparent border-b border-border focus:border-primary outline-none py-1 text-sm text-foreground"
           />
         </div>
         <div className="flex items-center gap-3">
-          <span className="text-xs text-muted-foreground w-4 text-right">
+          <span className="text-xs text-muted-foreground w-4 text-end">
             {SCALE_LENGTH}
           </span>
           <input
             type="text"
             value={high}
             onChange={(e) => setHigh(e.target.value)}
-            placeholder="Label (optional)"
+            placeholder={t("scaleLabel")}
             className="flex-1 bg-transparent border-b border-border focus:border-primary outline-none py-1 text-sm text-foreground"
           />
         </div>

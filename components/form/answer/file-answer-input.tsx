@@ -10,6 +10,8 @@ import { FileUploadService, PublicFileUpload } from "@/services/file/file-upload
 import { acceptAttr, formatBytes } from "@/utils/file/question-limits";
 import { showErrorToast } from "@/utils/toaster/toaster";
 import { useUploadContext } from "./upload-context";
+import { useTranslations } from "next-intl";
+import { uploadErrorMessage } from "@/utils/file/upload-error";
 
 interface Props {
   fieldId: number;
@@ -20,16 +22,17 @@ interface Props {
 
 const fileService = new FileUploadService();
 
-function describeTypes(types: string[]): string {
-  if (types.length === 1 && types[0] === "application/pdf") return "PDF";
-  if (types.every((t) => t.startsWith("image/"))) return "Images";
-  return "";
+function describeTypes(types: string[]): "pdf" | "images" | null {
+  if (types.length === 1 && types[0] === "application/pdf") return "pdf";
+  if (types.every((t) => t.startsWith("image/"))) return "images";
+  return null;
 }
 
 // The answer to a file question: upload (images compressed first), then the
 // answer holds {file_id, name, ...}. Removing or replacing the file only
 // changes the answer; the server deletes files no answer uses any more.
 export default function FileAnswerInput({ fieldId, value, onChange, disabled }: Props) {
+  const t = useTranslations("files");
   const ctx = useUploadContext();
   const [limits, setLimits] = useState<EffectiveLimits | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
@@ -56,12 +59,13 @@ export default function FileAnswerInput({ fieldId, value, onChange, disabled }: 
   const hint = useMemo(() => {
     if (!limits) return undefined;
     const kind = describeTypes(limits.allowed_types);
-    return `${kind ? `${kind}, ` : ""}up to ${formatBytes(limits.max_bytes)}`;
-  }, [limits]);
+    const size = formatBytes(limits.max_bytes);
+    return kind ? t("kindUpTo", { kind: t(kind), size }) : t("upTo", { size });
+  }, [limits, t]);
 
   async function upload(file: File) {
     if (!ctx) {
-      showErrorToast("Files can't be uploaded here.");
+      showErrorToast(t("notHere"));
       return;
     }
     setProgress(0);
@@ -80,7 +84,7 @@ export default function FileAnswerInput({ fieldId, value, onChange, disabled }: 
         ...(result.fileToken ? { token: result.fileToken } : {}),
       });
     } catch (e) {
-      showErrorToast(e instanceof Error ? e.message : "Upload failed. Please try again.");
+      showErrorToast(uploadErrorMessage(e, t, t("uploadFailed")));
     } finally {
       setProgress(null);
     }
@@ -98,7 +102,7 @@ export default function FileAnswerInput({ fieldId, value, onChange, disabled }: 
           )}
           <div className="flex-1 min-w-0">
             <p className="text-sm text-foreground font-medium truncate">{answer.name}</p>
-            <p className="text-xs text-muted-foreground">{formatBytes(answer.size)}</p>
+            <p className="text-xs text-muted-foreground" dir="ltr">{formatBytes(answer.size)}</p>
           </div>
           {!disabled && (
             <button
@@ -108,7 +112,7 @@ export default function FileAnswerInput({ fieldId, value, onChange, disabled }: 
                 onChange(null);
               }}
               className="p-1.5 rounded-md text-muted-foreground hover:text-destructive hover:bg-muted shrink-0"
-              aria-label="Remove file"
+              aria-label={t("removeFile")}
             >
               <X className="h-4 w-4" />
             </button>
@@ -117,7 +121,7 @@ export default function FileAnswerInput({ fieldId, value, onChange, disabled }: 
         {!disabled && (
           <label className="inline-flex items-center gap-1.5 self-start text-xs text-primary cursor-pointer hover:underline">
             <RefreshCw className="h-3.5 w-3.5" />
-            Replace file
+            {t("replaceFile")}
             <input
               type="file"
               className="hidden"
@@ -141,7 +145,7 @@ export default function FileAnswerInput({ fieldId, value, onChange, disabled }: 
       hint={hint}
       disabled={disabled}
       progress={progress}
-      label="Upload your answer file"
+      label={t("uploadAnswer")}
     />
   );
 }
