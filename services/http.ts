@@ -116,13 +116,23 @@ export class HttpService {
    * Throws if refresh fails so the original 401 propagates.
    */
   protected async onUnauthorized(): Promise<void> {
-    const res = await fetch(`${this.baseUrl}/auth/refresh`, {
-      method: "POST",
-      credentials: "include",
-    });
-    if (!res.ok) {
-      throw new Error(`Refresh failed: ${res.status} ${res.statusText}`);
+    const refresh = async () => {
+      const res = await fetch(`${this.baseUrl}/auth/refresh`, {
+        method: "POST",
+        credentials: "include",
+      });
+      if (!res.ok) {
+        throw new Error(`Refresh failed: ${res.status} ${res.statusText}`);
+      }
+    };
+    // Tabs share the refresh cookie, so they take turns: a tab that waited
+    // sends the cookie the tab before it just received, instead of the
+    // used one (which the API refuses, ending the session).
+    if (typeof navigator !== "undefined" && navigator.locks) {
+      await navigator.locks.request("cx-auth-refresh", refresh);
+      return;
     }
+    await refresh();
   }
 
   protected async fetch<T>(
