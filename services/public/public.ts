@@ -1,41 +1,67 @@
-import { HTTP_ENV } from "@/utils/config/http-env";
-import { toHttpError } from "../http";
-import { currentLocale } from "@/i18n/client";
+import { HttpService } from "../http";
 import type {
+  PublicDraft,
+  PublicDraftCustomer,
+  PublicDraftRead,
+  PublicDraftSave,
   PublicForm,
+  PublicResponse,
   PublicSubmitRequest,
   PublicSubmitResponse,
 } from "@/dto/public/public";
 
-const baseUrl = HTTP_ENV.API_URL ?? "";
+// Public links take no sign-in: no cookies are sent, so a signed-in
+// employee answering a public form stays anonymous to it.
+const NO_COOKIES = { credentials: "omit" as const };
 
-async function jsonOrThrow<T>(res: Response): Promise<T> {
-  if (!res.ok) {
-    throw await toHttpError(res, `${res.status} ${res.statusText}`);
-  }
-  return (await res.json()) as T;
+const enc = encodeURIComponent;
+
+function query(params: Record<string, string | null | undefined>): string {
+  const entries = Object.entries(params).filter(([, v]) => v) as [string, string][];
+  return entries.length ? "?" + new URLSearchParams(entries).toString() : "";
 }
 
-export const PublicService = {
-  async getForm(token: string): Promise<PublicForm> {
-    // Accept-Language: the API's errors come back in the page's language
-    const res = await fetch(`${baseUrl}/public/forms/${encodeURIComponent(token)}`, {
-      headers: { "Accept-Language": currentLocale() },
-    });
-    return jsonOrThrow<PublicForm>(res);
-  },
-  async submit(
+export class PublicService extends HttpService {
+  // attempt: keeps a shuffled order through a reload; prefill: a signed prefilled link
+  async getForm(token: string, params?: { attempt?: string | null; prefill?: string | null }) {
+    return this.get<PublicForm>(`/public/forms/${enc(token)}${query(params ?? {})}`, NO_COOKIES);
+  }
+
+  async submit(token: string, payload: PublicSubmitRequest) {
+    return this.post<PublicSubmitResponse>(`/public/forms/${enc(token)}/submit`, payload, NO_COOKIES);
+  }
+
+  // save and continue later (T2.2.5)
+  async saveDraft(token: string, payload: PublicDraftSave) {
+    return this.post<PublicDraftRead>(`/public/forms/${enc(token)}/drafts`, payload, NO_COOKIES);
+  }
+
+  async getDraft(token: string, resumeToken: string) {
+    return this.get<PublicDraft>(`/public/forms/${enc(token)}/drafts/${enc(resumeToken)}`, NO_COOKIES);
+  }
+
+  async updateDraft(
     token: string,
-    payload: PublicSubmitRequest
-  ): Promise<PublicSubmitResponse> {
-    const res = await fetch(
-      `${baseUrl}/public/forms/${encodeURIComponent(token)}/submit`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "Accept-Language": currentLocale() },
-        body: JSON.stringify(payload),
-      }
+    resumeToken: string,
+    payload: { customer?: PublicDraftCustomer | null; answers: Record<string, unknown> }
+  ) {
+    return this.put<PublicDraftRead>(
+      `/public/forms/${enc(token)}/drafts/${enc(resumeToken)}`,
+      payload,
+      NO_COOKIES
     );
-    return jsonOrThrow<PublicSubmitResponse>(res);
-  },
-};
+  }
+
+  // changing a submitted response (T2.2.11)
+  async getResponse(token: string, editToken: string) {
+    return this.get<PublicResponse>(`/public/forms/${enc(token)}/responses/${enc(editToken)}`, NO_COOKIES);
+  }
+
+  async editResponse(token: string, editToken: string, answers: Record<string, unknown>) {
+    return this.put<PublicSubmitResponse>(
+      `/public/forms/${enc(token)}/responses/${enc(editToken)}`,
+      { answers },
+      NO_COOKIES
+    );
+  }
+}

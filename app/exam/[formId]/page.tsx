@@ -24,6 +24,11 @@ import {
 import { firstMissingRequired, isAnswerMissing, orderedSections } from "@/utils/form/branching";
 import { useSectionPager } from "@/utils/form/use-section-pager";
 import { useNavigationGuard } from "@/app/_providers/navigation-guard-provider";
+import ProgressBar from "@/components/form/answer/progress-bar";
+import EndingScreen from "@/components/form/answer/ending-screen";
+import { progressOf } from "@/utils/form/progress";
+import { linkParam } from "@/utils/form/respondent-id";
+import type { EndingRead } from "@/dto/submission/submission";
 import { useTranslations } from "next-intl";
 import { translated } from "@/i18n/dynamic";
 import { LoadingLabel } from "@/components/loading/loading-label";
@@ -51,9 +56,20 @@ export default function ExamPage({
 }) {
   const { formId } = use(params);
   const t = useTranslations("exam");
+  const tp = useTranslations("publicForm");
   const tc = useTranslations("common");
   const tt = useTranslations("table");
   const router = useRouter();
+
+  // ?edit=<submission id>: change a submitted response (T2.2.11);
+  // ?prefill=<token>: a prefilled link (T2.2.7). Read once, in the browser.
+  const [link] = useState(() => {
+    const edit = Number(linkParam("edit"));
+    return { edit: Number.isInteger(edit) && edit > 0 ? edit : null, prefill: linkParam("prefill") };
+  });
+  const editing = link.edit != null;
+  // after submitting: the ending earned (T2.2.2)
+  const [finished, setFinished] = useState<{ id: number; ending: EndingRead | null } | null>(null);
 
   const [form, setForm] = useState<RespondentForm | null>(null);
   const [submission, setSubmission] = useState<SubmissionRead | null>(null);
@@ -77,14 +93,19 @@ export default function ExamPage({
   // --- bootstrap: load form + start (or resume) session ---
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
     (async () => {
       try {
         // start (or resume) first: the questions come with the attempt, and
-        // without the correct answers
-        const s = await submissionService.start({ form_id: Number(formId) });
+        // without the correct answers. An edit loads the submitted response.
+        const s = link.edit != null
+          ? await submissionService.getById(link.edit)
+          : await submissionService.start({ form_id: Number(formId), prefill: link.prefill });
         if (cancelled) return;
-        if (s.status !== "in_progress") {
+        if (link.edit != null && (s.form_id !== Number(formId) || !s.editable_until)) {
+          setError(t("notEditable"));
+          return;
+        }
+        if (s.status !== "in_progress" && link.edit == null) {
           // already finalized — go view it
           router.replace(`/submissions/${s.id}`);
           return;
@@ -113,7 +134,7 @@ export default function ExamPage({
     return () => {
       cancelled = true;
     };
-  }, [formId, router, t]);
+  }, [formId, router, t, link]);
 
   // --- live clock for countdown ---
   useEffect(() => {
@@ -267,7 +288,8 @@ export default function ExamPage({
       setSubmission(final);
       submittedRef.current = true;
       showSuccessToast(t("saved"));
-      router.replace(`/submissions/${final.id}`);
+      if (final.ending) setFinished({ id: final.id, ending: final.ending });
+      else router.replace(`/submissions/${final.id}`);
     } catch (e) {
       submittedRef.current = false;
       showErrorToast(e instanceof Error ? e.message : t("submitFailed"));
@@ -276,7 +298,26 @@ export default function ExamPage({
     }
   }, [router, saveDraft, t]);
 
+  async function saveEdit() {
+    const s = submissionRef.current;
+    if (!s) return;
+    setSubmitting(true);
+    try {
+      const saved = await submissionService.edit(s.id, { answers: answersRef.current });
+      showSuccessToast(t("changesSaved"));
+      router.replace(`/submissions/${saved.id}`);
+    } catch (e) {
+      showErrorToast(e instanceof Error ? e.message : t("submitFailed"));
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   function doSubmit(auto = false) {
+    if (editing) {
+      void saveEdit();
+      return;
+    }
     const s = submissionRef.current;
     if (!s || s.status !== "in_progress") return;
     if (auto) {
@@ -370,8 +411,25 @@ export default function ExamPage({
     );
   }
 
+  if (finished) {
+    return (
+      <EndingScreen ending={finished.ending} fallbackTitle={tp("submittedTitle")} fallbackBody={tp("submittedBody")}>
+        <button
+          type="button"
+          onClick={() => router.replace(`/submissions/${finished.id}`)}
+          className="px-4 py-2 rounded-md border border-border bg-background text-sm font-medium text-foreground transition-colors hover:bg-muted/60"
+        >
+          {t("viewResponse")}
+        </button>
+      </EndingScreen>
+    );
+  }
+
   const expired = remainingMs != null && remainingMs <= 0;
   const isExam = form.type === "exam";
+  const progress = form.show_progress
+    ? progressOf(form.fields, answers, paged ? form.sections : null, pager.path)
+    : null;
 
   return (
     <MediaScope links={form.media}>
@@ -414,6 +472,9 @@ export default function ExamPage({
               <span>{t("timeLimit", { count: form.time_limit_minutes })}</span>
             )}
           </div>
+          {editing && <p className="text-xs text-muted-foreground mt-2">{tp("editingResponse")}</p>}
+          {form.anonymous && !editing && <p className="text-xs text-muted-foreground mt-2">{tp("anonymousNote")}</p>}
+          {progress != null && <div className="mt-3"><ProgressBar value={progress} /></div>}
         </header>
 
         {/* Enter in a lone input would otherwise submit natively and reload */}
@@ -449,6 +510,7 @@ export default function ExamPage({
             </button>
           )}
           <div className="flex flex-wrap gap-2 ms-auto">
+            {!editing && (
             <button
               type="button"
               onClick={() => void saveDraft(true)}
@@ -459,6 +521,7 @@ export default function ExamPage({
               {draftSaving && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
               {draftSaving ? t("savingDraft") : t("saveDraft")}
             </button>
+            )}
             {paged && !pager.isLast ? (
               <button
                 type="button"
@@ -478,7 +541,7 @@ export default function ExamPage({
                 className="inline-flex items-center gap-2 px-5 py-2 rounded-md bg-primary text-primary-foreground text-sm font-medium transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {submitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
-                {submitting ? t("submitting") : t("submit")}
+                {submitting ? t("submitting") : editing ? tp("saveChanges") : t("submit")}
               </button>
             )}
           </div>

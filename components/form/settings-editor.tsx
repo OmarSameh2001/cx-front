@@ -1,0 +1,439 @@
+"use client";
+
+import { useState, type ReactNode } from "react";
+import { ChevronDown, Plus, SlidersHorizontal, Trash2 } from "lucide-react";
+import { useTranslations } from "next-intl";
+
+import { EmployeesMultiSelect } from "@/components/employees-multi-select";
+import type {
+  EndingScreen,
+  FormBehaviour,
+  FormSection,
+  FormType,
+  HiddenFieldDef,
+  NotifyChannel,
+} from "@/dto/form/form";
+
+const CHANNELS: NotifyChannel[] = ["in_app", "email", "sms", "whatsapp", "slack"];
+const HIDDEN_KEY = /^[a-z][a-z0-9_]{0,39}$/;
+
+const inputClass =
+  "px-3 py-2 rounded-md border border-border bg-background text-sm text-foreground outline-none focus:border-primary";
+
+// <input type="datetime-local"> speaks local time without a zone; the API
+// stores UTC with one.
+function toLocalInput(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function fromLocalInput(value: string): string | null {
+  if (!value) return null;
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+}
+
+function numberOrNull(value: string): number | null {
+  if (value.trim() === "") return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+
+/** A hidden field key a link may carry, or the reason it can't. */
+export function hiddenKeyProblem(key: string): boolean {
+  return !HIDDEN_KEY.test(key);
+}
+
+function Group({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-3">
+      <div>
+        <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wide">{title}</h3>
+        {hint && <p className="text-xs text-muted-foreground mt-0.5">{hint}</p>}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function Toggle({
+  label,
+  hint,
+  checked,
+  onChange,
+}: {
+  label: string;
+  hint?: string;
+  checked: boolean;
+  onChange: (v: boolean) => void;
+}) {
+  return (
+    <label className="flex items-start gap-2 cursor-pointer">
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(e) => onChange(e.target.checked)}
+        className="h-4 w-4 mt-0.5 accent-primary"
+      />
+      <span className="flex flex-col">
+        <span className="text-sm text-foreground">{label}</span>
+        {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
+      </span>
+    </label>
+  );
+}
+
+// How the form takes responses (E2.2): dates, who answers and how often,
+// what respondents see, who hears about responses, prefilled values and the
+// ending screens. Closed until opened.
+export default function SettingsEditor({
+  value,
+  onChange,
+  formType,
+  sections,
+}: {
+  value: FormBehaviour;
+  onChange: (next: FormBehaviour) => void;
+  formType: FormType;
+  sections: FormSection[];
+}) {
+  const t = useTranslations("builder.behaviour");
+  const [open, setOpen] = useState(false);
+  const set = (patch: Partial<FormBehaviour>) => onChange({ ...value, ...patch });
+  const isQuestionnaire = formType === "questionnaire";
+
+  const endings = value.endings ?? [];
+  const hidden = value.hidden_fields ?? [];
+  const notify = value.notify ?? { employee_ids: [], channels: ["in_app", "email"] as NotifyChannel[] };
+
+  const setEnding = (id: number, patch: Partial<EndingScreen>) =>
+    set({ endings: endings.map((e) => (e.id === id ? { ...e, ...patch } : e)) });
+  const addEnding = () =>
+    set({ endings: [...endings, { id: Math.max(0, ...endings.map((e) => e.id)) + 1, title: "" }] });
+
+  const setHidden = (i: number, patch: Partial<HiddenFieldDef>) =>
+    set({ hidden_fields: hidden.map((h, j) => (j === i ? { ...h, ...patch } : h)) });
+
+  const setNotify = (patch: Partial<typeof notify>) => {
+    const next = { ...notify, ...patch };
+    set({ notify: next.employee_ids.length > 0 ? next : null });
+  };
+
+  return (
+    <section className="rounded-lg bg-card text-card-foreground border border-border shadow-sm">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className="w-full flex items-center gap-2 px-6 py-4 text-start rounded-lg hover:bg-muted/40"
+      >
+        <SlidersHorizontal className="h-4 w-4 text-muted-foreground" />
+        <span className="flex-1 text-sm font-medium text-foreground">{t("title")}</span>
+        <ChevronDown className={["h-4 w-4 text-muted-foreground transition-transform", open ? "rotate-180" : ""].join(" ")} />
+      </button>
+      {open && (
+        <div className="px-6 pb-6 flex flex-col gap-6">
+          <Group title={t("dates")} hint={t("datesHint")}>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label className="flex flex-col gap-1">
+                <span className="text-xs text-muted-foreground">{t("opensAt")}</span>
+                <input
+                  type="datetime-local"
+                  value={toLocalInput(value.opens_at)}
+                  onChange={(e) => set({ opens_at: fromLocalInput(e.target.value) })}
+                  className={inputClass}
+                />
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="text-xs text-muted-foreground">{t("closesAt")}</span>
+                <input
+                  type="datetime-local"
+                  value={toLocalInput(value.closes_at)}
+                  onChange={(e) => set({ closes_at: fromLocalInput(e.target.value) })}
+                  className={inputClass}
+                />
+              </label>
+            </div>
+            <label className="flex flex-col gap-1">
+              <span className="text-xs text-muted-foreground">{t("closedMessage")}</span>
+              <textarea
+                rows={2}
+                maxLength={1000}
+                value={value.closed_message ?? ""}
+                onChange={(e) => set({ closed_message: e.target.value || null })}
+                placeholder={t("closedMessagePlaceholder")}
+                className={inputClass}
+              />
+            </label>
+          </Group>
+
+          <Group title={t("responses")}>
+            <Toggle
+              label={t("oneResponse")}
+              hint={t("oneResponseHint")}
+              checked={!!value.one_response_per_person}
+              onChange={(one_response_per_person) => set({ one_response_per_person })}
+            />
+            {isQuestionnaire && (
+              <Toggle
+                label={t("anonymous")}
+                hint={t("anonymousHint")}
+                checked={!!value.anonymous}
+                onChange={(anonymous) => set({ anonymous })}
+              />
+            )}
+            <Toggle
+              label={t("allowResume")}
+              hint={t("allowResumeHint")}
+              checked={!!value.allow_resume}
+              onChange={(allow_resume) => set({ allow_resume })}
+            />
+            <Toggle
+              label={t("captcha")}
+              hint={t("captchaHint")}
+              checked={value.captcha ?? true}
+              onChange={(captcha) => set({ captcha })}
+            />
+            {isQuestionnaire && (
+              <label className="flex flex-col gap-1 max-w-xs">
+                <span className="text-sm text-foreground">{t("editWindow")}</span>
+                <span className="text-xs text-muted-foreground">{t("editWindowHint")}</span>
+                <input
+                  type="number"
+                  min={1}
+                  value={value.edit_window_minutes ?? ""}
+                  onChange={(e) => set({ edit_window_minutes: numberOrNull(e.target.value) })}
+                  placeholder={t("editWindowOff")}
+                  className={inputClass}
+                />
+              </label>
+            )}
+          </Group>
+
+          <Group title={t("display")}>
+            <Toggle
+              label={t("shuffleQuestions")}
+              hint={t("shuffleQuestionsHint")}
+              checked={!!value.shuffle_questions}
+              onChange={(shuffle_questions) => set({ shuffle_questions })}
+            />
+            <Toggle
+              label={t("shuffleOptions")}
+              checked={!!value.shuffle_options}
+              onChange={(shuffle_options) => set({ shuffle_options })}
+            />
+            <Toggle
+              label={t("showProgress")}
+              checked={!!value.show_progress}
+              onChange={(show_progress) => set({ show_progress })}
+            />
+          </Group>
+
+          <Group title={t("notify")} hint={t("notifyHint")}>
+            <EmployeesMultiSelect value={notify.employee_ids} onChange={(employee_ids) => setNotify({ employee_ids })} />
+            {notify.employee_ids.length > 0 && (
+              <div className="flex flex-wrap gap-x-4 gap-y-2">
+                {CHANNELS.map((c) => (
+                  <label key={c} className="flex items-center gap-2 text-sm text-foreground cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={notify.channels.includes(c)}
+                      onChange={(e) => {
+                        const channels = e.target.checked
+                          ? [...notify.channels, c]
+                          : notify.channels.filter((x) => x !== c);
+                        if (channels.length > 0) setNotify({ channels });
+                      }}
+                      className="h-4 w-4 accent-primary"
+                    />
+                    {t(`channel.${c}`)}
+                  </label>
+                ))}
+              </div>
+            )}
+          </Group>
+
+          <Group title={t("hiddenFields")} hint={t("hiddenFieldsHint")}>
+            {hidden.map((h, i) => {
+              const bad = !!h.key && hiddenKeyProblem(h.key);
+              return (
+                <div key={i} className="flex flex-col sm:flex-row gap-2 sm:items-start">
+                  <label className="flex flex-col gap-1 sm:w-48">
+                    <span className="sr-only">{t("hiddenKey")}</span>
+                    <input
+                      value={h.key}
+                      dir="ltr"
+                      onChange={(e) => setHidden(i, { key: e.target.value.trim().toLowerCase() })}
+                      placeholder={t("hiddenKeyPlaceholder")}
+                      aria-invalid={bad}
+                      className={[inputClass, "font-mono", bad ? "border-destructive" : ""].join(" ")}
+                    />
+                    {bad && <span className="text-xs text-destructive">{t("hiddenKeyRule")}</span>}
+                  </label>
+                  <input
+                    value={h.label ?? ""}
+                    onChange={(e) => setHidden(i, { label: e.target.value || null })}
+                    placeholder={t("hiddenLabelPlaceholder")}
+                    aria-label={t("hiddenLabel")}
+                    className={[inputClass, "flex-1"].join(" ")}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => set({ hidden_fields: hidden.filter((_, j) => j !== i) })}
+                    aria-label={t("remove")}
+                    title={t("remove")}
+                    className="self-start p-2 rounded-md text-muted-foreground hover:text-destructive hover:bg-muted/60"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() => set({ hidden_fields: [...hidden, { key: "" }] })}
+              className="self-start inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-border bg-background text-xs text-foreground hover:bg-muted/60"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              {t("addHiddenField")}
+            </button>
+          </Group>
+
+          <Group title={t("endings")} hint={t("endingsHint")}>
+            {endings.map((e, i) => (
+              <div key={e.id} className="rounded-md border border-border p-4 flex flex-col gap-3">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs text-muted-foreground">{t("endingNumber", { number: i + 1 })}</span>
+                  <button
+                    type="button"
+                    onClick={() => set({ endings: endings.filter((x) => x.id !== e.id) })}
+                    aria-label={t("remove")}
+                    title={t("remove")}
+                    className="ms-auto p-1.5 rounded-md text-muted-foreground hover:text-destructive hover:bg-muted/60"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+                <input
+                  value={e.title}
+                  maxLength={200}
+                  onChange={(ev) => setEnding(e.id, { title: ev.target.value })}
+                  placeholder={t("endingTitle")}
+                  aria-label={t("endingTitle")}
+                  className={inputClass}
+                />
+                <textarea
+                  rows={2}
+                  maxLength={5000}
+                  value={e.message ?? ""}
+                  onChange={(ev) => setEnding(e.id, { message: ev.target.value || null })}
+                  placeholder={t("endingMessage")}
+                  aria-label={t("endingMessage")}
+                  className={inputClass}
+                />
+                <input
+                  type="url"
+                  dir="ltr"
+                  value={e.redirect_url ?? ""}
+                  onChange={(ev) => setEnding(e.id, { redirect_url: ev.target.value || null })}
+                  placeholder={t("endingRedirect")}
+                  aria-label={t("endingRedirect")}
+                  className={inputClass}
+                />
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <label className="flex flex-col gap-1">
+                    <span className="text-xs text-muted-foreground">{t("minScore")}</span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      value={e.min_score ?? ""}
+                      onChange={(ev) => setEnding(e.id, { min_score: numberOrNull(ev.target.value) })}
+                      className={inputClass}
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1">
+                    <span className="text-xs text-muted-foreground">{t("maxScore")}</span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      value={e.max_score ?? ""}
+                      onChange={(ev) => setEnding(e.id, { max_score: numberOrNull(ev.target.value) })}
+                      className={inputClass}
+                    />
+                  </label>
+                  {sections.length > 0 && (
+                    <label className="flex flex-col gap-1">
+                      <span className="text-xs text-muted-foreground">{t("endedOn")}</span>
+                      <select
+                        value={e.section_id ?? ""}
+                        onChange={(ev) => setEnding(e.id, { section_id: ev.target.value ? Number(ev.target.value) : null })}
+                        className={inputClass}
+                      >
+                        <option value="">{t("anySection")}</option>
+                        {sections.map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {s.title}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                </div>
+              </div>
+            ))}
+            <button
+              type="button"
+              onClick={addEnding}
+              className="self-start inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-border bg-background text-xs text-foreground hover:bg-muted/60"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              {t("addEnding")}
+            </button>
+          </Group>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/**
+ * Settings ready to send: empty rows dropped (an ending without a title, a
+ * hidden field without a key). Returns the first problem as a message key
+ * of builder.behaviour, if any, so the page can say what to fix.
+ */
+export type BehaviourProblem = "hiddenKeyRule" | "hiddenKeyDuplicate" | "closesBeforeOpens" | "scoreRange";
+
+export function cleanBehaviour(value: FormBehaviour): { settings: FormBehaviour; problem: BehaviourProblem | null } {
+  const endings = (value.endings ?? []).filter((e) => e.title.trim());
+  const hidden = (value.hidden_fields ?? []).filter((h) => h.key.trim());
+  let problem: BehaviourProblem | null = null;
+  if (hidden.some((h) => hiddenKeyProblem(h.key))) problem = "hiddenKeyRule";
+  else if (new Set(hidden.map((h) => h.key)).size !== hidden.length) problem = "hiddenKeyDuplicate";
+  else if (value.opens_at && value.closes_at && new Date(value.closes_at) <= new Date(value.opens_at))
+    problem = "closesBeforeOpens";
+  else if (endings.some((e) => e.min_score != null && e.max_score != null && e.min_score > e.max_score))
+    problem = "scoreRange";
+  return {
+    settings: {
+      ...value,
+      endings: endings.map((e) => ({ ...e, title: e.title.trim() })),
+      hidden_fields: hidden,
+    },
+    problem,
+  };
+}
+
+// Kept by the page itself (and sent top-level), so they never travel in here:
+// in `settings` they would win over the page's own values.
+const NOT_BEHAVIOUR = new Set(["theme", "time_limit_minutes", "max_attempts", "results_revealed"]);
+
+/** The behaviour part of a form's stored settings. */
+export function behaviourOf(settings: object | null | undefined): FormBehaviour {
+  if (!settings) return {};
+  return Object.fromEntries(Object.entries(settings).filter(([k]) => !NOT_BEHAVIOUR.has(k))) as FormBehaviour;
+}

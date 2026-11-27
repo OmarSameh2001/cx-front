@@ -52,6 +52,8 @@ import {
 import { cleanGrading, gradingClearedMessage, withExamRules } from "@/utils/form/grading";
 import { aiDraftToState } from "@/utils/form/ai-draft";
 import type { FormTheme } from "@/dto/form/question-config";
+import type { FormBehaviour } from "@/dto/form/form";
+import SettingsEditor, { cleanBehaviour } from "@/components/form/settings-editor";
 import ThemeEditor from "@/components/form/theme-editor";
 import { MediaScope } from "@/components/form/media/media-context";
 import { useTranslations } from "next-intl";
@@ -103,6 +105,8 @@ export default function FormCreatePage() {
   const [maxAttempts, setMaxAttempts] = useState<string>("");
   const [resultsRevealed, setResultsRevealed] = useState<boolean>(false);
   const [theme, setTheme] = useState<FormTheme | null>(null);
+  // dates, endings, notifications and the other E2.2 settings
+  const [behaviour, setBehaviour] = useState<FormBehaviour>({});
   const [selectedUnits, setSelectedUnits] = useState<LookupResult[]>([]);
   const hasUnits = selectedUnits.length > 0;
 
@@ -382,6 +386,11 @@ export default function FormCreatePage() {
       );
     }
     if (cleaned.changed) showInfoToast(t(gradingClearedMessage(formType)));
+    const settings = cleanBehaviour(behaviour);
+    if (settings.problem) {
+      showErrorToast(t(`behaviour.${settings.problem}`));
+      return;
+    }
     const payload: FormCreatePayload = {
       name: name.trim(),
       description: description.trim() || null,
@@ -392,7 +401,7 @@ export default function FormCreatePage() {
       time_limit_minutes: formType === "exam" ? parsedTimeLimit : null,
       max_attempts: parsedMaxAttempts,
       results_revealed: resultsRevealed,
-      settings: { theme },
+      settings: { ...settings.settings, theme },
       fields: withExamRules(formType, cleaned.fields).map(toFieldPayload),
       sections: hasSections ? cleaned.sections.map(toSectionPayload) : null,
     };
@@ -546,6 +555,7 @@ export default function FormCreatePage() {
         </header>
 
         <ThemeEditor theme={theme} onChange={setTheme} />
+        <SettingsEditor value={behaviour} onChange={setBehaviour} formType={formType} sections={sections} />
 
         {/* Sections toolbar */}
         <div className="flex items-center justify-between px-1 flex-wrap gap-2">

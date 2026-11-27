@@ -10,6 +10,20 @@ export type SubmissionStatus =
 
 export interface SubmissionStartRequest {
   form_id: number;
+  // a signed prefilled link's token (T2.2.7)
+  prefill?: string | null;
+}
+
+export interface SubmissionEdit {
+  answers: Record<string, unknown>;
+}
+
+// The ending screen a response earned (T2.2.2)
+export interface EndingRead {
+  id: number;
+  title: string;
+  message?: string | null;
+  redirect_url?: string | null;
 }
 
 export interface SubmissionDraftUpdate {
@@ -33,6 +47,13 @@ export interface SubmissionRead {
   customer_id: number | null;
   user_id: number | null;
   submitter_name: string | null;
+  // the respondent may change it until then (owners only)
+  editable_until?: string | null;
+  edited_at?: string | null;
+  // on the response to submit only
+  ending?: EndingRead | null;
+  // an anonymous form stores nobody's id
+  anonymous?: boolean;
 }
 
 export interface SubmissionDetailField {
@@ -52,6 +73,8 @@ export interface SubmissionDetailField {
 
 export interface SubmissionDetail extends SubmissionRead {
   answers: Record<string, unknown> | null;
+  // values from the prefilled link (reviewers only)
+  hidden_fields?: Record<string, string> | null;
   fields: SubmissionDetailField[];
   media?: MediaLinks;
 }
@@ -91,4 +114,6 @@ export interface RespondentForm {
   theme?: FormTheme | null;
   // links to the pictures the questions and the theme use, by file id
   media?: MediaLinks;
+  show_progress?: boolean;
+  anonymous?: boolean;
 }

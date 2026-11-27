@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { use, useEffect, useState } from "react";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Pencil } from "lucide-react";
 import { SubmissionService } from "@/services/submission/submission";
 import type {
   SubmissionDetail,
@@ -40,6 +40,8 @@ export default function SubmissionDetailPage({
   const locale = useLocale();
 
   const [detail, setDetail] = useState<SubmissionDetail | null>(null);
+  // the respondent may still change it (T2.2.11), as of loading it
+  const [canEdit, setCanEdit] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -48,7 +50,9 @@ export default function SubmissionDetailPage({
     submissionService
       .getDetail(Number(id))
       .then((d) => {
-        if (!cancelled) setDetail(d);
+        if (cancelled) return;
+        setDetail(d);
+        setCanEdit(!!d.editable_until && new Date(d.editable_until).getTime() > Date.now());
       })
       .catch((e) => {
         if (!cancelled)
@@ -78,6 +82,7 @@ export default function SubmissionDetailPage({
   }
 
   const revealed = detail.fields.some((f) => f.question != null);
+  const hidden = Object.entries(detail.hidden_fields ?? {});
   // display blocks aren't questions: no number, no answer
   const numbers = questionNumbers(detail.fields);
 
@@ -114,7 +119,34 @@ export default function SubmissionDetailPage({
               <span>{t("submittedAt", { date: formatDate(detail.submitted_at, locale) })}</span>
             )}
             <span>{t("scoreLine", { score: detail.score == null ? "—" : detail.score })}</span>
+            {detail.anonymous && <span>{t("anonymous")}</span>}
+            {detail.edited_at && <span>{t("editedAt", { date: formatDate(detail.edited_at, locale) })}</span>}
           </div>
+          {canEdit && (
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <Link
+                href={`/exam/${detail.form_id}?edit=${detail.id}`}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium border border-border bg-background text-foreground hover:bg-muted/60"
+              >
+                <Pencil className="h-3.5 w-3.5" />
+                {t("changeResponse")}
+              </Link>
+              <span className="text-xs text-muted-foreground">
+                {t("changeUntil", { date: formatDate(detail.editable_until!, locale) })}
+              </span>
+            </div>
+          )}
+          {hidden.length > 0 && (
+            <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 pt-2 text-xs">
+              <dt className="col-span-2 font-medium text-muted-foreground uppercase tracking-wide">{t("hiddenFields")}</dt>
+              {hidden.map(([key, value]) => (
+                <div key={key} className="contents">
+                  <dt className="font-mono text-muted-foreground" dir="ltr">{key}</dt>
+                  <dd className="text-foreground break-words">{String(value)}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
         </header>
 
         {!revealed ? (

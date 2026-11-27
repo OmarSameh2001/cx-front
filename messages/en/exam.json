@@ -27,5 +27,8 @@
   "savingDraft": "Saving...",
   "draftSaved": "Draft saved",
   "draftSaveFailed": "Couldn't save the draft. Check your connection and try again.",
-  "notSaved": "Your latest answers aren't saved yet. Retrying..."
+  "notSaved": "Your latest answers aren't saved yet. Retrying...",
+  "notEditable": "This response can't be changed any more.",
+  "changesSaved": "Your changes are saved",
+  "viewResponse": "View my response"
 }

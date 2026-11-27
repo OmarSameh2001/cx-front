@@ -42,8 +42,11 @@ import {
 } from "@/dto/form/form-field";
 import type { FormTheme } from "@/dto/form/question-config";
 import ThemeEditor from "@/components/form/theme-editor";
+import SettingsEditor, { behaviourOf, cleanBehaviour } from "@/components/form/settings-editor";
+import PrefillLinkPanel from "@/components/form/prefill-link-panel";
 import { MediaScope } from "@/components/form/media/media-context";
 import type {
+  FormBehaviour,
   FormCreatePayload,
   FormFieldCreatePayload,
   FormFieldRead,
@@ -229,6 +232,8 @@ export default function FormEditPage({
   const [maxAttempts, setMaxAttempts] = useState<string>("");
   const [resultsRevealed, setResultsRevealed] = useState<boolean>(false);
   const [theme, setTheme] = useState<FormTheme | null>(null);
+  // dates, endings, notifications and the other E2.2 settings
+  const [behaviour, setBehaviour] = useState<FormBehaviour>({});
   const [selectedUnits, setSelectedUnits] = useState<LookupResult[]>([]);
   const [fields, setFields] = useState<FormField[]>([]);
   const [sections, setSections] = useState<FormSection[]>([]);
@@ -272,6 +277,7 @@ export default function FormEditPage({
         setMaxAttempts(f.max_attempts != null ? String(f.max_attempts) : "");
         setResultsRevealed(f.results_revealed);
         setTheme(f.settings?.theme ?? null);
+        setBehaviour(behaviourOf(f.settings));
         loadStructure(f);
 
         if (f.assigned_to_units && f.assigned_to_units.length > 0) {
@@ -567,6 +573,11 @@ export default function FormEditPage({
       sentFields = cleaned.fields;
     }
 
+    const settings = cleanBehaviour(behaviour);
+    if (settings.problem) {
+      showErrorToast(t(`behaviour.${settings.problem}`));
+      return;
+    }
     const payload: Partial<FormCreatePayload> = {
       name: name.trim(),
       description: description.trim() || null,
@@ -576,7 +587,7 @@ export default function FormEditPage({
       time_limit_minutes: structure.type === "exam" ? parsedTimeLimit : null,
       max_attempts: parsedMaxAttempts,
       results_revealed: resultsRevealed,
-      settings: { theme },
+      settings: { ...settings.settings, theme },
       ...structure,
     };
     setBusy(true);
@@ -939,6 +950,8 @@ export default function FormEditPage({
             </header>
 
             <ThemeEditor key={form?.id ?? "new"} theme={theme} onChange={setTheme} />
+            <SettingsEditor value={behaviour} onChange={setBehaviour} formType={formType} sections={sections} />
+            <PrefillLinkPanel form={form} />
 
             {/* ── sections toolbar ── */}
             <div className="flex items-center justify-between px-1 flex-wrap gap-2">

@@ -44,5 +44,10 @@
     "passive": "محايد",
     "detractor": "منتقد"
   },
-  "starsOf": "{value} من {max} نجوم"
+  "starsOf": "{value} من {max} نجوم",
+  "anonymous": "بدون اسم",
+  "editedAt": "تم التغيير {date}",
+  "changeResponse": "تغيير الرد",
+  "changeUntil": "يمكنك تغييره حتى {date}",
+  "hiddenFields": "من الرابط"
 }

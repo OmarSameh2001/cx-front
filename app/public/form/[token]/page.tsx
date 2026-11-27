@@ -1,13 +1,16 @@
 "use client";
 
-import { use, useEffect, useState } from "react";
-import { CheckCircle2, ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
+import { use, useCallback, useEffect, useMemo, useState } from "react";
+import { ChevronLeft, ChevronRight, Copy, Loader2, Save } from "lucide-react";
 import QuestionCard, { questionNumbers } from "@/components/form/answer/question-card";
 import { CoverImage, ThemedPage } from "@/components/form/answer/form-theme";
 import { MediaScope } from "@/components/form/media/media-context";
 import { UploadScope } from "@/components/form/answer/upload-context";
+import ProgressBar from "@/components/form/answer/progress-bar";
+import EndingScreen from "@/components/form/answer/ending-screen";
+import CaptchaWidget from "@/components/form/answer/captcha-widget";
 import type { FormFieldRead } from "@/dto/form/form";
-import type { PublicForm, PublicFormField } from "@/dto/public/public";
+import type { PublicForm, PublicFormField, PublicSubmitResponse } from "@/dto/public/public";
 import { PublicService } from "@/services/public/public";
 import {
   showErrorToast,
@@ -22,11 +25,14 @@ import {
   readPublicProgress,
   writePublicProgress,
 } from "@/utils/form/progress-storage";
+import { progressOf } from "@/utils/form/progress";
+import { linkParam, respondentId } from "@/utils/form/respondent-id";
 import { AuthValidator } from "@/utils/validator/auth";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { LanguageSwitch } from "@/components/language-switch/language-switch";
 import { LoadingLabel } from "@/components/loading/loading-label";
 
+const publicService = new PublicService();
 const NO_FIELDS: PublicFormField[] = [];
 
 function toAnswerField(f: PublicFormField): FormFieldRead {
@@ -44,6 +50,22 @@ function toAnswerField(f: PublicFormField): FormFieldRead {
   };
 }
 
+// fill: a new response (or a saved draft carried on); edit: changing a
+// submitted response through its edit link (T2.2.11)
+type Mode = "fill" | "edit";
+
+// What the link says to do, read once: a resume link, an edit link, or a
+// prefilled link
+interface LinkIntent {
+  resume: string | null;
+  edit: string | null;
+  prefill: string | null;
+}
+
+function absoluteLink(token: string, param: string, value: string): string {
+  return `${window.location.origin}/public/form/${encodeURIComponent(token)}?${param}=${encodeURIComponent(value)}`;
+}
+
 export default function PublicFormPage({
   params,
 }: {
@@ -53,7 +75,15 @@ export default function PublicFormPage({
   const t = useTranslations("publicForm");
   const tv = useTranslations("validation");
   const tc = useTranslations("common");
+  const locale = useLocale();
 
+  // read on the first render in the browser; the server only renders "loading"
+  const [intent] = useState<LinkIntent>(() => ({
+    resume: linkParam("resume"),
+    edit: linkParam("edit"),
+    prefill: linkParam("prefill"),
+  }));
+  const [mode, setMode] = useState<Mode>("fill");
   const [form, setForm] = useState<PublicForm | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -65,7 +95,14 @@ export default function PublicFormPage({
   const [answers, setAnswers] = useState<Record<string, unknown>>({});
 
   const [submitting, setSubmitting] = useState(false);
-  const [done, setDone] = useState(false);
+  const [savingDraft, setSavingDraft] = useState(false);
+  const [done, setDone] = useState<PublicSubmitResponse | null>(null);
+  // save and continue later (T2.2.5)
+  const [resumeToken, setResumeToken] = useState<string | null>(null);
+  const [savedLink, setSavedLink] = useState<{ url: string; expiresAt: string } | null>(null);
+  // CAPTCHA (T2.2.6): tokens work once, so the widget renews after each send
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [captchaKey, setCaptchaKey] = useState(0);
 
   // one section per page, following branching
   const paged = (form?.sections?.length ?? 0) > 0;
@@ -77,16 +114,39 @@ export default function PublicFormPage({
   const onFirstPage = !pager.canGoBack;
   const restorePath = pager.restore;
   const progressKey = publicProgressKey(token);
+  const anonymous = !!form?.anonymous;
+  // a draft passed the check when it was first saved; edits come with their link
+  const needsCaptcha = !!form?.captcha && mode === "fill" && !resumeToken;
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
-    PublicService.getForm(token)
-      .then((f) => {
+    (async () => {
+      try {
+        if (intent.edit) {
+          const res = await publicService.getResponse(token, intent.edit);
+          if (cancelled) return;
+          setMode("edit");
+          setForm(res.form);
+          setAnswers(res.answers);
+          return;
+        }
+        if (intent.resume) {
+          const draft = await publicService.getDraft(token, intent.resume);
+          if (cancelled) return;
+          setResumeToken(intent.resume);
+          setForm(draft.form);
+          setAnswers(draft.answers);
+          setEmail(draft.customer?.email ?? "");
+          setFirstName(draft.customer?.first_name ?? "");
+          setLastName(draft.customer?.last_name ?? "");
+          setPhone(draft.customer?.phone ?? "");
+          return;
+        }
+        // a refresh puts the respondent back where they were, in the same order
+        const saved = readPublicProgress(progressKey);
+        const f = await publicService.getForm(token, { attempt: saved?.attempt, prefill: intent.prefill });
         if (cancelled) return;
         setForm(f);
-        // a refresh puts the respondent back where they were
-        const saved = readPublicProgress(publicProgressKey(token));
         if (saved) {
           setEmail(saved.email);
           setFirstName(saved.firstName);
@@ -94,26 +154,25 @@ export default function PublicFormPage({
           setPhone(saved.phone);
           setAnswers(saved.answers);
           restorePath(saved.path);
+        } else if (f.prefill_answers) {
+          setAnswers(f.prefill_answers);
         }
-      })
-      .catch((e) => {
-        if (!cancelled)
-          setLoadError(
-            e instanceof Error ? e.message : t("loadFailed")
-          );
-      })
-      .finally(() => {
+      } catch (e) {
+        if (!cancelled) setLoadError(e instanceof Error ? e.message : t("loadFailed"));
+      } finally {
         if (!cancelled) setLoading(false);
-      });
+      }
+    })();
     return () => {
       cancelled = true;
     };
-  }, [token, restorePath, t]);
+  }, [intent, token, progressKey, restorePath, t]);
 
-  // keep unsent progress through a refresh; cleared once submitted
+  // keep unsent progress through a refresh; cleared once submitted. A
+  // resumed draft and an edit reload from the server instead.
   const pathKey = pager.path.join(",");
   useEffect(() => {
-    if (!form || done) return;
+    if (!form || done || mode !== "fill" || resumeToken || form.availability !== "open") return;
     writePublicProgress(progressKey, {
       email,
       firstName,
@@ -121,11 +180,17 @@ export default function PublicFormPage({
       phone,
       answers,
       path: pathKey ? pathKey.split(",").map(Number) : [],
+      attempt: form.attempt ?? null,
     });
-  }, [form, done, progressKey, email, firstName, lastName, phone, answers, pathKey]);
+  }, [form, done, mode, resumeToken, progressKey, email, firstName, lastName, phone, answers, pathKey]);
 
   const updateAnswer = (id: number, v: unknown) =>
     setAnswers((prev) => ({ ...prev, [String(id)]: v }));
+
+  const progress = useMemo(
+    () => (form?.show_progress ? progressOf(form.fields, answers, form.sections, pager.path) : null),
+    [form, answers, pager.path]
+  );
 
   // details live on the first page only, so send the respondent there to fix them
   function backToDetails() {
@@ -134,6 +199,7 @@ export default function PublicFormPage({
   }
 
   function detailsInvalid() {
+    if (anonymous || mode === "edit") return false;
     if (!email.trim() || !firstName.trim() || !lastName.trim()) {
       showErrorToast(t("fillDetails"));
       return true;
@@ -175,6 +241,57 @@ export default function PublicFormPage({
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
+  const renewCaptcha = useCallback(() => {
+    setCaptchaToken(null);
+    setCaptchaKey((k) => k + 1);
+  }, []);
+
+  function captchaMissing() {
+    if (needsCaptcha && !captchaToken) {
+      showErrorToast(t("captchaNeeded"));
+      return true;
+    }
+    return false;
+  }
+
+  const draftCustomer = () =>
+    anonymous
+      ? null
+      : {
+          email: email.trim() || null,
+          first_name: firstName.trim() || null,
+          last_name: lastName.trim() || null,
+          phone: phone.trim() || null,
+        };
+
+  async function saveForLater() {
+    if (!form) return;
+    if (!resumeToken && captchaMissing()) return;
+    setSavingDraft(true);
+    try {
+      const saved = resumeToken
+        ? await publicService.updateDraft(token, resumeToken, { customer: draftCustomer(), answers })
+        : await publicService.saveDraft(token, {
+            customer: draftCustomer(),
+            answers,
+            prefill: intent?.prefill,
+            attempt: form.attempt,
+            device_id: anonymous ? respondentId() : null,
+            captcha_token: captchaToken,
+          });
+      setResumeToken(saved.resume_token);
+      setSavedLink({ url: absoluteLink(token, "resume", saved.resume_token), expiresAt: saved.expires_at });
+      // the server keeps it now; this tab's copy would only go stale
+      clearPublicProgress(progressKey);
+      showSuccessToast(t("draftSaved"));
+    } catch (e) {
+      showErrorToast(e instanceof Error ? e.message : t("draftSaveFailed"));
+    } finally {
+      setSavingDraft(false);
+      if (needsCaptcha) renewCaptcha();
+    }
+  }
+
   async function handleSubmit() {
     if (!form) return;
     if (detailsInvalid()) {
@@ -186,20 +303,31 @@ export default function PublicFormPage({
       showErrorToast(t("pleaseAnswer", { question: missing.question }));
       return;
     }
+    if (captchaMissing()) return;
     setSubmitting(true);
     try {
-      await PublicService.submit(token, {
-        customer: {
-          email: email.trim(),
-          first_name: firstName.trim(),
-          last_name: lastName.trim(),
-          phone: phone.trim() || null,
-        },
-        answers,
-      });
-      showSuccessToast(t("thanks"));
+      const result =
+        mode === "edit" && intent?.edit
+          ? await publicService.editResponse(token, intent.edit, answers)
+          : await publicService.submit(token, {
+              customer: anonymous
+                ? null
+                : {
+                    email: email.trim(),
+                    first_name: firstName.trim(),
+                    last_name: lastName.trim(),
+                    phone: phone.trim() || null,
+                  },
+              answers,
+              prefill: intent?.prefill,
+              attempt: form.attempt,
+              device_id: anonymous ? respondentId() : null,
+              captcha_token: needsCaptcha ? captchaToken : null,
+              resume_token: resumeToken,
+            });
+      showSuccessToast(mode === "edit" ? t("changesSaved") : t("thanks"));
       clearPublicProgress(progressKey);
-      setDone(true);
+      setDone(result);
     } catch (e) {
       showErrorToast(e instanceof Error ? e.message : t("submitFailed"));
       const aboutDetails =
@@ -208,8 +336,21 @@ export default function PublicFormPage({
       if (aboutDetails && !onFirstPage) backToDetails();
     } finally {
       setSubmitting(false);
+      if (needsCaptcha) renewCaptcha();
     }
   }
+
+  async function copy(url: string) {
+    try {
+      await navigator.clipboard.writeText(url);
+      showSuccessToast(t("linkCopied"));
+    } catch {
+      showErrorToast(t("copyFailed"));
+    }
+  }
+
+  const formatDate = (iso: string | null | undefined) =>
+    iso ? new Date(iso).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" }) : "";
 
   if (loading) {
     return (
@@ -218,53 +359,81 @@ export default function PublicFormPage({
       </div>
     );
   }
-  if (loadError || !form) {
+  if (loadError || !form || form.availability === "not_yet_open" || form.availability === "closed") {
+    const body = loadError
+      ? loadError
+      : form?.closed_message
+        ? form.closed_message
+        : form?.availability === "not_yet_open"
+          ? t("notOpenYet", { date: formatDate(form.opens_at) })
+          : form?.availability === "closed"
+            ? t("closedOn", { date: formatDate(form.closes_at) })
+            : t("unavailableBody");
     return (
       <div className="flex-1 min-h-screen bg-muted/40 flex items-center justify-center px-4">
         <div className="max-w-md rounded-lg bg-card text-card-foreground border border-border p-8 text-center">
           <h1 className="text-lg font-semibold text-foreground">
-            {t("unavailableTitle")}
+            {form && !loadError ? form.name : t("unavailableTitle")}
           </h1>
-          <p className="text-sm text-muted-foreground mt-2">
-            {loadError ?? t("unavailableBody")}
-          </p>
+          <p className="text-sm text-muted-foreground mt-2 whitespace-pre-line">{body}</p>
         </div>
       </div>
     );
   }
 
   if (done) {
+    const editUrl = done.edit_token ? absoluteLink(token, "edit", done.edit_token) : null;
     return (
-      <div className="flex-1 min-h-screen bg-muted/40 flex items-center justify-center px-4">
-        <div className="max-w-md rounded-lg bg-card text-card-foreground border border-border p-10 text-center flex flex-col items-center gap-3">
-          <CheckCircle2 className="h-10 w-10 text-primary" />
-          <h1 className="text-lg font-semibold text-foreground">{t("submittedTitle")}</h1>
-          <p className="text-sm text-muted-foreground">
-            {t("submittedBody")}
-          </p>
-        </div>
-      </div>
+      <EndingScreen
+        ending={done.ending}
+        fallbackTitle={mode === "edit" ? t("changesSavedTitle") : t("submittedTitle")}
+        fallbackBody={t("submittedBody")}
+      >
+        {editUrl && done.editable_until && (
+          <LinkBox
+            label={t("editLinkHint", { date: formatDate(done.editable_until) })}
+            url={editUrl}
+            onCopy={() => void copy(editUrl)}
+          />
+        )}
+      </EndingScreen>
     );
   }
+
+  const busy = submitting || savingDraft;
+  const canSaveForLater = mode === "fill" && !!form.allow_resume;
 
   return (
     <MediaScope links={form.media}>
     <ThemedPage theme={form.theme}>
       <div className="max-w-3xl mx-auto px-4 py-8 flex flex-col gap-4">
         <CoverImage theme={form.theme} />
-        <header className="rounded-lg bg-card text-card-foreground border border-border border-t-8 border-t-primary shadow-sm p-6">
+        <header className="rounded-lg bg-card text-card-foreground border border-border border-t-8 border-t-primary shadow-sm p-6 flex flex-col gap-3">
           <div className="flex items-start justify-between gap-3">
             <h1 className="min-w-0 break-words text-2xl font-semibold text-foreground">{form.name}</h1>
             <LanguageSwitch compact />
           </div>
           {form.description && (
-            <p className="text-sm text-muted-foreground mt-2">
+            <p className="text-sm text-muted-foreground">
               {form.description}
             </p>
           )}
+          {mode === "edit" && <p className="text-xs text-muted-foreground">{t("editingResponse")}</p>}
+          {anonymous && mode === "fill" && <p className="text-xs text-muted-foreground">{t("anonymousNote")}</p>}
+          {progress != null && <ProgressBar value={progress} />}
         </header>
 
-        {onFirstPage && (
+        {savedLink && (
+          <section className="rounded-lg bg-card text-card-foreground border border-border shadow-sm p-5">
+            <LinkBox
+              label={t("resumeLinkHint", { date: formatDate(savedLink.expiresAt) })}
+              url={savedLink.url}
+              onCopy={() => void copy(savedLink.url)}
+            />
+          </section>
+        )}
+
+        {onFirstPage && !anonymous && mode === "fill" && (
           <section className="rounded-lg bg-card text-card-foreground border border-border shadow-sm p-5 flex flex-col gap-3">
             <h2 className="text-sm font-medium text-foreground">{t("yourDetails")}</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -274,28 +443,28 @@ export default function PublicFormPage({
                 value={email}
                 onChange={setEmail}
                 required
-                disabled={submitting}
+                disabled={busy}
               />
               <LabeledInput
                 label={t("phone")}
                 type="tel"
                 value={phone}
                 onChange={setPhone}
-                disabled={submitting}
+                disabled={busy}
               />
               <LabeledInput
                 label={t("firstName")}
                 value={firstName}
                 onChange={setFirstName}
                 required
-                disabled={submitting}
+                disabled={busy}
               />
               <LabeledInput
                 label={t("lastName")}
                 value={lastName}
                 onChange={setLastName}
                 required
-                disabled={submitting}
+                disabled={busy}
               />
             </div>
           </section>
@@ -307,7 +476,7 @@ export default function PublicFormPage({
             <PublicFormFields
               form={form}
               answers={answers}
-              disabled={submitting}
+              disabled={busy}
               onAnswer={updateAnswer}
               onlySectionId={paged ? pager.current?.id : undefined}
               startNumber={pager.questionsBefore}
@@ -315,44 +484,90 @@ export default function PublicFormPage({
           </UploadScope>
         </form>
 
+        {needsCaptcha && form.captcha && (!paged || pager.isLast || canSaveForLater) && (
+          <CaptchaWidget config={form.captcha} onToken={setCaptchaToken} resetKey={captchaKey} />
+        )}
+
         <div className="flex flex-wrap items-center gap-2 pb-10">
           {paged && pager.canGoBack && (
             <button
               type="button"
               onClick={goBack}
-              disabled={submitting}
+              disabled={busy}
               className="inline-flex items-center gap-1 px-4 py-2 rounded-md border border-border bg-background text-sm font-medium text-foreground hover:bg-muted/60 disabled:opacity-50"
             >
               <ChevronLeft className="h-4 w-4 rtl:-scale-x-100" />
               {t("previous")}
             </button>
           )}
-          {paged && !pager.isLast ? (
-            <button
-              type="button"
-              onClick={goNext}
-              disabled={submitting}
-              className="ms-auto inline-flex items-center gap-1 px-5 py-2 rounded-md bg-primary text-primary-foreground text-sm font-medium transition-colors hover:bg-primary/90 disabled:opacity-50"
-            >
-              {t("next")}
-              <ChevronRight className="h-4 w-4 rtl:-scale-x-100" />
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={handleSubmit}
-              disabled={submitting}
-              aria-busy={submitting}
-              className="ms-auto inline-flex items-center gap-2 px-5 py-2 rounded-md bg-primary text-primary-foreground text-sm font-medium transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {submitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
-              {submitting ? t("submitting") : t("submit")}
-            </button>
-          )}
+          <div className="flex flex-wrap gap-2 ms-auto">
+            {canSaveForLater && (
+              <button
+                type="button"
+                onClick={() => void saveForLater()}
+                disabled={busy}
+                aria-busy={savingDraft}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-md border border-border bg-background text-sm font-medium text-foreground transition-colors hover:bg-muted/60 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {savingDraft ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Save className="h-4 w-4" />}
+                {savingDraft ? t("savingDraft") : t("saveForLater")}
+              </button>
+            )}
+            {paged && !pager.isLast ? (
+              <button
+                type="button"
+                onClick={goNext}
+                disabled={busy}
+                className="inline-flex items-center gap-1 px-5 py-2 rounded-md bg-primary text-primary-foreground text-sm font-medium transition-colors hover:bg-primary/90 disabled:opacity-50"
+              >
+                {t("next")}
+                <ChevronRight className="h-4 w-4 rtl:-scale-x-100" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={handleSubmit}
+                disabled={busy}
+                aria-busy={submitting}
+                className="inline-flex items-center gap-2 px-5 py-2 rounded-md bg-primary text-primary-foreground text-sm font-medium transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {submitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+                {submitting ? t("submitting") : mode === "edit" ? t("saveChanges") : t("submit")}
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </ThemedPage>
     </MediaScope>
+  );
+}
+
+// A link the respondent keeps (to resume a draft or change a response)
+function LinkBox({ label, url, onCopy }: { label: string; url: string; onCopy: () => void }) {
+  const t = useTranslations("publicForm");
+  return (
+    <div className="w-full flex flex-col gap-2 text-start">
+      <p className="text-sm text-foreground">{label}</p>
+      <div className="flex items-center gap-2">
+        <input
+          readOnly
+          value={url}
+          dir="ltr"
+          aria-label={t("yourLink")}
+          onFocus={(e) => e.currentTarget.select()}
+          className="min-w-0 flex-1 px-3 py-2 rounded-md border border-border bg-background text-xs text-foreground font-mono"
+        />
+        <button
+          type="button"
+          onClick={onCopy}
+          className="shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-md border border-border bg-background text-xs font-medium text-foreground hover:bg-muted/60"
+        >
+          <Copy className="h-3.5 w-3.5" />
+          {t("copyLink")}
+        </button>
+      </div>
+    </div>
   );
 }
 

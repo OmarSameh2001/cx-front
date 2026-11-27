@@ -150,7 +150,7 @@ export default function FormSubmissionsPage({
     () =>
       items.map((sub) => ({
         ...sub,
-        submitter_name: sub.submitter_name ?? "—",
+        submitter_name: sub.anonymous ? t("anonymous") : sub.submitter_name ?? "—",
         score_display: sub.score == null ? "—" : `${Math.round(sub.score)}/100`,
         started_at_display: formatDate(sub.started_at, locale),
         submitted_at_display: sub.submitted_at ? formatDate(sub.submitted_at, locale) : "—",

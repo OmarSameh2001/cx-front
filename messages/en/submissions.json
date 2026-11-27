@@ -44,5 +44,10 @@
     "passive": "Passive",
     "detractor": "Detractor"
   },
-  "starsOf": "{value} of {max} stars"
+  "starsOf": "{value} of {max} stars",
+  "anonymous": "Anonymous",
+  "editedAt": "Changed {date}",
+  "changeResponse": "Change response",
+  "changeUntil": "You can change it until {date}",
+  "hiddenFields": "From the link"
 }

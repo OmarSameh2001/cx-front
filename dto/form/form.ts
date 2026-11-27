@@ -47,9 +47,62 @@ export interface FormFieldRead extends FormFieldCreatePayload {
   id: number;
 }
 
-// Only the settings the builder sends this way; the others still go top-level.
-export interface FormSettingsPayload {
+// What respondents see after submitting (T2.2.2): the first ending whose
+// conditions all hold; one without conditions catches the rest.
+export interface EndingScreen {
+  id: number;
+  title: string;
+  message?: string | null;
+  redirect_url?: string | null;
+  // conditions: a score range (0-100) and the section the path ended on
+  min_score?: number | null;
+  max_score?: number | null;
+  section_id?: number | null;
+}
+
+export type NotifyChannel = "in_app" | "email" | "sms" | "whatsapp" | "slack";
+
+// A value a prefilled link carries and the response keeps (T2.2.7)
+export interface HiddenFieldDef {
+  key: string;
+  label?: string | null;
+}
+
+// How a form takes responses (E2.2). Missing keys read as their defaults.
+export interface FormBehaviour {
+  opens_at?: string | null;
+  closes_at?: string | null;
+  closed_message?: string | null;
+  endings?: EndingScreen[];
+  notify?: { employee_ids: number[]; channels: NotifyChannel[] } | null;
+  one_response_per_person?: boolean;
+  allow_resume?: boolean;
+  // on by default: asked for when the server has a CAPTCHA set up
+  captcha?: boolean;
+  hidden_fields?: HiddenFieldDef[];
+  anonymous?: boolean;
+  shuffle_questions?: boolean;
+  shuffle_options?: boolean;
+  show_progress?: boolean;
+  edit_window_minutes?: number | null;
+}
+
+// The settings the builder sends this way; time limit, attempts and
+// revealed results still go top-level.
+export interface FormSettingsPayload extends FormBehaviour {
   theme?: FormTheme | null;
+}
+
+export interface PrefillLinkPayload {
+  hidden?: Record<string, string>;
+  answers?: Record<string, unknown>;
+  expires_in_days?: number | null;
+}
+
+export interface PrefillLinkRead {
+  // add as ?prefill=<token> to the form's link
+  token: string;
+  expires_at: string | null;
 }
 
 export interface FormCreatePayload {
@@ -107,7 +160,9 @@ export interface FormRead {
   sections?: FormSection[] | null;
   // a response has been submitted (drafts don't count): only wording can be changed
   has_submissions?: boolean;
-  settings?: { theme?: FormTheme | null };
+  settings?: FormSettingsPayload;
+  // the version respondents get; null before the first publish
+  current_version?: { id: number; number: number; published_at: string } | null;
   // links to the pictures the draft and the theme use, by file id
   media?: MediaLinks;
 }

@@ -6,6 +6,8 @@ import type {
   FormRead,
   FormSummary,
   MyStatus,
+  PrefillLinkPayload,
+  PrefillLinkRead,
 } from "@/dto/form/form";
 
 function buildQuery(params?: Record<string, unknown>) {
@@ -86,5 +88,10 @@ export class FormService extends HttpService {
 
   async revokePublicToken(id: number) {
     return this.delete<FormRead>(`/forms/${id}/public-token`);
+  }
+
+  // a signed link with hidden values and starting answers (T2.2.7)
+  async createPrefillLink(id: number, payload: PrefillLinkPayload) {
+    return this.post<PrefillLinkRead>(`/forms/${id}/prefill-links`, payload);
   }
 }

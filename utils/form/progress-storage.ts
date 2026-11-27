@@ -13,6 +13,8 @@ export interface PublicFormProgress {
   answers: Record<string, unknown>;
   // visited section ids, so the respondent lands back on their page
   path: number[];
+  // the attempt token, so a reload keeps the shuffled order (T2.2.9)
+  attempt?: string | null;
 }
 
 export function publicProgressKey(token: string): string {
@@ -37,6 +39,7 @@ export function readPublicProgress(key: string): PublicFormProgress | null {
           ? v.answers
           : {},
       path: Array.isArray(v.path) ? v.path.filter(Number.isInteger) : [],
+      attempt: typeof v.attempt === "string" ? v.attempt : null,
     };
   } catch {
     return null;

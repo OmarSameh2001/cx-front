@@ -4,6 +4,7 @@ import type {
   RespondentForm,
   SubmissionDetail,
   SubmissionDraftUpdate,
+  SubmissionEdit,
   SubmissionFinalize,
   SubmissionRead,
   SubmissionStartRequest,
@@ -74,6 +75,11 @@ export class SubmissionService extends HttpService {
 
   async submit(id: number, payload: SubmissionFinalize) {
     return this.post<SubmissionRead>(`/submissions/${id}/submit`, payload);
+  }
+
+  // change a submitted response, within the form's edit window (T2.2.11)
+  async edit(id: number, payload: SubmissionEdit) {
+    return this.post<SubmissionRead>(`/submissions/${id}/edit`, payload);
   }
 
   async reveal(id: number) {
