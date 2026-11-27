@@ -1,4 +1,5 @@
 import type { SectionTarget } from "./form";
+import type { QuestionConfig } from "./question-config";
 
 export type FieldType =
   | "single_choice"
@@ -9,7 +10,40 @@ export type FieldType =
   | "phone_number"
   | "email"
   | "file"
-  | "scale";
+  | "scale"
+  // E2.1
+  | "long_text"
+  | "dropdown"
+  | "number"
+  | "nps"
+  | "rating"
+  | "likert"
+  | "choice_grid"
+  | "checkbox_grid"
+  | "currency"
+  | "slider"
+  | "image_choice"
+  | "time"
+  // display blocks: shown to respondents, never answered
+  | "heading"
+  | "paragraph"
+  | "image"
+  | "video";
+
+// content between questions: no answer, no score, never required
+export const DISPLAY_TYPES: ReadonlySet<string> = new Set(["heading", "paragraph", "image", "video"]);
+// rows x columns, answered with {row: column} ({row: [columns]} for checkboxes)
+export const GRID_TYPES: ReadonlySet<string> = new Set(["likert", "choice_grid", "checkbox_grid"]);
+// a display block may have no title; a question always has one
+export const UNTITLED_TYPES: ReadonlySet<string> = new Set(["image", "video"]);
+
+export function isDisplayType(type: string): boolean {
+  return DISPLAY_TYPES.has(type);
+}
+
+export function isGridType(type: string): boolean {
+  return GRID_TYPES.has(type);
+}
 
 export interface FormField {
   id: string;
@@ -25,19 +59,22 @@ export interface FormField {
   score_weight: number;
   section_id?: number | null;
   branching?: Record<string, SectionTarget>;
+  // per-type settings; see dto/form/question-config.ts
+  config?: QuestionConfig | null;
 }
 
-export const FIELD_TYPE_LABELS: Record<FieldType, string> = {
-  single_choice: "Single choice",
-  multi_choice: "Multiple choice",
-  boolean: "Yes / No",
-  text: "Short answer",
-  date: "Date",
-  phone_number: "Phone number",
-  email: "Email",
-  file: "File upload",
-  scale: "Linear scale",
-};
+// The type menu's groups, in order. Labels are builder.fieldType.<type>.
+export const FIELD_TYPE_GROUPS: { key: "choice" | "rating" | "text" | "number" | "grid" | "other" | "display"; types: FieldType[] }[] = [
+  { key: "choice", types: ["single_choice", "multi_choice", "dropdown", "boolean", "image_choice"] },
+  { key: "rating", types: ["scale", "rating", "nps", "slider"] },
+  { key: "grid", types: ["likert", "choice_grid", "checkbox_grid"] },
+  { key: "text", types: ["text", "long_text", "email", "phone_number"] },
+  { key: "number", types: ["number", "currency", "date", "time"] },
+  { key: "other", types: ["file"] },
+  { key: "display", types: ["heading", "paragraph", "image", "video"] },
+];
+
+export const FIELD_TYPES: FieldType[] = FIELD_TYPE_GROUPS.flatMap((g) => g.types);
 
 export function createField(order: number, type: FieldType = "single_choice"): FormField {
   const base: FormField = {
@@ -54,8 +91,9 @@ export function createField(order: number, type: FieldType = "single_choice"): F
 // The backend rejects choice questions with fewer than two options.
 export const MIN_CHOICE_OPTIONS = 2;
 
+// answered by picking one or more of `options`
 export function isChoiceType(type: FieldType): boolean {
-  return type === "single_choice" || type === "multi_choice";
+  return type === "single_choice" || type === "multi_choice" || type === "dropdown" || type === "image_choice";
 }
 
 export function hasTooFewOptions(field: Pick<FormField, "type" | "options">): boolean {
@@ -87,6 +125,7 @@ export function validRightAnswer(
   const opts = options ?? [];
   switch (type) {
     case "single_choice":
+    case "dropdown":
       return opts.includes(value) ? value : undefined;
     case "multi_choice": {
       const kept = Array.from(new Set(answerParts(value).filter((p) => opts.includes(p))));
@@ -123,11 +162,56 @@ export function renameInRightAnswer(
   return validRightAnswer(field.type, nextOptions, renamed);
 }
 
-export function withDefaultsForType(field: FormField, type: FieldType): FormField {
+// Text a new question of a type starts with, in the builder's language.
+export interface TypeDefaults {
+  likertColumns: string[];
+  row: (n: number) => string;
+  column: (n: number) => string;
+}
+
+const ENGLISH_DEFAULTS: TypeDefaults = {
+  likertColumns: ["Strongly disagree", "Disagree", "Neutral", "Agree", "Strongly agree"],
+  row: (n) => `Row ${n}`,
+  column: (n) => `Column ${n}`,
+};
+
+// The config a question starts with when it becomes `type`. Settings that
+// still mean the same thing (a picture on the question) carry over.
+function configForType(field: FormField, type: FieldType, defaults: TypeDefaults): FormField["config"] {
+  if (type === field.type && field.config !== undefined) return field.config;
+  const image = type === "file" ? null : field.config?.image ?? field.config?.image_ref ?? null;
+  const base = image ? { image } : {};
+  switch (type) {
+    case "likert":
+      return { ...base, rows: field.config?.rows ?? [defaults.row(1)], columns: defaults.likertColumns };
+    case "choice_grid":
+    case "checkbox_grid":
+      return {
+        ...base,
+        rows: field.config?.rows ?? [defaults.row(1)],
+        columns: field.config?.columns ?? [defaults.column(1), defaults.column(2)],
+      };
+    case "image":
+      return null; // needs its own picture
+    case "video":
+      return { url: "" };
+    case "heading":
+    case "paragraph":
+      return null;
+    case "file":
+      return image ? { image_ref: image } : null;
+    default:
+      return Object.keys(base).length ? base : null;
+  }
+}
+
+export function withDefaultsForType(field: FormField, type: FieldType, defaults: TypeDefaults = ENGLISH_DEFAULTS): FormField {
   let options: string[] | undefined;
   switch (type) {
     case "single_choice":
     case "multi_choice":
+    case "dropdown":
+    case "image_choice":
       options = withMinOptions(field.options);
       break;
     case "scale":
@@ -139,6 +223,38 @@ export function withDefaultsForType(field: FormField, type: FieldType): FormFiel
     default:
       options = undefined;
   }
+  const config = configForType(field, type, defaults);
+  const display = isDisplayType(type);
   // keep the correct answer only where it still fits the new type and options
-  return { ...field, type, options, right_answer: validRightAnswer(type, options, field.right_answer) };
+  return {
+    ...field,
+    type,
+    options,
+    config,
+    right_answer: validRightAnswer(type, options, field.right_answer),
+    ...(display ? { is_required: false, score_weight: 0, branching: undefined } : {}),
+  };
+}
+
+export type IncompleteReason =
+  | "needsPicture"
+  | "needsVideoLink"
+  | "gridNeedsRows"
+  | "gridNeedsColumns"
+  | "gridRowsDistinct"
+  | "gridColumnsDistinct";
+
+/** Why the builder can't save this question as it is (builder.incomplete.<reason>), or null. */
+export function incompleteReason(field: FormField): IncompleteReason | null {
+  if (field.type === "image" && !field.config?.image) return "needsPicture";
+  if (field.type === "video" && !field.config?.url) return "needsVideoLink";
+  if (isGridType(field.type)) {
+    const rows = field.config?.rows ?? [];
+    const columns = field.config?.columns ?? [];
+    if (rows.length < 1 || rows.some((r) => !r.trim())) return "gridNeedsRows";
+    if (columns.length < 2 || columns.some((c) => !c.trim())) return "gridNeedsColumns";
+    if (new Set(rows.map((r) => r.trim())).size !== rows.length) return "gridRowsDistinct";
+    if (new Set(columns.map((c) => c.trim())).size !== columns.length) return "gridColumnsDistinct";
+  }
+  return null;
 }

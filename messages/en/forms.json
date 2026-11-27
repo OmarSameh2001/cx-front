@@ -23,5 +23,13 @@
   "archived": "Archived",
   "allForms": "All forms",
   "mine": "Mine",
-  "myUnits": "My units"
+  "myUnits": "My units",
+  "notApplicable": "Not applicable",
+  "choose": "Choose…",
+  "notAnswered": "Not answered",
+  "npsLow": "Not at all likely",
+  "npsHigh": "Extremely likely",
+  "stars": "{count, plural, one {# star} other {# stars}}",
+  "video": "Video",
+  "videoUnavailable": "This video can't be shown."
 }

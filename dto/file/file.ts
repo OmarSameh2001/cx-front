@@ -1,6 +1,6 @@
 // Mirrors cx-api/modules/files/dto.py.
 
-export type FilePurpose = "form_answer" | "org_logo";
+export type FilePurpose = "form_answer" | "org_logo" | "form_media";
 
 export interface ImagePolicy {
   compress: boolean;

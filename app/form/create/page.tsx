@@ -25,6 +25,8 @@ import AiGeneratePanel from "@/components/form/ai-generate-panel";
 import {
   createField,
   hasTooFewOptions,
+  incompleteReason,
+  UNTITLED_TYPES,
   type FormField,
 } from "@/dto/form/form-field";
 import type {
@@ -49,6 +51,9 @@ import {
 } from "@/utils/form/branching";
 import { cleanGrading, gradingClearedMessage, withExamRules } from "@/utils/form/grading";
 import { aiDraftToState } from "@/utils/form/ai-draft";
+import type { FormTheme } from "@/dto/form/question-config";
+import ThemeEditor from "@/components/form/theme-editor";
+import { MediaScope } from "@/components/form/media/media-context";
 import { useTranslations } from "next-intl";
 import { useBranchLabels } from "@/utils/form/use-branch-labels";
 
@@ -69,7 +74,13 @@ function toFieldPayload(f: FormField): FormFieldCreatePayload {
     score_weight: f.score_weight,
     section_id: f.section_id ?? null,
     branching: hasBranching(f) ? f.branching : null,
+    config: f.config ?? null,
   };
+}
+
+// pictures and videos may go without a title; questions may not
+function missingTitle(f: FormField): boolean {
+  return !f.question.trim() && !UNTITLED_TYPES.has(f.type);
 }
 
 function toSectionPayload(s: FormSection): FormSection {
@@ -91,6 +102,7 @@ export default function FormCreatePage() {
   const [timeLimit, setTimeLimit] = useState<string>("");
   const [maxAttempts, setMaxAttempts] = useState<string>("");
   const [resultsRevealed, setResultsRevealed] = useState<boolean>(false);
+  const [theme, setTheme] = useState<FormTheme | null>(null);
   const [selectedUnits, setSelectedUnits] = useState<LookupResult[]>([]);
   const hasUnits = selectedUnits.length > 0;
 
@@ -310,10 +322,10 @@ export default function FormCreatePage() {
       if (sections.some((s) => !s.title.trim())) return false;
       const sectionFields = fields.filter((f) => f.section_id != null);
       if (sectionFields.length === 0) return false;
-      if (sectionFields.some((f) => !f.question.trim())) return false;
+      if (sectionFields.some(missingTitle)) return false;
     } else {
       if (fields.length === 0) return false;
-      if (fields.some((f) => !f.question.trim())) return false;
+      if (fields.some(missingTitle)) return false;
     }
     if (fields.some(hasTooFewOptions)) return false;
     return true;
@@ -324,6 +336,18 @@ export default function FormCreatePage() {
     if (!canSubmit) {
       showErrorToast(t("fillRequired"));
       setError(t("fillRequired"));
+      return;
+    }
+    // a grid without rows, a picture block without its picture...
+    const incomplete = fields.find((f) => incompleteReason(f));
+    const reason = incomplete && incompleteReason(incomplete);
+    if (incomplete && reason) {
+      showErrorToast(
+        t(`incomplete.${reason}`, {
+          question: incomplete.question.trim() || t(`fieldType.${incomplete.type}`),
+        })
+      );
+      setActiveId(incomplete.id);
       return;
     }
     const parsedTimeLimit =
@@ -368,6 +392,7 @@ export default function FormCreatePage() {
       time_limit_minutes: formType === "exam" ? parsedTimeLimit : null,
       max_attempts: parsedMaxAttempts,
       results_revealed: resultsRevealed,
+      settings: { theme },
       fields: withExamRules(formType, cleaned.fields).map(toFieldPayload),
       sections: hasSections ? cleaned.sections.map(toSectionPayload) : null,
     };
@@ -385,6 +410,7 @@ export default function FormCreatePage() {
   };
 
   return (
+    <MediaScope>
     <div className="flex-1 min-h-screen bg-muted/40">
       <div className="max-w-3xl mx-auto px-4 py-10 flex flex-col gap-4">
         <AiGeneratePanel onDraft={applyAiDraft} />
@@ -518,6 +544,8 @@ export default function FormCreatePage() {
             </label>
           </div>
         </header>
+
+        <ThemeEditor theme={theme} onChange={setTheme} />
 
         {/* Sections toolbar */}
         <div className="flex items-center justify-between px-1 flex-wrap gap-2">
@@ -694,5 +722,6 @@ export default function FormCreatePage() {
         </div>
       </div>
     </div>
+    </MediaScope>
   );
 }

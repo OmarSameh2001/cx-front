@@ -1,5 +1,6 @@
 import type { FormType, SectionTarget } from "@/dto/form/form";
 import type { FieldType } from "@/dto/form/form-field";
+import type { FormTheme, MediaLinks, QuestionConfig } from "@/dto/form/question-config";
 
 export type SubmissionStatus =
   | "in_progress"
@@ -44,6 +45,7 @@ export interface SubmissionDetailField {
   options?: string[] | null;
   right_answer?: string | null;
   help_text?: string | null;
+  config?: QuestionConfig | null;
   // on a section the respondent's branching path skipped (finalized only)
   skipped?: boolean;
 }
@@ -51,6 +53,7 @@ export interface SubmissionDetailField {
 export interface SubmissionDetail extends SubmissionRead {
   answers: Record<string, unknown> | null;
   fields: SubmissionDetailField[];
+  media?: MediaLinks;
 }
 
 // The form as a respondent sees it, served through their own in-progress
@@ -65,6 +68,7 @@ export interface RespondentField {
   is_required: boolean;
   section_id?: number | null;
   branching?: Record<string, SectionTarget> | null;
+  config?: QuestionConfig | null;
 }
 
 export interface RespondentSection {
@@ -84,4 +88,7 @@ export interface RespondentForm {
   max_attempts?: number | null;
   fields: RespondentField[];
   sections?: RespondentSection[] | null;
+  theme?: FormTheme | null;
+  // links to the pictures the questions and the theme use, by file id
+  media?: MediaLinks;
 }

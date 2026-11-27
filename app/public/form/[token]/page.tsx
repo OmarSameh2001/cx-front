@@ -2,7 +2,9 @@
 
 import { use, useEffect, useState } from "react";
 import { CheckCircle2, ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
-import AnswerField from "@/components/form/answer/answer-field";
+import QuestionCard, { questionNumbers } from "@/components/form/answer/question-card";
+import { CoverImage, ThemedPage } from "@/components/form/answer/form-theme";
+import { MediaScope } from "@/components/form/media/media-context";
 import { UploadScope } from "@/components/form/answer/upload-context";
 import type { FormFieldRead } from "@/dto/form/form";
 import type { PublicForm, PublicFormField } from "@/dto/public/public";
@@ -38,6 +40,7 @@ function toAnswerField(f: PublicFormField): FormFieldRead {
     help_text: f.help_text ?? null,
     is_required: f.is_required,
     score_weight: 0,
+    config: f.config ?? null,
   };
 }
 
@@ -245,11 +248,13 @@ export default function PublicFormPage({
   }
 
   return (
-    <div className="flex-1 min-h-screen bg-muted/40">
+    <MediaScope links={form.media}>
+    <ThemedPage theme={form.theme}>
       <div className="max-w-3xl mx-auto px-4 py-8 flex flex-col gap-4">
+        <CoverImage theme={form.theme} />
         <header className="rounded-lg bg-card text-card-foreground border border-border border-t-8 border-t-primary shadow-sm p-6">
           <div className="flex items-start justify-between gap-3">
-            <h1 className="text-2xl font-semibold text-foreground">{form.name}</h1>
+            <h1 className="min-w-0 break-words text-2xl font-semibold text-foreground">{form.name}</h1>
             <LanguageSwitch compact />
           </div>
           {form.description && (
@@ -346,7 +351,8 @@ export default function PublicFormPage({
           )}
         </div>
       </div>
-    </div>
+    </ThemedPage>
+    </MediaScope>
   );
 }
 
@@ -372,50 +378,30 @@ function PublicFormFields({
 
   const sortedFields = [...form.fields].sort((a, b) => a.order - b.order);
 
-  // a single page continues from the questions already seen on the path
-  const fieldNumber = new Map<number, number>();
-  if (onlySectionId != null) {
-    sortedFields
-      .filter((f) => f.section_id === onlySectionId)
-      .forEach((f, i) => fieldNumber.set(f.id, startNumber + i + 1));
-  } else if (hasSections) {
-    let n = 0;
-    for (const section of sections) {
-      for (const f of sortedFields.filter((sf) => sf.section_id === section.id)) {
-        fieldNumber.set(f.id, ++n);
-      }
-    }
-  } else {
-    sortedFields.forEach((f, i) => fieldNumber.set(f.id, i + 1));
-  }
+  // a single page continues from the questions already seen on the path;
+  // display blocks aren't numbered
+  const fieldNumber =
+    onlySectionId != null
+      ? questionNumbers(sortedFields.filter((f) => f.section_id === onlySectionId), startNumber)
+      : questionNumbers(
+          hasSections
+            ? sections.flatMap((section) => sortedFields.filter((sf) => sf.section_id === section.id))
+            : sortedFields
+        );
 
-  const renderField = (field: PublicFormField, num: number) => (
-    <div
+  const renderField = (field: PublicFormField, num: number | undefined) => (
+    <QuestionCard
       key={field.id}
-      className="rounded-lg bg-card text-card-foreground border border-border shadow-sm p-5 flex flex-col gap-3"
-    >
-      <div>
-        <p className="text-sm font-medium text-foreground">
-          {num}. {field.question}
-          {field.is_required && (
-            <span className="text-destructive ms-1">*</span>
-          )}
-        </p>
-        {field.help_text && (
-          <p className="text-xs text-muted-foreground mt-1">{field.help_text}</p>
-        )}
-      </div>
-      <AnswerField
-        field={toAnswerField(field)}
-        value={answers[String(field.id)]}
-        onChange={(v) => onAnswer(field.id, v)}
-        disabled={disabled}
-      />
-    </div>
+      field={toAnswerField(field)}
+      num={num}
+      value={answers[String(field.id)]}
+      onChange={(v) => onAnswer(field.id, v)}
+      disabled={disabled}
+    />
   );
 
   if (!hasSections) {
-    return <>{sortedFields.map((f) => renderField(f, fieldNumber.get(f.id)!))}</>;
+    return <>{sortedFields.map((f) => renderField(f, fieldNumber.get(f.id)))}</>;
   }
 
   const shown =
@@ -439,7 +425,7 @@ function PublicFormFields({
                 </p>
               )}
             </div>
-            {sFields.map((f) => renderField(f, fieldNumber.get(f.id)!))}
+            {sFields.map((f) => renderField(f, fieldNumber.get(f.id)))}
           </div>
         );
       })}

@@ -1,5 +1,5 @@
 import type { FormSection, FormType, SectionTarget } from "@/dto/form/form";
-import type { FormField } from "@/dto/form/form-field";
+import { isDisplayType, isGridType, type FormField } from "@/dto/form/form-field";
 
 // Branching rules shared by the form builder and the fillers. The path logic
 // mirrors the backend (forms/service.py + submissions/service.py) exactly, so
@@ -34,7 +34,7 @@ export interface OptionRename {
 }
 
 export function isBranchable(type: string): boolean {
-  return type === "single_choice" || type === "boolean";
+  return type === "single_choice" || type === "boolean" || type === "dropdown";
 }
 
 export function hasBranching(field: { branching?: Branching | null }): boolean {
@@ -100,20 +100,37 @@ export function nextSectionId(
   return ordered[i + 1]?.id ?? null;
 }
 
-// Same rule as the backend's _required_missing.
+// Same rule as the backend's _is_empty.
 export function isAnswerMissing(value: unknown): boolean {
   return (
     value == null ||
     value === "" ||
-    (Array.isArray(value) && value.length === 0)
+    (Array.isArray(value) && value.length === 0) ||
+    (typeof value === "object" && !Array.isArray(value) && Object.keys(value as object).length === 0)
   );
 }
 
-export function firstMissingRequired<F extends { id: number; is_required: boolean }>(
-  fields: F[],
-  answers: Record<string, unknown>
-): F | null {
-  return fields.find((f) => f.is_required && isAnswerMissing(answers[String(f.id)])) ?? null;
+// Same rule as the backend's is_incomplete: a grid needs every row.
+export function isIncomplete(
+  field: { type: string; config?: { rows?: string[] } | null },
+  value: unknown
+): boolean {
+  if (isAnswerMissing(value)) return true;
+  if (isGridType(field.type)) {
+    const answers = value as Record<string, unknown>;
+    return (field.config?.rows ?? []).some((row) => isAnswerMissing(answers[row]));
+  }
+  return false;
+}
+
+export function firstMissingRequired<
+  F extends { id: number; type: string; is_required: boolean; config?: { rows?: string[] } | null },
+>(fields: F[], answers: Record<string, unknown>): F | null {
+  return (
+    fields.find(
+      (f) => f.is_required && !isDisplayType(f.type) && isIncomplete(f, answers[String(f.id)])
+    ) ?? null
+  );
 }
 
 // ── Builder helpers ───────────────────────────────────────────────────────────

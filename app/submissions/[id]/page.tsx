@@ -10,7 +10,11 @@ import type {
 } from "@/dto/submission/submission";
 import { showErrorToast } from "@/utils/toaster/toaster";
 import FileAnswerView from "@/components/file/file-answer-view";
+import AnswerView from "@/components/form/answer/answer-view";
+import { questionNumbers } from "@/components/form/answer/question-card";
+import { MediaScope } from "@/components/form/media/media-context";
 import { isFileAnswer } from "@/dto/file/file";
+import { isDisplayType } from "@/dto/form/form-field";
 import { useLocale, useTranslations } from "next-intl";
 import { formatLocale, translated } from "@/i18n/dynamic";
 import { LoadingLabel } from "@/components/loading/loading-label";
@@ -74,8 +78,11 @@ export default function SubmissionDetailPage({
   }
 
   const revealed = detail.fields.some((f) => f.question != null);
+  // display blocks aren't questions: no number, no answer
+  const numbers = questionNumbers(detail.fields);
 
   return (
+    <MediaScope links={detail.media}>
     <div className="flex-1 min-h-screen bg-muted/40">
       <div className="max-w-3xl mx-auto px-4 py-8 flex flex-col gap-4">
         <Link
@@ -116,17 +123,38 @@ export default function SubmissionDetailPage({
           </div>
         ) : (
           <div className="flex flex-col gap-3">
-            {detail.fields.map((field, idx) => (
-              <FieldReveal
-                key={field.id}
-                idx={idx}
-                field={field}
-                answer={detail.answers?.[String(field.id)]}
-              />
-            ))}
+            {detail.fields.map((field) =>
+              isDisplayType(field.type) ? (
+                <BlockReveal key={field.id} field={field} />
+              ) : (
+                <FieldReveal
+                  key={field.id}
+                  idx={(numbers.get(field.id) ?? 1) - 1}
+                  field={field}
+                  answer={detail.answers?.[String(field.id)]}
+                />
+              )
+            )}
           </div>
         )}
       </div>
+    </div>
+    </MediaScope>
+  );
+}
+
+// A heading or text block between the questions, for context.
+function BlockReveal({ field }: { field: SubmissionDetailField }) {
+  if (field.type !== "heading" && field.type !== "paragraph") return null;
+  if (!field.question && !field.help_text) return null;
+  return (
+    <div className="px-1">
+      {field.question && (
+        <p className={field.type === "heading" ? "text-base font-semibold text-foreground" : "text-sm font-medium text-foreground"}>
+          {field.question}
+        </p>
+      )}
+      {field.help_text && <p className="text-xs text-muted-foreground whitespace-pre-line">{field.help_text}</p>}
     </div>
   );
 }
@@ -163,10 +191,10 @@ function FieldReveal({
       {field.type === "file" && isFileAnswer(answer) ? (
         <FileAnswerView answer={answer} />
       ) : (
-        <p className="text-xs text-muted-foreground">
-          {t("yourAnswer")}{" "}
-          <span className="text-foreground">{renderAnswer(answer)}</span>
-        </p>
+        <div className="text-xs text-muted-foreground flex flex-wrap items-start gap-x-1 gap-y-2">
+          <span>{t("yourAnswer")}</span>
+          <AnswerView type={field.type} config={field.config} options={field.options} answer={answer} />
+        </div>
       )}
       {field.right_answer != null && (
         <p className="text-xs text-muted-foreground">
@@ -186,13 +214,6 @@ function FieldReveal({
       )}
     </div>
   );
-}
-
-function renderAnswer(v: unknown): string {
-  if (v == null) return "—";
-  if (isFileAnswer(v)) return v.name;
-  if (Array.isArray(v)) return v.join(", ");
-  return String(v);
 }
 
 function isCorrect(

@@ -8,6 +8,7 @@ export interface PublicFormField {
   is_required: boolean;
   section_id?: number | null;
   branching?: Record<string, import("@/dto/form/form").SectionTarget> | null;
+  config?: import("@/dto/form/question-config").QuestionConfig | null;
 }
 
 export interface PublicForm {
@@ -17,6 +18,9 @@ export interface PublicForm {
   type: string;
   fields: PublicFormField[];
   sections?: import("@/dto/form/form").FormSection[] | null;
+  theme?: import("@/dto/form/question-config").FormTheme | null;
+  // links to the pictures the questions and the theme use, by file id
+  media?: import("@/dto/form/question-config").MediaLinks;
 }
 
 export interface PublicCustomer {

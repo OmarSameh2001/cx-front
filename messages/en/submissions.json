@@ -37,5 +37,12 @@
   "referenceAnswer": "Reference answer",
   "correctAnswer": "Correct answer",
   "correct": "Correct",
-  "incorrect": "Incorrect"
+  "incorrect": "Incorrect",
+  "notApplicable": "Not applicable",
+  "nps": {
+    "promoter": "Promoter",
+    "passive": "Passive",
+    "detractor": "Detractor"
+  },
+  "starsOf": "{value} of {max} stars"
 }

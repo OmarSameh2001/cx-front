@@ -23,5 +23,13 @@
   "archived": "مؤرشف",
   "allForms": "كل النماذج",
   "mine": "نماذجي",
-  "myUnits": "وحداتي"
+  "myUnits": "وحداتي",
+  "notApplicable": "لا ينطبق",
+  "choose": "اختر…",
+  "notAnswered": "لم تتم الإجابة",
+  "npsLow": "غير محتمل إطلاقًا",
+  "npsHigh": "محتمل جدًا",
+  "stars": "{count, plural, zero {# نجوم} one {نجمة واحدة} two {نجمتان} few {# نجوم} many {# نجمة} other {# نجمة}}",
+  "video": "فيديو",
+  "videoUnavailable": "لا يمكن عرض هذا الفيديو."
 }

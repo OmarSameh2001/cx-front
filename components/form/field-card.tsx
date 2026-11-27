@@ -16,10 +16,28 @@ import {
   Mail,
   Upload,
   BarChart3,
+  AlignLeft,
+  ChevronDownSquare,
+  Hash,
+  Gauge,
+  Star,
+  Grid3x3,
+  LayoutGrid,
+  Table2,
+  Banknote,
+  SlidersHorizontal,
+  Images,
+  Clock,
+  Heading,
+  Pilcrow,
+  Image as ImageIcon,
+  Video,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import {
-  FIELD_TYPE_LABELS,
+  FIELD_TYPE_GROUPS,
+  isDisplayType,
+  isGridType,
   withDefaultsForType,
   type FieldType,
   type FormField,
@@ -33,6 +51,10 @@ import PhoneField from "./fields/phone/phone";
 import EmailField from "./fields/email/email";
 import FileField from "./fields/file/file";
 import ScaleField from "./fields/scale/scale";
+import { NpsField, RatingField } from "./fields/rating/rating";
+import { CurrencyField, LongTextField, NumberField, SliderField, TimeField } from "./fields/number/number";
+import GridField from "./fields/grid/grid";
+import { ImageBlockField, QuestionPicture, TextBlockField, VideoBlockField } from "./fields/blocks/blocks";
 import BranchingEditor from "./branching-editor";
 import {
   hasActiveBranching,
@@ -70,6 +92,22 @@ const TYPE_ICONS: Record<FieldType, React.ComponentType<{ className?: string }>>
   email: Mail,
   file: Upload,
   scale: BarChart3,
+  long_text: AlignLeft,
+  dropdown: ChevronDownSquare,
+  number: Hash,
+  nps: Gauge,
+  rating: Star,
+  likert: Table2,
+  choice_grid: Grid3x3,
+  checkbox_grid: LayoutGrid,
+  currency: Banknote,
+  slider: SlidersHorizontal,
+  image_choice: Images,
+  time: Clock,
+  heading: Heading,
+  paragraph: Pilcrow,
+  image: ImageIcon,
+  video: Video,
 };
 
 // text is scored by its similarity to a reference answer
@@ -78,7 +116,8 @@ function isAutoGradable(type: FieldType): boolean {
     type === "single_choice" ||
     type === "multi_choice" ||
     type === "boolean" ||
-    type === "text"
+    type === "text" ||
+    type === "dropdown"
   );
 }
 
@@ -111,7 +150,7 @@ function RightAnswerInput({
       </label>
     );
   }
-  if (field.type === "single_choice") {
+  if (field.type === "single_choice" || field.type === "dropdown") {
     const options = field.options ?? [];
     const value =
       renaming && field.right_answer === renaming.from ? renaming.to : field.right_answer ?? "";
@@ -239,7 +278,63 @@ function FieldBody({
       return <FileField field={field} onChange={onChange} locked={locked} />;
     case "scale":
       return <ScaleField field={field} onChange={onChange} />;
+    case "dropdown":
+      return <SingleChoice field={field} onChange={onChange} locked={locked} onRenaming={onRenaming} marker="number" />;
+    case "image_choice":
+      return (
+        <div className="flex flex-col gap-3">
+          <SingleChoice
+            field={field}
+            onChange={onChange}
+            locked={locked}
+            onRenaming={onRenaming}
+            marker={field.config?.multiple ? "square" : "circle"}
+            pictures
+          />
+          <ImageChoiceMultiple field={field} onChange={onChange} />
+        </div>
+      );
+    case "long_text":
+      return <LongTextField field={field} onChange={onChange} />;
+    case "number":
+      return <NumberField field={field} onChange={onChange} />;
+    case "currency":
+      return <CurrencyField field={field} onChange={onChange} />;
+    case "slider":
+      return <SliderField field={field} onChange={onChange} />;
+    case "nps":
+      return <NpsField field={field} onChange={onChange} />;
+    case "rating":
+      return <RatingField field={field} onChange={onChange} />;
+    case "time":
+      return <TimeField />;
+    case "likert":
+    case "choice_grid":
+    case "checkbox_grid":
+      return <GridField field={field} onChange={onChange} locked={locked} />;
+    case "heading":
+    case "paragraph":
+      return <TextBlockField field={field} />;
+    case "image":
+      return <ImageBlockField field={field} onChange={onChange} locked={locked} />;
+    case "video":
+      return <VideoBlockField field={field} onChange={onChange} />;
   }
+}
+
+function ImageChoiceMultiple({ field, onChange }: { field: FormField; onChange: (patch: Partial<FormField>) => void }) {
+  const t = useTranslations("builder");
+  return (
+    <label className="flex items-center gap-2 text-xs text-muted-foreground cursor-pointer select-none w-fit">
+      <input
+        type="checkbox"
+        checked={!!field.config?.multiple}
+        onChange={(e) => onChange({ config: { ...(field.config ?? {}), multiple: e.target.checked } })}
+        className="h-4 w-4 accent-primary"
+      />
+      {t("allowSeveral")}
+    </label>
+  );
 }
 
 export default function FieldCard({
@@ -277,7 +372,11 @@ export default function FieldCard({
   };
 
   const handleTypeChange = (type: FieldType) => {
-    const next = withDefaultsForType({ ...field, type }, type);
+    const next = withDefaultsForType(field, type, {
+      likertColumns: [t("likert.stronglyDisagree"), t("likert.disagree"), t("likert.neutral"), t("likert.agree"), t("likert.stronglyAgree")],
+      row: (n) => (type === "likert" ? t("statement", { number: n }) : t("row", { number: n })),
+      column: (n) => t("column", { number: n }),
+    });
     // rules are keyed by the old type's answers, so they can't carry over
     if (type !== field.type) next.branching = undefined;
     // a chosen option isn't a reference answer, nor the other way round
@@ -287,6 +386,10 @@ export default function FieldCard({
   };
 
   const TypeIcon = TYPE_ICONS[field.type];
+  const display = isDisplayType(field.type);
+  // a picture with the question: always on blocks' own editors, else when open or set
+  const pictureKey = field.type === "file" ? "image_ref" : "image";
+  const showPicture = !display && (isActive || !!field.config?.[pictureKey]);
   const showBranching =
     !!branchTargets &&
     isBranchable(field.type) &&
@@ -324,19 +427,33 @@ export default function FieldCard({
               type="text"
               value={field.question}
               onChange={(e) => onChange({ question: e.target.value })}
-              placeholder={t("question")}
-              aria-label={t("question")}
-              className="w-full bg-muted/40 hover:bg-muted/60 focus:bg-transparent border-b border-transparent focus:border-primary outline-none px-3 py-2 text-base text-foreground rounded-t-md transition"
+              placeholder={display ? t(field.type === "heading" ? "headingText" : "blockTitle") : t("question")}
+              aria-label={display ? t(field.type === "heading" ? "headingText" : "blockTitle") : t("question")}
+              className={[
+                "w-full bg-muted/40 hover:bg-muted/60 focus:bg-transparent border-b border-transparent focus:border-primary outline-none px-3 py-2 text-foreground rounded-t-md transition",
+                field.type === "heading" ? "text-lg font-semibold" : "text-base",
+              ].join(" ")}
             />
-            {(isActive || field.help_text) && (
-              <input
-                type="text"
+            {field.type === "paragraph" ? (
+              <textarea
                 value={field.help_text ?? ""}
                 onChange={(e) => onChange({ help_text: e.target.value })}
-                placeholder={t("descriptionOptional")}
-                aria-label={t("descriptionOptional")}
-                className="w-full bg-transparent border-b border-border focus:border-primary outline-none px-3 py-1 text-xs text-muted-foreground"
+                placeholder={t("paragraphText")}
+                aria-label={t("paragraphText")}
+                rows={3}
+                className="w-full bg-transparent border border-border rounded-md focus:border-primary outline-none px-3 py-2 text-sm text-foreground resize-y"
               />
+            ) : (
+              (isActive || field.help_text) && (
+                <input
+                  type="text"
+                  value={field.help_text ?? ""}
+                  onChange={(e) => onChange({ help_text: e.target.value })}
+                  placeholder={t("descriptionOptional")}
+                  aria-label={t("descriptionOptional")}
+                  className="w-full bg-transparent border-b border-border focus:border-primary outline-none px-3 py-1 text-xs text-muted-foreground"
+                />
+              )
             )}
           </div>
 
@@ -362,30 +479,37 @@ export default function FieldCard({
                   className="fixed inset-0 z-10"
                   onClick={() => setTypeMenuOpen(false)}
                 />
-                <ul className="absolute end-0 top-full mt-1 z-20 w-56 rounded-md border border-border bg-popover text-popover-foreground shadow-lg overflow-hidden">
-                  {(Object.keys(FIELD_TYPE_LABELS) as FieldType[]).map((t) => {
-                    const Icon = TYPE_ICONS[t];
-                    return (
-                      <li key={t}>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleTypeChange(t);
-                          }}
-                          className={[
-                            "flex items-center gap-2 w-full px-3 py-2 text-sm text-start hover:bg-accent hover:text-accent-foreground",
-                            t === field.type
-                              ? "bg-accent/60 text-accent-foreground"
-                              : "",
-                          ].join(" ")}
-                        >
-                          <Icon className="h-4 w-4 text-muted-foreground" />
-                          {tt(`fieldType.${t}`)}
-                        </button>
-                      </li>
-                    );
-                  })}
+                <ul className="absolute end-0 top-full mt-1 z-20 w-60 max-h-[60vh] overflow-y-auto rounded-md border border-border bg-popover text-popover-foreground shadow-lg">
+                  {FIELD_TYPE_GROUPS.map((group) => (
+                    <li key={group.key} className="border-b border-border last:border-b-0">
+                      <span className="block px-3 pt-2 pb-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                        {tt(`fieldGroup.${group.key}`)}
+                      </span>
+                      <ul>
+                        {group.types.map((type) => {
+                          const Icon = TYPE_ICONS[type];
+                          return (
+                            <li key={type}>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleTypeChange(type);
+                                }}
+                                className={[
+                                  "flex items-center gap-2 w-full px-3 py-2 text-sm text-start hover:bg-accent hover:text-accent-foreground",
+                                  type === field.type ? "bg-accent/60 text-accent-foreground" : "",
+                                ].join(" ")}
+                              >
+                                <Icon className="h-4 w-4 text-muted-foreground" />
+                                {tt(`fieldType.${type}`)}
+                              </button>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </li>
+                  ))}
                 </ul>
               </>
             )}
@@ -403,6 +527,8 @@ export default function FieldCard({
               onRenaming={setRenaming}
             />
           </div>
+
+          {showPicture && <QuestionPicture field={field} onChange={onChange} locked={locked} />}
 
           {/* Grading controls (auto-gradable types, exams only) */}
           {isAutoGradable(field.type) && isExam && (
@@ -494,9 +620,11 @@ export default function FieldCard({
 
           {/* exam questions are never required: a timed exam must be able to
               auto-submit with blanks, which simply score 0 */}
-          {!isExam && (
+          {!isExam && !display && (
             <label className="flex items-center gap-2 cursor-pointer select-none">
-              <span className="text-sm text-foreground">{t("required")}</span>
+              <span className="text-sm text-foreground">
+                {isGridType(field.type) ? t("requiredEachRow") : t("required")}
+              </span>
               <span
                 className={[
                   "relative inline-flex h-5 w-9 rounded-full transition-colors",

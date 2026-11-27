@@ -38,6 +38,7 @@ function toDraftField(fld: FormFieldCreatePayload): FormField {
     score_weight: fld.score_weight,
     section_id: fld.section_id ?? null,
     branching: fld.branching ?? undefined,
+    config: fld.config ?? null,
   };
 }
 

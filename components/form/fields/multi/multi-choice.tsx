@@ -1,15 +1,8 @@
 "use client";
 
-import { useRef } from "react";
-import { useTranslations } from "next-intl";
-import { Plus, Square, X } from "lucide-react";
-import {
-  MIN_CHOICE_OPTIONS,
-  renameInRightAnswer,
-  validRightAnswer,
-  type FormField,
-} from "@/dto/form/form-field";
+import type { FormField } from "@/dto/form/form-field";
 import type { OptionRename } from "@/utils/form/branching";
+import SingleChoice from "../single/single-choice";
 
 interface Props {
   field: FormField;
@@ -20,80 +13,10 @@ interface Props {
   onRenaming?: (rename: OptionRename | null) => void;
 }
 
+// Multiple choice edits its options like single choice, with checkboxes.
+// It never branches, so the branching updates SingleChoice makes are no-ops.
 export default function MultiChoice({ field, onChange, locked, onRenaming }: Props) {
-  const t = useTranslations("builder");
-  const options = field.options ?? [];
-  // text of the option when editing started; the correct answers follow on blur
-  const renameFrom = useRef<string | null>(null);
-
-  const updateOption = (index: number, value: string) => {
-    const next = [...options];
-    next[index] = value;
-    onChange({ options: next });
-    if (renameFrom.current != null) onRenaming?.({ from: renameFrom.current, to: value });
-  };
-
-  const finishRename = (value: string) => {
-    const from = renameFrom.current;
-    renameFrom.current = null;
-    onRenaming?.(null);
-    if (from != null && from !== value) {
-      onChange({ right_answer: renameInRightAnswer(field, from, value, options) });
-    }
-  };
-
-  const removeOption = (index: number) => {
-    if (options.length <= MIN_CHOICE_OPTIONS) return;
-    const next = options.filter((_, i) => i !== index);
-    onChange({
-      options: next,
-      right_answer: validRightAnswer(field.type, next, field.right_answer),
-    });
-  };
-
-  const addOption = () => {
-    onChange({ options: [...options, `Option ${options.length + 1}`] });
-  };
-
   return (
-    <div className="flex flex-col gap-2">
-      {options.map((opt, i) => (
-        <div key={i} className="flex items-center gap-3 group">
-          <Square className="h-4 w-4 text-muted-foreground shrink-0" />
-          <input
-            type="text"
-            value={opt}
-            onFocus={() => {
-              renameFrom.current = opt;
-            }}
-            onChange={(e) => updateOption(i, e.target.value)}
-            onBlur={(e) => finishRename(e.target.value)}
-            placeholder={t("option", { number: i + 1 })}
-            aria-label={t("option", { number: i + 1 })}
-            className="flex-1 bg-transparent border-b border-transparent hover:border-border focus:border-primary outline-none py-1 text-sm text-foreground"
-          />
-          {options.length > MIN_CHOICE_OPTIONS && !locked && (
-            <button
-              type="button"
-              onClick={() => removeOption(i)}
-              className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive transition"
-              aria-label={t("removeOption")}
-            >
-              <X className="h-4 w-4" />
-            </button>
-          )}
-        </div>
-      ))}
-      {!locked && (
-        <button
-          type="button"
-          onClick={addOption}
-          className="flex items-center gap-2 text-sm text-muted-foreground hover:text-primary mt-1 w-fit"
-        >
-          <Plus className="h-4 w-4" />
-          {t("addOption")}
-        </button>
-      )}
-    </div>
+    <SingleChoice field={field} onChange={onChange} locked={locked} onRenaming={onRenaming} marker="square" pictures />
   );
 }

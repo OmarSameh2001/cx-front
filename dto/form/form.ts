@@ -1,4 +1,5 @@
 import type { FieldType } from "./form-field";
+import type { FormTheme, MediaLinks, QuestionConfig } from "./question-config";
 
 export type SubmitterType = "employee" | "customer";
 export type FormType = "questionnaire" | "exam";
@@ -36,12 +37,19 @@ export interface FormFieldCreatePayload {
   is_required: boolean;
   score_weight: number;
   section_id?: number | null;
-  // answer -> section to jump to; only on single_choice / boolean
+  // answer -> section to jump to; only on single_choice, dropdown and boolean
   branching?: Record<string, SectionTarget> | null;
+  // per-type settings; an existing question sent without it keeps its own
+  config?: QuestionConfig | null;
 }
 
 export interface FormFieldRead extends FormFieldCreatePayload {
   id: number;
+}
+
+// Only the settings the builder sends this way; the others still go top-level.
+export interface FormSettingsPayload {
+  theme?: FormTheme | null;
 }
 
 export interface FormCreatePayload {
@@ -54,6 +62,7 @@ export interface FormCreatePayload {
   time_limit_minutes?: number | null;
   max_attempts?: number | null;
   results_revealed?: boolean;
+  settings?: FormSettingsPayload;
   fields: FormFieldCreatePayload[];
   sections?: FormSection[] | null;
 }
@@ -98,4 +107,7 @@ export interface FormRead {
   sections?: FormSection[] | null;
   // a response has been submitted (drafts don't count): only wording can be changed
   has_submissions?: boolean;
+  settings?: { theme?: FormTheme | null };
+  // links to the pictures the draft and the theme use, by file id
+  media?: MediaLinks;
 }

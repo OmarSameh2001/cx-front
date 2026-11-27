@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo, useState } from "react";
 import type { SectionTarget } from "@/dto/form/form";
+import { isDisplayType } from "@/dto/form/form-field";
 import { nextSectionId, orderedSections } from "./branching";
 
 interface PagerSection {
@@ -65,7 +66,7 @@ export function useSectionPager<S extends PagerSection>(
   // instead of jumping over skipped sections
   const passed = new Set(path.slice(0, -1));
   const questionsBefore = fields.filter(
-    (f) => f.section_id != null && passed.has(f.section_id)
+    (f) => f.section_id != null && passed.has(f.section_id) && !isDisplayType(f.type)
   ).length;
 
   /** Puts back a saved path; it is trusted only as far as it still holds. */

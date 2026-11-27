@@ -1,6 +1,6 @@
 import fs from "node:fs";
 
-import { expect, test, type APIRequestContext } from "@playwright/test";
+import { expect, request, test, type APIRequestContext } from "@playwright/test";
 
 import {
   createIsolationFixture,
@@ -55,6 +55,35 @@ async function asA(method: "post" | "put", path: string, data: object, key: stri
   }
   a[key] = body[idField] as number | string;
   return body;
+}
+
+// a 1x1 PNG, for a real form picture (E2.1)
+const PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+  "base64"
+);
+
+/** Uploads a form picture as `api` the way the browser does: start, send the
+ * bytes to the storage provider, complete. Returns the file id. */
+async function uploadPicture(api: APIRequestContext): Promise<number> {
+  const start = await api.post("/files/uploads", {
+    data: { purpose: "form_media", name: "iso.png", content_type: "image/png", size: PNG.length },
+  });
+  if (start.status() !== 201) throw new Error(`setup: picture upload start → ${start.status()} ${await start.text()}`);
+  const { file, upload } = await start.json();
+  // the storage provider gets no app cookies
+  const storage = await request.newContext();
+  const sent =
+    upload.method === "PUT"
+      ? await storage.put(upload.url, { headers: upload.headers, data: PNG })
+      : await storage.post(upload.url, {
+          multipart: { ...upload.fields, file: { name: "iso.png", mimeType: "image/png", buffer: PNG } },
+        });
+  await storage.dispose();
+  if (!sent.ok()) throw new Error(`setup: picture upload to storage → ${sent.status()} ${(await sent.text()).slice(0, 200)}`);
+  const done = await api.post(`/files/${file.id}/complete`);
+  if (done.status() !== 200) throw new Error(`setup: picture upload complete → ${done.status()} ${await done.text()}`);
+  return file.id;
 }
 
 /** B tries one request on A's data: anything but 403/404 is a finding. */
@@ -119,6 +148,17 @@ test.beforeAll(async () => {
   a.customer = (await (await A.get(`/submissions/${a.submission_customer}`)).json()).customer_id;
 
   await asA("post", "/assignments", { user_id: a.employee, unit_id: a.unit, description: "E2E iso" }, "assignment");
+
+  // a form with A's own picture, as its cover and in a picture block (E2.1)
+  a.picture = await uploadPicture(A);
+  await asA("post", "/forms", {
+    name: "E2E iso pictures", type: "questionnaire", submitter_type: ["customer"],
+    settings: { theme: { cover: { file_id: a.picture } } },
+    fields: [
+      { question: "", type: "image", config: { image: { file_id: a.picture } }, order: 0 },
+      { question: "Rate us", type: "nps", order: 1 },
+    ],
+  }, "picture_form");
 
   // A's audit entries (all the above were recorded) and an in-app notification
   const log = await A.get("/audit/events?limit=200");
@@ -281,6 +321,29 @@ test("B cannot delete A's rows", async () => {
   await attack("DELETE", `/organisations/${fx.A.org_id}`);
 });
 
+test("B cannot see, link or reuse A's form pictures, nor summarise A's results", async () => {
+  await attack("GET", `/files/${a.picture}`);
+  await attack("GET", `/files/${a.picture}/link`);
+  await attack("PATCH", `/files/${a.picture}`, { name: "taken.png" });
+  await attack("DELETE", `/files/${a.picture}`);
+  await attack("POST", "/results/summary", { form_id: a.form });
+  await attack("POST", "/results/summary", { form_id: a.picture_form });
+  await attack("POST", `/forms/${a.picture_form}/duplicate`);
+  // naming A's picture in B's own form is refused, and B's form isn't made
+  for (const [label, body] of [
+    ["picture block", { fields: [{ question: "", type: "image", config: { image: { file_id: a.picture } }, order: 0 }] }],
+    ["cover", { settings: { theme: { cover: { file_id: a.picture } } }, fields: [{ question: "Q", type: "text", order: 0 }] }],
+  ] as const) {
+    const res = await B.post("/forms", {
+      data: { name: "E2E iso stolen picture", type: "questionnaire", submitter_type: ["customer"], ...body },
+    });
+    const code = ((await json(res)) as { error?: string } | null)?.error;
+    record(`POST /forms with A's picture as a ${label}`, res.status(),
+      res.status() === 422 && code === "files.form_media_invalid",
+      res.status() === 422 ? undefined : (await res.text()).slice(0, 160));
+  }
+});
+
 test("A's data is unchanged afterwards", async () => {
   const checks: [string, string, (b: Record<string, unknown>) => boolean][] = [
     ["employee", `/employees/${a.employee}`, (b) => b.first_name === "Ann"],
@@ -292,6 +355,9 @@ test("A's data is unchanged afterwards", async () => {
     ["unread notification", `/notifications?unread_only=true&limit=100`,
       (b) => ((b.items ?? []) as { id: unknown }[]).some((n) => n.id === a.notification)],
     ["organisation", `/organisations/${fx.A.org_id}`, (b) => b.name === "E2E Isolation Org A"],
+    ["picture form, with its picture", `/forms/${a.picture_form}`,
+      (b) => Object.keys((b.media ?? {}) as object).includes(String(a.picture))],
+    ["picture", `/files/${a.picture}`, (b) => b.status === "ready" && b.attached_type === "form"],
   ];
   for (const [name, path, intact] of checks) {
     const res = await A.get(path);

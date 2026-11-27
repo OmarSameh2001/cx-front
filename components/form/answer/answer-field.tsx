@@ -1,6 +1,9 @@
 "use client";
 
+import { Star } from "lucide-react";
 import type { FormFieldRead } from "@/dto/form/form";
+import { NOT_APPLICABLE, pointRange, type QuestionConfig } from "@/dto/form/question-config";
+import { useMedia } from "@/components/form/media/media-context";
 import FileAnswerInput from "./file-answer-input";
 import { useTranslations } from "next-intl";
 
@@ -11,10 +14,223 @@ interface Props {
   disabled?: boolean;
 }
 
+// A radio or checkbox laid invisibly over its whole box: clicking anywhere
+// on the box (or the input itself) picks it, and it stays a real input for
+// keyboards and screen readers.
+const COVER_INPUT = "absolute inset-0 h-full w-full cursor-pointer opacity-0 m-0 disabled:cursor-not-allowed";
+
+const inputCls =
+  "w-full px-3 py-2 rounded-md border border-border bg-background outline-none focus:border-primary text-sm text-foreground disabled:opacity-60";
+
+function asList(value: unknown): string[] {
+  if (Array.isArray(value)) return value.map(String);
+  if (typeof value === "string" && value) return value.split(",").map((s) => s.trim());
+  return [];
+}
+
+function asNumber(value: unknown): number | null {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value === "string" && value.trim() !== "" && Number.isFinite(Number(value))) return Number(value);
+  return null;
+}
+
+// A number input that hands over a number, or undefined while it's empty.
+function NumberInput({
+  value,
+  onChange,
+  disabled,
+  config,
+  step,
+  prefix,
+  suffix,
+}: {
+  value: unknown;
+  onChange: (value: unknown) => void;
+  disabled?: boolean;
+  config: QuestionConfig;
+  step: number | "any";
+  prefix?: string;
+  suffix?: string | null;
+}) {
+  const current = asNumber(value);
+  return (
+    <div className="flex items-center gap-2 max-w-xs">
+      {prefix && <span className="text-sm text-muted-foreground">{prefix}</span>}
+      <input
+        type="number"
+        inputMode="decimal"
+        dir="ltr"
+        value={current ?? ""}
+        min={config.min ?? undefined}
+        max={config.max ?? undefined}
+        step={step}
+        onChange={(e) => onChange(e.target.value === "" ? undefined : Number(e.target.value))}
+        disabled={disabled}
+        className={inputCls}
+      />
+      {suffix && <span className="text-sm text-muted-foreground">{suffix}</span>}
+    </div>
+  );
+}
+
+// A row of points to pick one of (scale, NPS).
+function PointPicker({
+  field,
+  value,
+  onChange,
+  disabled,
+  lowLabel,
+  highLabel,
+}: {
+  field: FormFieldRead;
+  value: unknown;
+  onChange: (value: unknown) => void;
+  disabled?: boolean;
+  lowLabel?: string | null;
+  highLabel?: string | null;
+}) {
+  const t = useTranslations("forms");
+  const [from, to] = pointRange(field.type, field.config);
+  const selected = value === NOT_APPLICABLE ? NOT_APPLICABLE : asNumber(value);
+  const points = Array.from({ length: Math.max(0, to - from + 1) }, (_, i) => from + i);
+  return (
+    <div className="flex flex-col gap-2">
+      <div role="radiogroup" className="flex items-center gap-1.5 flex-wrap">
+        {points.map((n) => (
+          <label
+            key={n}
+            className={[
+              "relative h-9 min-w-9 px-2 inline-flex items-center justify-center rounded-md border text-sm cursor-pointer transition-colors focus-within:ring-2 focus-within:ring-primary",
+              selected === n
+                ? "bg-primary text-primary-foreground border-primary"
+                : "bg-background text-foreground border-border hover:bg-accent hover:text-accent-foreground",
+              disabled ? "opacity-60 cursor-not-allowed" : "",
+            ].join(" ")}
+          >
+            <input
+              type="radio"
+              name={`field-${field.id}`}
+              value={n}
+              checked={selected === n}
+              onChange={() => onChange(n)}
+              disabled={disabled}
+              className={COVER_INPUT}
+            />
+            {n}
+          </label>
+        ))}
+        {field.type === "scale" && field.config?.allow_na && (
+          <label
+            className={[
+              "relative h-9 px-3 inline-flex items-center justify-center rounded-md border text-sm cursor-pointer transition-colors focus-within:ring-2 focus-within:ring-primary",
+              selected === NOT_APPLICABLE
+                ? "bg-primary text-primary-foreground border-primary"
+                : "bg-background text-foreground border-border hover:bg-accent hover:text-accent-foreground",
+              disabled ? "opacity-60 cursor-not-allowed" : "",
+            ].join(" ")}
+          >
+            <input
+              type="radio"
+              name={`field-${field.id}`}
+              value={NOT_APPLICABLE}
+              checked={selected === NOT_APPLICABLE}
+              onChange={() => onChange(NOT_APPLICABLE)}
+              disabled={disabled}
+              className={COVER_INPUT}
+            />
+            {t("notApplicable")}
+          </label>
+        )}
+      </div>
+      {(lowLabel || highLabel) && (
+        <div className="flex justify-between gap-4 text-xs text-muted-foreground">
+          <span>{lowLabel}</span>
+          <span className="text-end">{highLabel}</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Grid({
+  field,
+  value,
+  onChange,
+  disabled,
+}: {
+  field: FormFieldRead;
+  value: unknown;
+  onChange: (value: unknown) => void;
+  disabled?: boolean;
+}) {
+  const rows = field.config?.rows ?? [];
+  const columns = field.config?.columns ?? [];
+  const multiple = field.type === "checkbox_grid";
+  const answers = value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+
+  const pick = (row: string, column: string) => {
+    if (disabled) return;
+    const next = { ...answers };
+    if (multiple) {
+      const had = asList(answers[row]);
+      const list = had.includes(column) ? had.filter((c) => c !== column) : [...had, column];
+      if (list.length) next[row] = list;
+      else delete next[row];
+    } else {
+      next[row] = column;
+    }
+    onChange(Object.keys(next).length ? next : undefined);
+  };
+
+  return (
+    <div className="overflow-x-auto -mx-1 px-1">
+      <table className="min-w-full text-sm border-separate border-spacing-y-1">
+        <thead>
+          <tr>
+            <th className="sticky start-0 bg-card" />
+            {columns.map((c) => (
+              <th key={c} scope="col" className="px-2 pb-1 text-xs font-normal text-muted-foreground text-center align-bottom min-w-16">
+                {c}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => {
+            const picked = multiple ? asList(answers[row]) : [String(answers[row] ?? "")];
+            return (
+              <tr key={row} className="bg-muted/30">
+                <th scope="row" className="sticky start-0 bg-card px-2 py-2 text-start font-normal text-foreground min-w-32">
+                  {row}
+                </th>
+                {columns.map((c) => (
+                  <td key={c} className="px-2 py-2 text-center">
+                    <input
+                      type={multiple ? "checkbox" : "radio"}
+                      name={`field-${field.id}-${row}`}
+                      checked={picked.includes(c)}
+                      onChange={() => pick(row, c)}
+                      disabled={disabled}
+                      aria-label={`${row}: ${c}`}
+                      className="h-4 w-4 accent-primary"
+                    />
+                  </td>
+                ))}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 export default function AnswerField({ field, value, onChange, disabled }: Props) {
   const tc = useTranslations("common");
-  const inputCls =
-    "w-full px-3 py-2 rounded-md border border-border bg-background outline-none focus:border-primary text-sm text-foreground disabled:opacity-60";
+  const t = useTranslations("forms");
+  const media = useMedia();
+  const config = field.config ?? {};
+  const optionImage = (i: number) => media.url(config.option_images?.[i]?.file_id);
 
   switch (field.type) {
     case "single_choice":
@@ -26,7 +242,7 @@ export default function AnswerField({ field, value, onChange, disabled }: Props)
       const selected = value == null ? "" : String(value);
       return (
         <div className="flex flex-col gap-2">
-          {options.map((opt) => (
+          {options.map((opt, i) => (
             <label
               key={opt}
               className="flex items-center gap-3 cursor-pointer text-sm text-foreground"
@@ -40,6 +256,9 @@ export default function AnswerField({ field, value, onChange, disabled }: Props)
                 disabled={disabled}
                 className="h-4 w-4 accent-primary"
               />
+              {optionImage(i) && (
+                <img src={optionImage(i)!} alt="" className="h-12 w-12 rounded-md object-cover border border-border" />
+              )}
               {labels[opt] ?? opt}
             </label>
           ))}
@@ -48,11 +267,7 @@ export default function AnswerField({ field, value, onChange, disabled }: Props)
     }
     case "multi_choice": {
       const options = field.options ?? [];
-      const selected = Array.isArray(value)
-        ? (value as string[]).map(String)
-        : typeof value === "string" && value
-        ? value.split(",").map((s) => s.trim())
-        : [];
+      const selected = asList(value);
       const toggle = (opt: string) => {
         if (disabled) return;
         const has = selected.includes(opt);
@@ -63,7 +278,7 @@ export default function AnswerField({ field, value, onChange, disabled }: Props)
       };
       return (
         <div className="flex flex-col gap-2">
-          {options.map((opt) => (
+          {options.map((opt, i) => (
             <label
               key={opt}
               className="flex items-center gap-3 cursor-pointer text-sm text-foreground"
@@ -75,13 +290,81 @@ export default function AnswerField({ field, value, onChange, disabled }: Props)
                 disabled={disabled}
                 className="h-4 w-4 accent-primary"
               />
+              {optionImage(i) && (
+                <img src={optionImage(i)!} alt="" className="h-12 w-12 rounded-md object-cover border border-border" />
+              )}
               {opt}
             </label>
           ))}
         </div>
       );
     }
+    case "dropdown": {
+      const options = field.options ?? [];
+      return (
+        <select
+          value={typeof value === "string" ? value : ""}
+          onChange={(e) => onChange(e.target.value || undefined)}
+          disabled={disabled}
+          className={`${inputCls} max-w-md`}
+        >
+          <option value="">{t("choose")}</option>
+          {options.map((opt) => (
+            <option key={opt} value={opt}>
+              {opt}
+            </option>
+          ))}
+        </select>
+      );
+    }
+    case "image_choice": {
+      const options = field.options ?? [];
+      const multiple = !!config.multiple;
+      const selected = multiple ? asList(value) : [typeof value === "string" ? value : ""];
+      const pick = (opt: string) => {
+        if (disabled) return;
+        if (!multiple) return onChange(opt);
+        const next = selected.includes(opt) ? selected.filter((s) => s !== opt) : [...selected, opt];
+        onChange(next);
+      };
+      return (
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+          {options.map((opt, i) => {
+            const on = selected.includes(opt);
+            const src = optionImage(i);
+            return (
+              <label
+                key={opt}
+                className={[
+                  "relative flex flex-col rounded-lg border overflow-hidden cursor-pointer transition-colors focus-within:ring-2 focus-within:ring-primary",
+                  on ? "border-primary ring-2 ring-primary" : "border-border hover:bg-accent",
+                  disabled ? "opacity-60 cursor-not-allowed" : "",
+                ].join(" ")}
+              >
+                <input
+                  type={multiple ? "checkbox" : "radio"}
+                  name={`field-${field.id}`}
+                  checked={on}
+                  onChange={() => pick(opt)}
+                  disabled={disabled}
+                  className={COVER_INPUT}
+                />
+                <span className="aspect-square bg-muted/40 flex items-center justify-center">
+                  {src ? (
+                    <img src={src} alt={config.option_images?.[i]?.alt ?? opt} className="h-full w-full object-cover" />
+                  ) : (
+                    <span className="text-xs text-muted-foreground">{opt}</span>
+                  )}
+                </span>
+                <span className="px-2 py-1.5 text-sm text-foreground">{opt}</span>
+              </label>
+            );
+          })}
+        </div>
+      );
+    }
     case "text":
+      // unchanged by E2.1: short answers keep their small text box
       return (
         <textarea
           rows={3}
@@ -89,6 +372,17 @@ export default function AnswerField({ field, value, onChange, disabled }: Props)
           onChange={(e) => onChange(e.target.value)}
           disabled={disabled}
           className={inputCls}
+        />
+      );
+    case "long_text":
+      return (
+        <textarea
+          rows={6}
+          value={typeof value === "string" ? value : ""}
+          onChange={(e) => onChange(e.target.value)}
+          disabled={disabled}
+          maxLength={config.max_length ?? 20000}
+          className={`${inputCls} resize-y`}
         />
       );
     case "date":
@@ -99,6 +393,17 @@ export default function AnswerField({ field, value, onChange, disabled }: Props)
           onChange={(e) => onChange(e.target.value)}
           disabled={disabled}
           className={inputCls}
+        />
+      );
+    case "time":
+      return (
+        <input
+          type="time"
+          dir="ltr"
+          value={typeof value === "string" ? value : ""}
+          onChange={(e) => onChange(e.target.value || undefined)}
+          disabled={disabled}
+          className={`${inputCls} max-w-40`}
         />
       );
     case "email":
@@ -121,43 +426,119 @@ export default function AnswerField({ field, value, onChange, disabled }: Props)
           className={inputCls}
         />
       );
-    case "scale": {
-      const labels = field.options ?? ["", ""];
-      const length = 5;
-      const selected = typeof value === "number" ? value : Number(value) || 0;
+    case "number":
       return (
-        <div className="flex flex-col gap-2">
-          <div className="flex items-center gap-3 flex-wrap">
-            {Array.from({ length }, (_, i) => i + 1).map((n) => (
-              <label
-                key={n}
-                className="flex flex-col items-center gap-1 cursor-pointer"
-              >
-                <span className="text-xs text-muted-foreground">{n}</span>
-                <input
-                  type="radio"
-                  name={`field-${field.id}`}
-                  value={n}
-                  checked={selected === n}
-                  onChange={() => onChange(n)}
-                  disabled={disabled}
-                  className="h-4 w-4 accent-primary"
-                />
-              </label>
-            ))}
+        <NumberInput
+          value={value}
+          onChange={onChange}
+          disabled={disabled}
+          config={config}
+          step={config.integer_only ? 1 : "any"}
+          suffix={config.unit}
+        />
+      );
+    case "currency":
+      return (
+        <NumberInput
+          value={value}
+          onChange={onChange}
+          disabled={disabled}
+          config={{ ...config, min: config.min ?? 0 }}
+          step={0.01}
+          prefix={config.currency ?? "USD"}
+        />
+      );
+    case "slider": {
+      const min = config.min ?? 0;
+      const max = config.max ?? 100;
+      const current = asNumber(value);
+      return (
+        <div className="flex flex-col gap-1 max-w-md">
+          <div className="flex items-center gap-3">
+            <input
+              type="range"
+              min={min}
+              max={max}
+              step={config.step ?? 1}
+              value={current ?? min}
+              onChange={(e) => onChange(Number(e.target.value))}
+              disabled={disabled}
+              aria-valuetext={current == null ? t("notAnswered") : String(current)}
+              className="flex-1 accent-primary"
+            />
+            <span className="w-14 text-end text-sm text-foreground tabular-nums">{current ?? "—"}</span>
           </div>
-          {(labels[0] || labels[1]) && (
-            <div className="flex justify-between text-xs text-muted-foreground">
-              <span>{labels[0]}</span>
-              <span>{labels[1]}</span>
-            </div>
-          )}
+          <div className="flex justify-between text-xs text-muted-foreground">
+            <span>{config.low_label || min}</span>
+            <span>{config.high_label || max}</span>
+          </div>
         </div>
       );
     }
+    case "scale": {
+      const labels = field.options ?? ["", ""];
+      return (
+        <PointPicker field={field} value={value} onChange={onChange} disabled={disabled} lowLabel={labels[0]} highLabel={labels[1]} />
+      );
+    }
+    case "nps":
+      return (
+        <PointPicker
+          field={field}
+          value={value}
+          onChange={onChange}
+          disabled={disabled}
+          lowLabel={config.low_label || t("npsLow")}
+          highLabel={config.high_label || t("npsHigh")}
+        />
+      );
+    case "rating": {
+      const [, levels] = pointRange("rating", config);
+      const current = asNumber(value) ?? 0;
+      return (
+        <div role="radiogroup" className="flex items-center gap-1 flex-wrap">
+          {Array.from({ length: levels }, (_, i) => i + 1).map((n) => (
+            <label
+              key={n}
+              className={[
+                "relative inline-flex rounded focus-within:ring-2 focus-within:ring-primary",
+                disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer",
+              ].join(" ")}
+            >
+              <input
+                type="radio"
+                name={`field-${field.id}`}
+                value={n}
+                checked={current === n}
+                onChange={() => onChange(n)}
+                disabled={disabled}
+                aria-label={t("stars", { count: n })}
+                className={COVER_INPUT}
+              />
+              <Star
+                className={[
+                  "h-8 w-8 transition-colors",
+                  n <= current ? "fill-primary text-primary" : "text-muted-foreground hover:text-primary",
+                ].join(" ")}
+              />
+            </label>
+          ))}
+        </div>
+      );
+    }
+    case "likert":
+    case "choice_grid":
+    case "checkbox_grid":
+      return <Grid field={field} value={value} onChange={onChange} disabled={disabled} />;
     case "file":
       // uploads the file; the answer is {file_id, name, content_type, size}
       return <FileAnswerInput fieldId={field.id} value={value} onChange={onChange} disabled={disabled} />;
+    case "heading":
+    case "paragraph":
+    case "image":
+    case "video":
+      // display blocks are rendered by QuestionCard; nothing to answer
+      return null;
     default:
       return (
         <input

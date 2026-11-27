@@ -10,7 +10,10 @@ import type {
   RespondentForm,
   SubmissionRead,
 } from "@/dto/submission/submission";
-import AnswerField from "@/components/form/answer/answer-field";
+import QuestionCard, { questionNumbers } from "@/components/form/answer/question-card";
+import { CoverImage, ThemedPage } from "@/components/form/answer/form-theme";
+import { MediaScope } from "@/components/form/media/media-context";
+import { isDisplayType } from "@/dto/form/form-field";
 import { UploadScope } from "@/components/form/answer/upload-context";
 import {
   showConfirmToast,
@@ -283,7 +286,9 @@ export default function ExamPage({
     // exam questions aren't required, so warn about blanks instead of blocking
     const unanswered =
       form?.type === "exam"
-        ? form.fields.filter((f) => isAnswerMissing(answersRef.current[String(f.id)])).length
+        ? form.fields.filter(
+            (f) => !isDisplayType(f.type) && isAnswerMissing(answersRef.current[String(f.id)])
+          ).length
         : 0;
     showConfirmToast({
       title: unanswered > 0 ? t("confirmUnansweredTitle") : t("confirmTitle"),
@@ -369,7 +374,8 @@ export default function ExamPage({
   const isExam = form.type === "exam";
 
   return (
-    <div className="flex-1 min-h-screen bg-muted/40">
+    <MediaScope links={form.media}>
+    <ThemedPage theme={form.theme}>
       <div className="max-w-3xl mx-auto px-4 py-8 flex flex-col gap-4">
         <div className="flex items-center justify-between">
           <button
@@ -391,6 +397,7 @@ export default function ExamPage({
           )}
         </div>
 
+        <CoverImage theme={form.theme} />
         <header className="rounded-lg bg-card text-card-foreground border border-border border-t-8 border-t-primary shadow-sm p-6">
           <h1 className="text-2xl font-semibold text-foreground">{form.name}</h1>
           {form.description && (
@@ -477,7 +484,8 @@ export default function ExamPage({
           </div>
         </div>
       </div>
-    </div>
+    </ThemedPage>
+    </MediaScope>
   );
 }
 
@@ -504,22 +512,16 @@ function FormFields({
   const sortedFields = [...form.fields].sort((a, b) => a.order - b.order);
 
   // Build global question numbers preserving section order; a single page
-  // continues from the questions already seen on the path
-  const fieldNumber = new Map<number, number>();
-  if (onlySectionId != null) {
-    sortedFields
-      .filter((f) => f.section_id === onlySectionId)
-      .forEach((f, i) => fieldNumber.set(f.id, startNumber + i + 1));
-  } else if (hasSections) {
-    let n = 0;
-    for (const section of sections) {
-      for (const f of sortedFields.filter((sf) => sf.section_id === section.id)) {
-        fieldNumber.set(f.id, ++n);
-      }
-    }
-  } else {
-    sortedFields.forEach((f, i) => fieldNumber.set(f.id, i + 1));
-  }
+  // continues from the questions already seen on the path. Display blocks
+  // aren't numbered.
+  const fieldNumber =
+    onlySectionId != null
+      ? questionNumbers(sortedFields.filter((f) => f.section_id === onlySectionId), startNumber)
+      : questionNumbers(
+          hasSections
+            ? sections.flatMap((section) => sortedFields.filter((sf) => sf.section_id === section.id))
+            : sortedFields
+        );
 
   if (!hasSections) {
     return (
@@ -528,7 +530,7 @@ function FormFields({
           <FieldAnswerCard
             key={field.id}
             field={field}
-            num={fieldNumber.get(field.id)!}
+            num={fieldNumber.get(field.id)}
             answers={answers}
             disabled={disabled}
             onAnswer={onAnswer}
@@ -563,7 +565,7 @@ function FormFields({
               <FieldAnswerCard
                 key={field.id}
                 field={field}
-                num={fieldNumber.get(field.id)!}
+                num={fieldNumber.get(field.id)}
                 answers={answers}
                 disabled={disabled}
                 onAnswer={onAnswer}
@@ -584,31 +586,19 @@ function FieldAnswerCard({
   onAnswer,
 }: {
   field: RespondentField;
-  num: number;
+  num?: number;
   answers: Record<string, unknown>;
   disabled: boolean;
   onAnswer: (fieldId: number, value: unknown) => void;
 }) {
   return (
-    <div className="rounded-lg bg-card text-card-foreground border border-border shadow-sm p-5 flex flex-col gap-3">
-      <div>
-        <p className="text-sm font-medium text-foreground">
-          {num}. {field.question}
-          {field.is_required && (
-            <span className="text-destructive ms-1">*</span>
-          )}
-        </p>
-        {field.help_text && (
-          <p className="text-xs text-muted-foreground mt-1">{field.help_text}</p>
-        )}
-      </div>
-      <AnswerField
-        field={toAnswerField(field)}
-        value={answers[String(field.id)]}
-        onChange={(v) => onAnswer(field.id, v)}
-        disabled={disabled}
-      />
-    </div>
+    <QuestionCard
+      field={toAnswerField(field)}
+      num={num}
+      value={answers[String(field.id)]}
+      onChange={(v) => onAnswer(field.id, v)}
+      disabled={disabled}
+    />
   );
 }
 

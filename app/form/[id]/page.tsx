@@ -36,8 +36,13 @@ import { UnitsMultiSelect } from "@/components/units-multi-select";
 import {
   createField,
   hasTooFewOptions,
+  incompleteReason,
+  UNTITLED_TYPES,
   type FormField,
 } from "@/dto/form/form-field";
+import type { FormTheme } from "@/dto/form/question-config";
+import ThemeEditor from "@/components/form/theme-editor";
+import { MediaScope } from "@/components/form/media/media-context";
 import type {
   FormCreatePayload,
   FormFieldCreatePayload,
@@ -95,7 +100,13 @@ function toEditorField(fld: FormFieldRead, editorId?: string): FormField {
     score_weight: fld.score_weight,
     section_id: fld.section_id ?? null,
     branching: fld.branching ?? undefined,
+    config: fld.config ?? null,
   };
+}
+
+// pictures and videos may go without a title; questions may not
+function missingTitle(f: FormField): boolean {
+  return !f.question.trim() && !UNTITLED_TYPES.has(f.type);
 }
 
 function toFieldPayload(f: FormField): FormFieldCreatePayload {
@@ -112,6 +123,7 @@ function toFieldPayload(f: FormField): FormFieldCreatePayload {
     score_weight: f.score_weight,
     section_id: f.section_id ?? null,
     branching: hasBranching(f) ? f.branching : null,
+    config: f.config ?? null,
   };
 }
 
@@ -171,6 +183,7 @@ function lockedFields(saved: FormRead, fields: FormField[]): FormFieldRead[] {
       score_weight: sf.score_weight,
       section_id: sf.section_id ?? null,
       branching: sf.branching ?? null,
+      config: sf.config ?? null,
     };
   });
 }
@@ -215,6 +228,7 @@ export default function FormEditPage({
   const [timeLimit, setTimeLimit] = useState<string>("");
   const [maxAttempts, setMaxAttempts] = useState<string>("");
   const [resultsRevealed, setResultsRevealed] = useState<boolean>(false);
+  const [theme, setTheme] = useState<FormTheme | null>(null);
   const [selectedUnits, setSelectedUnits] = useState<LookupResult[]>([]);
   const [fields, setFields] = useState<FormField[]>([]);
   const [sections, setSections] = useState<FormSection[]>([]);
@@ -257,6 +271,7 @@ export default function FormEditPage({
         setTimeLimit(f.time_limit_minutes != null ? String(f.time_limit_minutes) : "");
         setMaxAttempts(f.max_attempts != null ? String(f.max_attempts) : "");
         setResultsRevealed(f.results_revealed);
+        setTheme(f.settings?.theme ?? null);
         loadStructure(f);
 
         if (f.assigned_to_units && f.assigned_to_units.length > 0) {
@@ -474,10 +489,10 @@ export default function FormEditPage({
       if (sections.some((s) => !s.title.trim())) return false;
       const sectionFields = fields.filter((f) => f.section_id != null);
       if (sectionFields.length === 0) return false;
-      if (sectionFields.some((f) => !f.question.trim())) return false;
+      if (sectionFields.some(missingTitle)) return false;
     } else {
       if (fields.length === 0) return false;
-      if (fields.some((f) => !f.question.trim())) return false;
+      if (fields.some(missingTitle)) return false;
     }
     if (fields.some(hasTooFewOptions)) return false;
     return true;
@@ -486,6 +501,18 @@ export default function FormEditPage({
   async function handleSave() {
     if (!canSubmit) {
       showErrorToast(t("fillRequired"));
+      return;
+    }
+    // a grid without rows, a picture block without its picture...
+    const incomplete = fields.find((f) => incompleteReason(f));
+    const reason = incomplete && incompleteReason(incomplete);
+    if (incomplete && reason) {
+      showErrorToast(
+        t(`incomplete.${reason}`, {
+          question: incomplete.question.trim() || t(`fieldType.${incomplete.type}`),
+        })
+      );
+      setActiveId(incomplete.id);
       return;
     }
     const parsedTimeLimit = timeLimit.trim() === "" ? null : Number(timeLimit);
@@ -549,6 +576,7 @@ export default function FormEditPage({
       time_limit_minutes: structure.type === "exam" ? parsedTimeLimit : null,
       max_attempts: parsedMaxAttempts,
       results_revealed: resultsRevealed,
+      settings: { theme },
       ...structure,
     };
     setBusy(true);
@@ -676,6 +704,7 @@ export default function FormEditPage({
   }
 
   return (
+    <MediaScope links={form?.media}>
     <div className="flex-1 min-h-screen bg-muted/40">
       <div className="max-w-3xl mx-auto px-4 py-10 flex flex-col gap-4">
         <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -908,6 +937,8 @@ export default function FormEditPage({
                 </label>
               </div>
             </header>
+
+            <ThemeEditor key={form?.id ?? "new"} theme={theme} onChange={setTheme} />
 
             {/* ── sections toolbar ── */}
             <div className="flex items-center justify-between px-1 flex-wrap gap-2">
@@ -1186,5 +1217,6 @@ export default function FormEditPage({
         )}
       </div>
     </div>
+    </MediaScope>
   );
 }

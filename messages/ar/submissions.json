@@ -37,5 +37,12 @@
   "referenceAnswer": "الإجابة المرجعية",
   "correctAnswer": "الإجابة الصحيحة",
   "correct": "صحيحة",
-  "incorrect": "خاطئة"
+  "incorrect": "خاطئة",
+  "notApplicable": "لا ينطبق",
+  "nps": {
+    "promoter": "مروّج",
+    "passive": "محايد",
+    "detractor": "منتقد"
+  },
+  "starsOf": "{value} من {max} نجوم"
 }
