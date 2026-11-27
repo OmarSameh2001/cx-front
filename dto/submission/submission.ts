@@ -1,6 +1,7 @@
-import type { FormType, SectionTarget } from "@/dto/form/form";
+import type { FormType, SectionRoute, SectionTarget } from "@/dto/form/form";
 import type { FieldType } from "@/dto/form/form-field";
 import type { FormTheme, MediaLinks, QuestionConfig } from "@/dto/form/question-config";
+import type { Rule } from "@/utils/rules/engine";
 
 export type SubmissionStatus =
   | "in_progress"
@@ -90,7 +91,9 @@ export interface RespondentField {
   help_text?: string | null;
   is_required: boolean;
   section_id?: number | null;
-  branching?: Record<string, SectionTarget> | null;
+  // what rules call the question, and the rule that shows it (E2.3)
+  key?: string | null;
+  visible_if?: Rule | null;
   config?: QuestionConfig | null;
 }
 
@@ -100,6 +103,8 @@ export interface RespondentSection {
   description?: string | null;
   order: number;
   next_section_id?: SectionTarget | null;
+  // tried in order after the section; old branching comes as routes too
+  routes?: SectionRoute[] | null;
 }
 
 export interface RespondentForm {
@@ -116,4 +121,6 @@ export interface RespondentForm {
   media?: MediaLinks;
   show_progress?: boolean;
   anonymous?: boolean;
+  // the prefilled link's hidden values that the form's rules read (E2.3)
+  hidden?: Record<string, unknown>;
 }

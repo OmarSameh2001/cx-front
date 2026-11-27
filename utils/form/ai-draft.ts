@@ -1,4 +1,4 @@
-import type { FormField } from "@/dto/form/form-field";
+import { newFieldKey, type FormField } from "@/dto/form/form-field";
 import type {
   FormCreatePayload,
   FormFieldCreatePayload,
@@ -7,6 +7,7 @@ import type {
   SubmitterType,
 } from "@/dto/form/form";
 import { orderedSections } from "./branching";
+import { withRoutes } from "./conditions";
 
 // Create-page state built from an AI-generated draft. assigned_to_units is
 // never set by the generator, so the page keeps its selected units.
@@ -28,6 +29,7 @@ export interface AiDraftState {
 function toDraftField(fld: FormFieldCreatePayload): FormField {
   return {
     id: crypto.randomUUID(),
+    key: newFieldKey(),
     question: fld.question,
     type: fld.type,
     options: fld.options ?? undefined,
@@ -43,7 +45,11 @@ function toDraftField(fld: FormFieldCreatePayload): FormField {
 }
 
 export function aiDraftToState(payload: FormCreatePayload): AiDraftState {
-  const sections = payload.sections != null ? orderedSections(payload.sections) : [];
+  // the generator still answers with branching on questions: as routes here
+  const { sections, fields } = withRoutes(
+    payload.sections != null ? orderedSections(payload.sections) : [],
+    [...payload.fields].sort((a, b) => a.order - b.order).map(toDraftField)
+  );
   const maxSectionId = sections.reduce((max, s) => Math.max(max, s.id), 0);
   return {
     name: payload.name,
@@ -53,7 +59,7 @@ export function aiDraftToState(payload: FormCreatePayload): AiDraftState {
     timeLimit: payload.time_limit_minutes != null ? String(payload.time_limit_minutes) : "",
     maxAttempts: payload.max_attempts != null ? String(payload.max_attempts) : "",
     resultsRevealed: payload.results_revealed ?? false,
-    fields: [...payload.fields].sort((a, b) => a.order - b.order).map(toDraftField),
+    fields,
     sections,
     hasSections: payload.sections != null,
     nextSectionId: maxSectionId + 1,

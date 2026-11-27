@@ -55,13 +55,8 @@ import { NpsField, RatingField } from "./fields/rating/rating";
 import { CurrencyField, LongTextField, NumberField, SliderField, TimeField } from "./fields/number/number";
 import GridField from "./fields/grid/grid";
 import { ImageBlockField, QuestionPicture, TextBlockField, VideoBlockField } from "./fields/blocks/blocks";
-import BranchingEditor from "./branching-editor";
-import {
-  hasActiveBranching,
-  isBranchable,
-  type BranchTarget,
-  type OptionRename,
-} from "@/utils/form/branching";
+import VisibilityEditor from "./logic/visibility-editor";
+import type { OptionRename } from "@/utils/form/branching";
 
 interface Props {
   field: FormField;
@@ -76,10 +71,6 @@ interface Props {
   onFocus?: () => void;
   /** Form has responses: only the question, help text, required flag and order can change. */
   locked?: boolean;
-  /** Sections this question can jump to; leave undefined where branching isn't allowed. */
-  branchTargets?: BranchTarget[];
-  /** Set when another question in the same section already branches. */
-  branchDisabledReason?: string | null;
 }
 
 const TYPE_ICONS: Record<FieldType, React.ComponentType<{ className?: string }>> = {
@@ -348,8 +339,6 @@ export default function FieldCard({
   maxScore,
   onFocus,
   locked,
-  branchTargets,
-  branchDisabledReason,
 }: Props) {
   const t = useTranslations("builder");
   const tt = t;
@@ -390,10 +379,6 @@ export default function FieldCard({
   // a picture with the question: always on blocks' own editors, else when open or set
   const pictureKey = field.type === "file" ? "image_ref" : "image";
   const showPicture = !display && (isActive || !!field.config?.[pictureKey]);
-  const showBranching =
-    !!branchTargets &&
-    isBranchable(field.type) &&
-    (isActive || hasActiveBranching(field));
 
   return (
     <div
@@ -516,7 +501,7 @@ export default function FieldCard({
           </div>
         </div>
 
-        {/* Options, grading and branching are structure: frozen when locked */}
+        {/* Options, grading and conditions are structure: frozen when locked */}
         <fieldset disabled={locked} className="min-w-0 flex flex-col gap-4">
           {/* Body */}
           <div className="ps-1">
@@ -574,15 +559,7 @@ export default function FieldCard({
             </div>
           )}
 
-          {showBranching && (
-            <BranchingEditor
-              field={field}
-              targets={branchTargets!}
-              disabledReason={branchDisabledReason}
-              renaming={renaming}
-              onChange={onChange}
-            />
-          )}
+          <VisibilityEditor field={field} isActive={isActive} locked={locked} onChange={onChange} />
         </fieldset>
 
         {/* Footer */}

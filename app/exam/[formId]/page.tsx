@@ -21,7 +21,8 @@ import {
   showSuccessToast,
   showWarningToast,
 } from "@/utils/toaster/toaster";
-import { firstMissingRequired, isAnswerMissing, orderedSections } from "@/utils/form/branching";
+import { firstMissingRequired, isAnswerMissing } from "@/utils/form/branching";
+import { orderedSections, walk } from "@/utils/form/logic";
 import { useSectionPager } from "@/utils/form/use-section-pager";
 import { useNavigationGuard } from "@/app/_providers/navigation-guard-provider";
 import ProgressBar from "@/components/form/answer/progress-bar";
@@ -42,6 +43,7 @@ const NO_FIELDS: RespondentField[] = [];
 function toAnswerField(f: RespondentField): FormFieldRead {
   return {
     ...f,
+    key: f.key ?? String(f.id),
     options: f.options ?? null,
     help_text: f.help_text ?? null,
     right_answer: null,
@@ -83,6 +85,10 @@ export default function ExamPage({
   const [now, setNow] = useState(() => Date.now());
 
   const { setGuarded } = useNavigationGuard();
+
+  // --- which questions are shown and where the path goes (E2.3) ---
+  // cheap enough to work out on every render
+  const logicPath = walk({ sections: form?.sections, fields: form?.fields ?? NO_FIELDS }, answers, form?.hidden);
 
   const dirtyRef = useRef(false);
   const answersRef = useRef<Record<string, unknown>>({});
@@ -328,7 +334,10 @@ export default function ExamPage({
     const unanswered =
       form?.type === "exam"
         ? form.fields.filter(
-            (f) => !isDisplayType(f.type) && isAnswerMissing(answersRef.current[String(f.id)])
+            (f) =>
+              !isDisplayType(f.type) &&
+              logicPath.shown.has(f.id) &&
+              isAnswerMissing(answersRef.current[String(f.id)])
           ).length
         : 0;
     showConfirmToast({
@@ -340,22 +349,23 @@ export default function ExamPage({
     });
   }
 
-  // --- section pages (questionnaires with sections), following branching ---
+  // --- section pages (questionnaires with sections), following the routes ---
   const paged =
     form?.type === "questionnaire" && (form.sections?.length ?? 0) > 0;
   const pager = useSectionPager(
     paged ? form!.sections! : null,
-    form?.fields ?? NO_FIELDS,
-    answers
+    logicPath,
+    form?.fields ?? NO_FIELDS
   );
 
-  // required answers are checked page by page; only the path counts
-  function missingOn(sectionIds: number[]) {
+  // required answers are checked page by page; only questions shown count
+  function missingOn(sectionIds: number[] | null) {
     if (!form) return null;
-    const ids = new Set(sectionIds);
+    const ids = sectionIds && new Set(sectionIds);
     return firstMissingRequired(
       [...form.fields]
-        .filter((f) => f.section_id != null && ids.has(f.section_id))
+        .filter((f) => logicPath.shown.has(f.id))
+        .filter((f) => !ids || (f.section_id != null && ids.has(f.section_id)))
         .sort((a, b) => a.order - b.order),
       answers
     );
@@ -428,7 +438,7 @@ export default function ExamPage({
   const expired = remainingMs != null && remainingMs <= 0;
   const isExam = form.type === "exam";
   const progress = form.show_progress
-    ? progressOf(form.fields, answers, paged ? form.sections : null, pager.path)
+    ? progressOf(form.fields, answers, logicPath.shown)
     : null;
 
   return (
@@ -485,6 +495,7 @@ export default function ExamPage({
               answers={answers}
               disabled={expired || submitting}
               onAnswer={updateAnswer}
+              shown={logicPath.shown}
               onlySectionId={paged ? pager.current?.id : undefined}
               startNumber={pager.questionsBefore}
             />
@@ -557,6 +568,7 @@ function FormFields({
   answers,
   disabled,
   onAnswer,
+  shown,
   onlySectionId,
   startNumber = 0,
 }: {
@@ -564,6 +576,8 @@ function FormFields({
   answers: Record<string, unknown>;
   disabled: boolean;
   onAnswer: (fieldId: number, value: unknown) => void;
+  /** The questions the form's logic shows; the rest aren't rendered. */
+  shown: Set<number>;
   /** Render just this section (paged questionnaires). */
   onlySectionId?: number;
   /** Questions answered on earlier pages of the path, for numbering. */
@@ -572,7 +586,7 @@ function FormFields({
   const sections = orderedSections(form.sections ?? []);
   const hasSections = sections.length > 0;
 
-  const sortedFields = [...form.fields].sort((a, b) => a.order - b.order);
+  const sortedFields = form.fields.filter((f) => shown.has(f.id)).sort((a, b) => a.order - b.order);
 
   // Build global question numbers preserving section order; a single page
   // continues from the questions already seen on the path. Display blocks
@@ -603,14 +617,14 @@ function FormFields({
     );
   }
 
-  const shown =
+  const pages =
     onlySectionId != null
       ? sections.filter((s) => s.id === onlySectionId)
       : sections;
 
   return (
     <>
-      {shown.map((section) => {
+      {pages.map((section) => {
         const sFields = sortedFields.filter((f) => f.section_id === section.id);
         return (
           <div key={section.id} className="flex flex-col gap-4">

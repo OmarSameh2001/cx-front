@@ -23,10 +23,10 @@ import type { FormField } from "@/dto/form/form-field";
 import {
   decodeTarget,
   encodeTarget,
-  hasActiveBranching,
   type BranchTarget,
 } from "@/utils/form/branching";
 import FieldCard from "./field-card";
+import RoutesEditor from "./logic/routes-editor";
 import { useTranslations } from "next-intl";
 
 interface Props {
@@ -80,8 +80,6 @@ export default function SectionCard({
   const t = useTranslations("builder");
   const gradableFields = fields.filter((f) => GRADABLE_TYPES.includes(f.type));
   const totalFieldScore = gradableFields.reduce((s, f) => s + f.score_weight, 0);
-  // only one question per section may branch
-  const branchingField = fields.find(hasActiveBranching);
   const isLastSection = position === totalSections;
   const {
     attributes,
@@ -247,6 +245,14 @@ export default function SectionCard({
               </select>
             </label>
           )}
+          {branchTargets && (
+            <RoutesEditor
+              section={section}
+              targets={branchTargets}
+              locked={locked}
+              onChange={(routes) => onUpdateSection({ routes })}
+            />
+          )}
         </div>
       </div>
 
@@ -274,12 +280,6 @@ export default function SectionCard({
                 maxScore={scoringMode === "percentage" ? 100 - (totalFieldScore - field.score_weight) : undefined}
                 onFocus={() => onFocusField(field.id)}
                 locked={locked}
-                branchTargets={branchTargets}
-                branchDisabledReason={
-                  branchingField && branchingField.id !== field.id
-                    ? t("oneBranchPerSection")
-                    : null
-                }
               />
             ))}
           </SortableContext>

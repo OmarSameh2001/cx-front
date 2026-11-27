@@ -1,5 +1,6 @@
 import type { FieldType } from "./form-field";
 import type { FormTheme, MediaLinks, QuestionConfig } from "./question-config";
+import type { Rule } from "@/utils/rules/engine";
 
 export type SubmitterType = "employee" | "customer";
 export type FormType = "questionnaire" | "exam";
@@ -14,15 +15,23 @@ export type MyStatus =
   | "late"
   | "expired";
 
+// After a section: when `when` (a rule, see utils/form/logic.ts) holds, go
+// to `to`. A section's routes are tried in order (E2.3).
+export interface SectionRoute {
+  when: Rule;
+  to: SectionTarget;
+}
+
 export interface FormSection {
   id: number;
   title: string;
   description?: string | null;
   order: number;
   score_weight: number;
-  // where to go after this section when no branching answer applies;
+  // where to go after this section when no route applies;
   // null/missing means the next section by order
   next_section_id?: SectionTarget | null;
+  routes?: SectionRoute[] | null;
 }
 
 export interface FormFieldCreatePayload {
@@ -37,14 +46,19 @@ export interface FormFieldCreatePayload {
   is_required: boolean;
   score_weight: number;
   section_id?: number | null;
-  // answer -> section to jump to; only on single_choice, dropdown and boolean
+  // legacy answer -> section jumps; the server saves them as section routes
   branching?: Record<string, SectionTarget> | null;
+  // what rules call the question: a new one may bring its own (E2.3)
+  key?: string | null;
+  // the rule that shows the question; null: always
+  visible_if?: Rule | null;
   // per-type settings; an existing question sent without it keeps its own
   config?: QuestionConfig | null;
 }
 
 export interface FormFieldRead extends FormFieldCreatePayload {
   id: number;
+  key: string;
 }
 
 // What respondents see after submitting (T2.2.2): the first ending whose

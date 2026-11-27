@@ -35,6 +35,7 @@ import SectionCard from "@/components/form/section-card";
 import { UnitsMultiSelect } from "@/components/units-multi-select";
 import {
   createField,
+  newFieldKey,
   hasTooFewOptions,
   incompleteReason,
   UNTITLED_TYPES,
@@ -69,12 +70,9 @@ import {
   showLoadingSuccess,
   showLoadingError,
 } from "@/utils/toaster/toaster";
-import {
-  hasBranching,
-  orderedSections,
-  sanitizeBranching,
-  sectionBranchTargets,
-} from "@/utils/form/branching";
+import { orderedSections, sectionBranchTargets } from "@/utils/form/branching";
+import { sanitizeLogic, withRoutes } from "@/utils/form/conditions";
+import { LogicScope } from "@/components/form/logic/logic-context";
 import { cleanGrading, gradingClearedMessage, withExamRules } from "@/utils/form/grading";
 import { useAuth } from "@/app/_providers/auth-provider";
 import { AccessDenied } from "@/components/auth/access-denied";
@@ -103,6 +101,8 @@ function toEditorField(fld: FormFieldRead, editorId?: string): FormField {
     score_weight: fld.score_weight,
     section_id: fld.section_id ?? null,
     branching: fld.branching ?? undefined,
+    key: fld.key,
+    visible_if: fld.visible_if ?? null,
     config: fld.config ?? null,
   };
 }
@@ -125,13 +125,17 @@ function toFieldPayload(f: FormField): FormFieldCreatePayload {
     is_required: f.is_required,
     score_weight: f.score_weight,
     section_id: f.section_id ?? null,
-    branching: hasBranching(f) ? f.branching : null,
+    // old branching was turned into its section's routes when the form loaded
+    branching: null,
+    // a new question's key lets rules saved with it name it
+    key: f.key,
+    visible_if: f.visible_if ?? null,
     config: f.config ?? null,
   };
 }
 
 function toSectionPayload(s: FormSection): FormSection {
-  return { ...s, next_section_id: s.next_section_id ?? null };
+  return { ...s, next_section_id: s.next_section_id ?? null, routes: s.routes ?? null };
 }
 
 // Saved field id -> the editor id it had before the save, so a save doesn't
@@ -186,6 +190,8 @@ function lockedFields(saved: FormRead, fields: FormField[]): FormFieldRead[] {
       score_weight: sf.score_weight,
       section_id: sf.section_id ?? null,
       branching: sf.branching ?? null,
+      key: sf.key,
+      visible_if: sf.visible_if ?? null,
       config: sf.config ?? null,
     };
   });
@@ -244,6 +250,11 @@ export default function FormEditPage({
 
   const hasUnits = selectedUnits.length > 0;
   const hasSections = sections.length > 0;
+  // hidden fields (T2.2.7) that conditions may read
+  const hiddenKeys = useMemo(
+    () => new Set((behaviour.hidden_fields ?? []).map((h) => h.key)),
+    [behaviour.hidden_fields]
+  );
   const totalSectionWeight = sections.reduce((s, sec) => s + sec.score_weight, 0);
 
   // Replaces the editor's sections and fields with a saved form's, so fields
@@ -251,13 +262,18 @@ export default function FormEditPage({
   // response, so the editor is never editable before it is known.
   const loadStructure = useCallback((f: FormRead, editorIds?: Map<number, string>) => {
     // same order the backend uses, so section numbers and "later" match it
-    const loadedSections = orderedSections(f.sections ?? []);
+    // old branching on questions is edited as its sections' routes
+    const loaded = withRoutes(
+      orderedSections(f.sections ?? []),
+      f.fields.map((fld) => toEditorField(fld, editorIds?.get(fld.id)))
+    );
+    const loadedSections = loaded.sections;
     setSections(loadedSections);
     if (loadedSections.length > 0) {
       const maxId = Math.max(...loadedSections.map((s) => s.id));
       nextSectionId.current = maxId + 1;
     }
-    setFields(f.fields.map((fld) => toEditorField(fld, editorIds?.get(fld.id))));
+    setFields(loaded.fields);
     setStructureLocked(!!f.has_submissions);
   }, []);
 
@@ -341,8 +357,9 @@ export default function FormEditPage({
       const clone: FormField = {
         ...prev[idx],
         id: crypto.randomUUID(),
-        // the copy is a new field on save
+        // the copy is a new field on save, with its own key
         serverId: undefined,
+        key: newFieldKey(),
         options: prev[idx].options ? [...prev[idx].options!] : undefined,
         // a section can only have one branching question
         branching: undefined,
@@ -383,7 +400,7 @@ export default function FormEditPage({
     nextFields: FormField[],
     clearedMessage: string
   ) => {
-    const cleaned = sanitizeBranching(formType, nextSections, nextFields);
+    const cleaned = sanitizeLogic(formType, nextSections, nextFields, hiddenKeys);
     setSections(cleaned.sections);
     setFields(cleaned.fields);
     if (cleaned.changed) showInfoToast(clearedMessage);
@@ -469,7 +486,7 @@ export default function FormEditPage({
     // exams can't branch; questionnaires aren't graded
     const cleaned =
       next === "exam"
-        ? sanitizeBranching(next, sections, fields)
+        ? sanitizeLogic(next, sections, fields, hiddenKeys)
         : cleanGrading(next, sections, fields);
     if (!cleaned.changed) return;
     setSections(cleaned.sections);
@@ -553,7 +570,7 @@ export default function FormEditPage({
     } else {
       // last guards: drop branching rules and correct answers the backend would
       // reject (e.g. on emptied options); questionnaires carry no grading
-      const branched = sanitizeBranching(formType, hasSections ? sections : [], fields);
+      const branched = sanitizeLogic(formType, hasSections ? sections : [], fields, hiddenKeys);
       const cleaned = cleanGrading(formType, branched.sections, branched.fields);
       if (branched.changed || cleaned.changed) {
         setSections(cleaned.sections);
@@ -561,7 +578,7 @@ export default function FormEditPage({
       }
       if (branched.changed) {
         showInfoToast(
-          t("branchingInvalidRemoved")
+          t("logic.invalidRemoved")
         );
       }
       if (cleaned.changed) showInfoToast(t(gradingClearedMessage(formType)));
@@ -716,6 +733,12 @@ export default function FormEditPage({
 
   return (
     <MediaScope links={form?.media}>
+    <LogicScope
+      enabled={formType === "questionnaire"}
+      sections={hasSections ? sections : []}
+      fields={fields}
+      hiddenFields={behaviour.hidden_fields ?? []}
+    >
     <div className="flex-1 min-h-screen bg-muted/40">
       <div className="max-w-3xl mx-auto px-4 py-10 flex flex-col gap-4">
         <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -1230,6 +1253,7 @@ export default function FormEditPage({
         )}
       </div>
     </div>
+    </LogicScope>
     </MediaScope>
   );
 }

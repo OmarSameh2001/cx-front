@@ -3,7 +3,7 @@
 import { useCallback, useMemo, useState } from "react";
 import type { SectionTarget } from "@/dto/form/form";
 import { isDisplayType } from "@/dto/form/form-field";
-import { nextSectionId, orderedSections } from "./branching";
+import { orderedSections, type Path } from "./logic";
 
 interface PagerSection {
   id: number;
@@ -16,57 +16,51 @@ interface PagerSection {
 interface PagerField {
   id: number;
   type: string;
-  order?: number | null;
   section_id?: number | null;
-  branching?: Record<string, SectionTarget> | null;
 }
 
 /**
- * The longest start of `history` that still follows the rules from the first
- * section. A live path always does; a restored one may predate an edit to the
- * form, and is cut where it stops matching.
+ * The longest start of `history` that is also the start of the path the
+ * answers lead to. A live path always is; a restored one may predate an
+ * edit to the form or the answers, and is cut where it stops matching.
  */
-function followedPath(
-  history: number[],
-  ordered: PagerSection[],
-  fields: PagerField[],
-  answers: Record<string, unknown>
-): number[] {
-  const firstId = ordered[0]?.id;
-  if (firstId == null) return [];
-  const path = [firstId];
-  if (history[0] !== firstId) return path;
-  for (const id of history.slice(1)) {
-    if (nextSectionId(ordered, fields, path[path.length - 1], answers) !== id) break;
-    path.push(id);
+function followedPath(history: number[], ahead: number[]): number[] {
+  if (ahead.length === 0) return [];
+  const path = [ahead[0]];
+  for (let i = 1; i < history.length && i < ahead.length; i++) {
+    if (history[0] !== ahead[0] || history[i] !== ahead[i]) break;
+    path.push(ahead[i]);
   }
   return path;
 }
 
 /**
- * One section per page, following branching. `path` is the stack of visited
- * section ids, so Back returns to the page the respondent actually came from
- * even when branching skipped sections. Pass null sections to disable paging.
+ * One section per page, following the form's routes (E2.3). `logic` is the
+ * path the current answers lead to (utils/form/logic.ts walk): the sections
+ * from the first page to the end and the questions shown. `path` is the
+ * pages visited so far, so Back returns to the page the respondent came
+ * from. Pass null sections to disable paging.
  */
 export function useSectionPager<S extends PagerSection>(
   sections: S[] | null,
-  fields: PagerField[],
-  answers: Record<string, unknown>
+  logic: Path,
+  fields: PagerField[]
 ) {
   const ordered = useMemo(() => orderedSections(sections ?? []), [sections]);
   const [history, setHistory] = useState<number[]>([]);
 
-  const path = followedPath(history, ordered, fields, answers);
+  const ahead = sections && sections.length > 0 ? (logic.sections ?? []) : [];
+  const path = followedPath(history.length > 0 ? history : ahead.slice(0, 1), ahead);
   const currentId = path.length > 0 ? path[path.length - 1] : null;
   const current = ordered.find((s) => s.id === currentId) ?? null;
-  const nextId =
-    currentId == null ? null : nextSectionId(ordered, fields, currentId, answers);
+  const nextId = currentId == null ? null : (ahead[path.length] ?? null);
 
-  // questions on the pages already passed, so numbering follows the path
-  // instead of jumping over skipped sections
+  // questions shown on the pages already passed, so numbering follows the
+  // path instead of jumping over skipped sections and hidden questions
   const passed = new Set(path.slice(0, -1));
   const questionsBefore = fields.filter(
-    (f) => f.section_id != null && passed.has(f.section_id) && !isDisplayType(f.type)
+    (f) =>
+      f.section_id != null && passed.has(f.section_id) && !isDisplayType(f.type) && logic.shown.has(f.id)
   ).length;
 
   /** Puts back a saved path; it is trusted only as far as it still holds. */

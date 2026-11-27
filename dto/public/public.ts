@@ -7,7 +7,9 @@ export interface PublicFormField {
   help_text?: string | null;
   is_required: boolean;
   section_id?: number | null;
-  branching?: Record<string, import("@/dto/form/form").SectionTarget> | null;
+  // what rules call the question, and the rule that shows it (E2.3)
+  key?: string | null;
+  visible_if?: import("@/utils/rules/engine").Rule | null;
   config?: import("@/dto/form/question-config").QuestionConfig | null;
 }
 
@@ -17,7 +19,7 @@ export interface PublicForm {
   description: string | null;
   type: string;
   fields: PublicFormField[];
-  sections?: import("@/dto/form/form").FormSection[] | null;
+  sections?: import("@/dto/submission/submission").RespondentSection[] | null;
   theme?: import("@/dto/form/question-config").FormTheme | null;
   // links to the pictures the questions and the theme use, by file id
   media?: import("@/dto/form/question-config").MediaLinks;
@@ -37,6 +39,8 @@ export interface PublicForm {
   attempt?: string | null;
   // a prefilled link's starting answers
   prefill_answers?: Record<string, unknown>;
+  // its hidden values that the form's rules read (E2.3)
+  hidden?: Record<string, unknown>;
 }
 
 export interface CaptchaWidget {

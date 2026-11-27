@@ -17,7 +17,8 @@ import {
   showSuccessToast,
 } from "@/utils/toaster/toaster";
 import { HttpError } from "@/services/http";
-import { firstMissingRequired, orderedSections } from "@/utils/form/branching";
+import { firstMissingRequired } from "@/utils/form/branching";
+import { orderedSections, walk } from "@/utils/form/logic";
 import { useSectionPager } from "@/utils/form/use-section-pager";
 import {
   clearPublicProgress,
@@ -38,6 +39,7 @@ const NO_FIELDS: PublicFormField[] = [];
 function toAnswerField(f: PublicFormField): FormFieldRead {
   return {
     id: f.id,
+    key: f.key ?? String(f.id),
     question: f.question,
     type: f.type as FormFieldRead["type"],
     options: f.options ?? null,
@@ -104,12 +106,17 @@ export default function PublicFormPage({
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const [captchaKey, setCaptchaKey] = useState(0);
 
-  // one section per page, following branching
+  // which questions are shown and where the path goes (E2.3)
+  const logicPath = useMemo(
+    () => walk({ sections: form?.sections, fields: form?.fields ?? NO_FIELDS }, answers, form?.hidden),
+    [form?.sections, form?.fields, form?.hidden, answers]
+  );
+  // one section per page, following the routes
   const paged = (form?.sections?.length ?? 0) > 0;
   const pager = useSectionPager(
     paged ? form!.sections! : null,
-    form?.fields ?? NO_FIELDS,
-    answers
+    logicPath,
+    form?.fields ?? NO_FIELDS
   );
   const onFirstPage = !pager.canGoBack;
   const restorePath = pager.restore;
@@ -188,8 +195,8 @@ export default function PublicFormPage({
     setAnswers((prev) => ({ ...prev, [String(id)]: v }));
 
   const progress = useMemo(
-    () => (form?.show_progress ? progressOf(form.fields, answers, form.sections, pager.path) : null),
-    [form, answers, pager.path]
+    () => (form?.show_progress ? progressOf(form.fields, answers, logicPath.shown) : null),
+    [form, answers, logicPath]
   );
 
   // details live on the first page only, so send the respondent there to fix them
@@ -212,12 +219,14 @@ export default function PublicFormPage({
     return false;
   }
 
-  // required answers only count on the sections the respondent goes through
+  // required answers only count on the sections the respondent goes
+  // through, and only for the questions shown
   function missingAnswer(sectionIds: number[] | null) {
     if (!form) return null;
     const ids = sectionIds && new Set(sectionIds);
     return firstMissingRequired(
       [...form.fields]
+        .filter((f) => logicPath.shown.has(f.id))
         .filter((f) => !ids || (f.section_id != null && ids.has(f.section_id)))
         .sort((a, b) => a.order - b.order),
       answers
@@ -478,6 +487,7 @@ export default function PublicFormPage({
               answers={answers}
               disabled={busy}
               onAnswer={updateAnswer}
+              shown={logicPath.shown}
               onlySectionId={paged ? pager.current?.id : undefined}
               startNumber={pager.questionsBefore}
             />
@@ -576,6 +586,7 @@ function PublicFormFields({
   answers,
   disabled,
   onAnswer,
+  shown,
   onlySectionId,
   startNumber = 0,
 }: {
@@ -583,6 +594,8 @@ function PublicFormFields({
   answers: Record<string, unknown>;
   disabled: boolean;
   onAnswer: (id: number, v: unknown) => void;
+  /** The questions the form's logic shows; the rest aren't rendered. */
+  shown: Set<number>;
   /** Render just this section (paged forms). */
   onlySectionId?: number;
   /** Questions answered on earlier pages of the path, for numbering. */
@@ -591,7 +604,7 @@ function PublicFormFields({
   const sections = orderedSections(form.sections ?? []);
   const hasSections = sections.length > 0;
 
-  const sortedFields = [...form.fields].sort((a, b) => a.order - b.order);
+  const sortedFields = form.fields.filter((f) => shown.has(f.id)).sort((a, b) => a.order - b.order);
 
   // a single page continues from the questions already seen on the path;
   // display blocks aren't numbered
@@ -619,14 +632,14 @@ function PublicFormFields({
     return <>{sortedFields.map((f) => renderField(f, fieldNumber.get(f.id)))}</>;
   }
 
-  const shown =
+  const pages =
     onlySectionId != null
       ? sections.filter((s) => s.id === onlySectionId)
       : sections;
 
   return (
     <>
-      {shown.map((section) => {
+      {pages.map((section) => {
         const sFields = sortedFields.filter((f) => f.section_id === section.id);
         return (
           <div key={section.id} className="flex flex-col gap-4">

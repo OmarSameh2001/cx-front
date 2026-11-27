@@ -24,6 +24,7 @@ import SectionCard from "@/components/form/section-card";
 import AiGeneratePanel from "@/components/form/ai-generate-panel";
 import {
   createField,
+  newFieldKey,
   hasTooFewOptions,
   incompleteReason,
   UNTITLED_TYPES,
@@ -44,11 +45,9 @@ import {
   showInfoToast,
   showSuccessToast,
 } from "@/utils/toaster/toaster";
-import {
-  hasBranching,
-  sanitizeBranching,
-  sectionBranchTargets,
-} from "@/utils/form/branching";
+import { sectionBranchTargets } from "@/utils/form/branching";
+import { sanitizeLogic } from "@/utils/form/conditions";
+import { LogicScope } from "@/components/form/logic/logic-context";
 import { cleanGrading, gradingClearedMessage, withExamRules } from "@/utils/form/grading";
 import { aiDraftToState } from "@/utils/form/ai-draft";
 import type { FormTheme } from "@/dto/form/question-config";
@@ -75,7 +74,11 @@ function toFieldPayload(f: FormField): FormFieldCreatePayload {
     is_required: f.is_required,
     score_weight: f.score_weight,
     section_id: f.section_id ?? null,
-    branching: hasBranching(f) ? f.branching : null,
+    // routes live on sections; questions carry no branching any more
+    branching: null,
+    // the key lets rules saved with the new question name it
+    key: f.key,
+    visible_if: f.visible_if ?? null,
     config: f.config ?? null,
   };
 }
@@ -86,7 +89,7 @@ function missingTitle(f: FormField): boolean {
 }
 
 function toSectionPayload(s: FormSection): FormSection {
-  return { ...s, next_section_id: s.next_section_id ?? null };
+  return { ...s, next_section_id: s.next_section_id ?? null, routes: s.routes ?? null };
 }
 
 export default function FormCreatePage() {
@@ -123,6 +126,11 @@ export default function FormCreatePage() {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [scoringMode, setScoringMode] = useState<"weight" | "percentage">("weight");
   const hasSections = sections.length > 0;
+  // hidden fields (T2.2.7) that conditions may read
+  const hiddenKeys = useMemo(
+    () => new Set((behaviour.hidden_fields ?? []).map((h) => h.key)),
+    [behaviour.hidden_fields]
+  );
   const totalSectionWeight = sections.reduce((s, sec) => s + sec.score_weight, 0);
 
   const [submitting, setSubmitting] = useState(false);
@@ -154,6 +162,8 @@ export default function FormCreatePage() {
       const clone: FormField = {
         ...prev[idx],
         id: crypto.randomUUID(),
+        // a key of its own: two questions can't share one
+        key: newFieldKey(),
         options: prev[idx].options ? [...prev[idx].options!] : undefined,
         // a section can only have one branching question
         branching: undefined,
@@ -194,7 +204,7 @@ export default function FormCreatePage() {
     nextFields: FormField[],
     clearedMessage: string
   ) => {
-    const cleaned = sanitizeBranching(formType, nextSections, nextFields);
+    const cleaned = sanitizeLogic(formType, nextSections, nextFields, hiddenKeys);
     setSections(cleaned.sections);
     setFields(cleaned.fields);
     if (cleaned.changed) showInfoToast(clearedMessage);
@@ -300,7 +310,7 @@ export default function FormCreatePage() {
     // exams can't branch; questionnaires aren't graded
     const cleaned =
       next === "exam"
-        ? sanitizeBranching(next, sections, fields)
+        ? sanitizeLogic(next, sections, fields, hiddenKeys)
         : cleanGrading(next, sections, fields);
     if (!cleaned.changed) return;
     setSections(cleaned.sections);
@@ -374,7 +384,7 @@ export default function FormCreatePage() {
     }
     // last guards: drop branching rules and correct answers the backend would
     // reject (e.g. on emptied options); questionnaires carry no grading
-    const branched = sanitizeBranching(formType, hasSections ? sections : [], fields);
+    const branched = sanitizeLogic(formType, hasSections ? sections : [], fields, hiddenKeys);
     const cleaned = cleanGrading(formType, branched.sections, branched.fields);
     if (branched.changed || cleaned.changed) {
       setSections(cleaned.sections);
@@ -382,7 +392,7 @@ export default function FormCreatePage() {
     }
     if (branched.changed) {
       showInfoToast(
-        t("branchingInvalidRemoved")
+        t("logic.invalidRemoved")
       );
     }
     if (cleaned.changed) showInfoToast(t(gradingClearedMessage(formType)));
@@ -420,6 +430,12 @@ export default function FormCreatePage() {
 
   return (
     <MediaScope>
+    <LogicScope
+      enabled={formType === "questionnaire"}
+      sections={hasSections ? sections : []}
+      fields={fields}
+      hiddenFields={behaviour.hidden_fields ?? []}
+    >
     <div className="flex-1 min-h-screen bg-muted/40">
       <div className="max-w-3xl mx-auto px-4 py-10 flex flex-col gap-4">
         <AiGeneratePanel onDraft={applyAiDraft} />
@@ -732,6 +748,7 @@ export default function FormCreatePage() {
         </div>
       </div>
     </div>
+    </LogicScope>
     </MediaScope>
   );
 }

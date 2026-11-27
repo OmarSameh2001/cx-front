@@ -1,5 +1,6 @@
 import type { SectionTarget } from "./form";
 import type { QuestionConfig } from "./question-config";
+import type { Rule } from "@/utils/rules/engine";
 
 export type FieldType =
   | "single_choice"
@@ -59,6 +60,10 @@ export interface FormField {
   score_weight: number;
   section_id?: number | null;
   branching?: Record<string, SectionTarget>;
+  // what rules call the question (stable across saves); new ones get one here
+  key: string;
+  // the rule that shows the question; undefined: always (E2.3)
+  visible_if?: Rule | null;
   // per-type settings; see dto/form/question-config.ts
   config?: QuestionConfig | null;
 }
@@ -76,9 +81,15 @@ export const FIELD_TYPE_GROUPS: { key: "choice" | "rating" | "text" | "number" |
 
 export const FIELD_TYPES: FieldType[] = FIELD_TYPE_GROUPS.flatMap((g) => g.types);
 
+/** A key for a new question, in the server's format (32 hex characters). */
+export function newFieldKey(): string {
+  return crypto.randomUUID().replace(/-/g, "");
+}
+
 export function createField(order: number, type: FieldType = "single_choice"): FormField {
   const base: FormField = {
     id: crypto.randomUUID(),
+    key: newFieldKey(),
     question: "",
     type,
     order,
