@@ -54,6 +54,8 @@ test.describe("organisation admin", () => {
   test.use({ storageState: USERS.orgAdmin.storage });
 
   test("sets the progress bar and an ending in the Responses panel", async ({ page }) => {
+    // the editor is read-only while a form is on: turn it off to edit, as a person would
+    expect((await api.post(`/forms/${form.id}/deactivate`)).status()).toBe(200);
     await page.goto(`/form/${form.id}`);
     await page.getByRole("button", { name: "Responses" }).click();
     await page.getByLabel("Show a progress bar").check();
@@ -71,6 +73,8 @@ test.describe("organisation admin", () => {
     expect(stored.settings.endings).toEqual([
       expect.objectContaining({ title: "Thanks a lot", message: "We read every answer." }),
     ]);
+    // back on (publishing the edit) for the respondents below
+    expect((await api.post(`/forms/${form.id}/activate`)).status()).toBe(200);
   });
 });
 

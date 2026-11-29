@@ -100,7 +100,7 @@ test.describe("organisation admin", () => {
 
   test("grades an essay by hand, with a comment and an override", async ({ page }) => {
     await page.goto(`/submissions/${attempt}`);
-    await expect(page.getByText("Waiting for a grader")).toBeVisible();
+    await expect(page.getByText("Waiting for a grader", { exact: true })).toBeVisible();
     await expect(page.getByText(/1 answer is waiting for a grader/)).toBeVisible();
 
     const essay = page.locator("div.rounded-lg", { hasText: "Describe the visit" }).last();
@@ -123,6 +123,19 @@ test.describe("organisation admin", () => {
     await expect(page.getByText("40", { exact: true })).toBeVisible();
     await expect(page.getByText(/Set by a grader; the answers scored 62.5\. Reason: Visit report was late/)).toBeVisible();
     await expect(page.getByText("Not passed", { exact: true }).first()).toBeVisible();
+  });
+
+  // Submissions 1 and 4 (seeded exams) kept their pre-percentage scores
+  // through the results backfill (E1.6): no breakdown, and nothing to grade.
+  test("a score kept from older rules shows as it is, with no grading form", async ({ page }) => {
+    const res = await admin.get("/submissions/1/detail");
+    const detail = res.status() === 200 ? await res.json() : null;
+    test.skip(!detail || detail.score == null || detail.scores != null, "submission 1 isn't a kept score here");
+    expect(detail.can_grade).toBe(false);
+    await page.goto("/submissions/1");
+    await expect(page.getByText(`Score: ${detail.score}`)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Save grading" })).toHaveCount(0);
+    await expect(page.getByText("Waiting for a grader", { exact: true })).toHaveCount(0);
   });
 
   test("regrades a form's responses from its editor", async ({ page }) => {
