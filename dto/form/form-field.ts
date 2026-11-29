@@ -1,4 +1,4 @@
-import type { SectionTarget } from "./form";
+import type { QuestionScoring, SectionTarget } from "./form";
 import type { QuestionConfig } from "./question-config";
 import type { Rule } from "@/utils/rules/engine";
 
@@ -66,6 +66,8 @@ export interface FormField {
   visible_if?: Rule | null;
   // per-type settings; see dto/form/question-config.ts
   config?: QuestionConfig | null;
+  // points per answer for scale, rating, NPS and Likert (E2.4)
+  scoring?: QuestionScoring | null;
 }
 
 // The type menu's groups, in order. Labels are builder.fieldType.<type>.
@@ -243,6 +245,8 @@ export function withDefaultsForType(field: FormField, type: FieldType, defaults:
     options,
     config,
     right_answer: validRightAnswer(type, options, field.right_answer),
+    // points are per answer of one type
+    scoring: type === field.type ? field.scoring : null,
     ...(display ? { is_required: false, score_weight: 0, branching: undefined } : {}),
   };
 }

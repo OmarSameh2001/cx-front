@@ -35,6 +35,8 @@ test.beforeAll(async () => {
       name: formName,
       type: "questionnaire",
       submitter_type: ["customer", "employee"],
+      // scored (E2.4), so answers get points
+      scoring: { enabled: true },
       fields: [
         { question: Q.choice, type: "single_choice", options: ["Good", "Bad"], right_answer: "Good", score_weight: 2, is_required: true, order: 0 },
         { question: Q.scale, type: "scale", order: 1 },

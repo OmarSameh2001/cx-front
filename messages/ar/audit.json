@@ -95,13 +95,15 @@
       "published": "نشر النموذج",
       "answer_key_changed": "تغيير الإجابات الصحيحة",
       "version_restored": "استعادة إصدار قديم كمسودة",
+      "regraded": "إعادة تقييم الردود",
       "public_link_rotated": "استبدال الرابط العام",
       "public_link_revoked": "إيقاف الرابط العام",
       "results_revealed": "إظهار النتائج للمجيبين"
     },
     "submission": {
       "score_changed": "تغيّر الدرجة بإعادة التصحيح",
-      "score_overridden": "تعديل الدرجة يدويًا"
+      "score_overridden": "تعديل الدرجة يدويًا",
+      "graded": "تقييم الرد يدويًا"
     },
     "audit": { "purged": "حذف إدخالات التدقيق القديمة" }
   },

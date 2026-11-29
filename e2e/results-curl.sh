@@ -53,7 +53,7 @@ echo "  Engineering unit $ENGINEERING, Sales unit $SALES"
 
 echo "a form with one question of each kind"
 NAME="E2E results $(date +%s)"
-call admin POST /forms "{\"name\":\"$NAME\",\"type\":\"questionnaire\",\"submitter_type\":[\"customer\",\"employee\"],\"fields\":[
+call admin POST /forms "{\"name\":\"$NAME\",\"type\":\"questionnaire\",\"submitter_type\":[\"customer\",\"employee\"],\"scoring\":{\"enabled\":true},\"fields\":[
   {\"question\":\"How was it?\",\"type\":\"single_choice\",\"options\":[\"Good\",\"Bad\"],\"right_answer\":\"Good\",\"score_weight\":2,\"order\":0},
   {\"question\":\"Rate us\",\"type\":\"scale\",\"order\":1},
   {\"question\":\"What mattered?\",\"type\":\"multi_choice\",\"options\":[\"Price\",\"Speed\",\"Staff\"],\"order\":2},

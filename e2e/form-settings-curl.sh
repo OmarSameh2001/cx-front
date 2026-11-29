@@ -58,7 +58,7 @@ call agent GET /auth/me; need 200 "agent id"; AGENT_ID=$(echo "$BODY" | js d.id)
 S=$(date +%s)
 echo "bad settings are refused"
 create() {
-  call admin POST /forms "{\"name\":\"E2E settings $S\",\"type\":\"questionnaire\",\"submitter_type\":[\"customer\",\"employee\"],\"settings\":$1,\"fields\":[{\"question\":\"Pick\",\"type\":\"single_choice\",\"options\":[\"Good\",\"Bad\"],\"is_required\":true,\"score_weight\":1,\"right_answer\":\"Good\",\"order\":0},{\"question\":\"Why\",\"type\":\"text\",\"order\":1}]}"
+  call admin POST /forms "{\"name\":\"E2E settings $S\",\"type\":\"questionnaire\",\"submitter_type\":[\"customer\",\"employee\"],\"settings\":$1,\"scoring\":{\"enabled\":true},\"fields\":[{\"question\":\"Pick\",\"type\":\"single_choice\",\"options\":[\"Good\",\"Bad\"],\"is_required\":true,\"score_weight\":1,\"right_answer\":\"Good\",\"order\":0},{\"question\":\"Why\",\"type\":\"text\",\"order\":1}]}"
 }
 create '{"opens_at":"2026-12-02T00:00:00Z","closes_at":"2026-12-01T00:00:00Z"}'; expect 422 "closing before opening"
 create '{"endings":[{"id":1,"title":"Bye","redirect_url":"javascript:alert(1)"}]}'; expect 422 "a javascript: redirect"

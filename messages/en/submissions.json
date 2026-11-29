@@ -49,5 +49,37 @@
   "editedAt": "Changed {date}",
   "changeResponse": "Change response",
   "changeUntil": "You can change it until {date}",
-  "hiddenFields": "From the link"
+  "hiddenFields": "From the link",
+  "scoring": {
+    "title": "Score",
+    "passed": "Passed",
+    "failed": "Not passed",
+    "awaiting": "{count, plural, one {# answer is} other {# answers are}} waiting for a grader and not in the score yet.",
+    "awaitingQuestion": "Waiting for a grader",
+    "overridden": "Set by a grader; the answers scored {score}.",
+    "overrideReason": "Reason: {reason}",
+    "section": "Section {number}",
+    "weight": "weight {weight}",
+    "points": "{score} of {max} points",
+    "graderComment": "Grader's comment:"
+  },
+  "grading": {
+    "title": "Grading",
+    "hint": "Give points to answers graded by hand, or change any answer's points, on each question above. Respondents see your comments once results are revealed.",
+    "heading": "Your grade",
+    "points": "Points",
+    "auto": "Auto",
+    "comment": "Comment for the respondent (optional)",
+    "override": "Override the total score",
+    "overrideHint": "Replaces the score worked out from the answers. The reason stays with reviewers and the audit log.",
+    "overrideScore": "Score (0-100)",
+    "reason": "Reason (required)",
+    "save": "Save grading",
+    "saving": "Saving…",
+    "saved": "Grading saved",
+    "saveFailed": "Couldn't save the grading",
+    "pointsRange": "Points go from 0 to the question's weight ({max})",
+    "overrideRange": "The override must be a score from 0 to 100",
+    "reasonRequired": "Give a reason for the override"
+  }
 }

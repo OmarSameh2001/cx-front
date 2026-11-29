@@ -45,10 +45,12 @@ import type { FormTheme } from "@/dto/form/question-config";
 import ThemeEditor from "@/components/form/theme-editor";
 import SettingsEditor, { behaviourOf, cleanBehaviour } from "@/components/form/settings-editor";
 import PrefillLinkPanel from "@/components/form/prefill-link-panel";
+import ScoringEditor, { RegradePanel, cleanScoring, scoringOf } from "@/components/form/scoring-editor";
 import { MediaScope } from "@/components/form/media/media-context";
 import type {
   FormBehaviour,
   FormCreatePayload,
+  FormScoring,
   FormFieldCreatePayload,
   FormFieldRead,
   FormRead,
@@ -73,11 +75,11 @@ import {
 import { orderedSections, sectionBranchTargets } from "@/utils/form/branching";
 import { sanitizeLogic, withRoutes } from "@/utils/form/conditions";
 import { LogicScope } from "@/components/form/logic/logic-context";
-import { cleanGrading, gradingClearedMessage, withExamRules } from "@/utils/form/grading";
+import { cleanGrading, gradingClearedMessage, isScored, withExamRules } from "@/utils/form/grading";
 import { useAuth } from "@/app/_providers/auth-provider";
 import { AccessDenied } from "@/components/auth/access-denied";
 import { RecordHistory } from "@/components/audit/record-history";
-import { canReviewForm } from "@/utils/form/access";
+import { canManageForm, canReviewForm } from "@/utils/form/access";
 import { useTranslations } from "next-intl";
 import { useBranchLabels } from "@/utils/form/use-branch-labels";
 import { LoadingLabel } from "@/components/loading/loading-label";
@@ -104,6 +106,7 @@ function toEditorField(fld: FormFieldRead, editorId?: string): FormField {
     key: fld.key,
     visible_if: fld.visible_if ?? null,
     config: fld.config ?? null,
+    scoring: fld.scoring ?? null,
   };
 }
 
@@ -131,6 +134,7 @@ function toFieldPayload(f: FormField): FormFieldCreatePayload {
     key: f.key,
     visible_if: f.visible_if ?? null,
     config: f.config ?? null,
+    scoring: f.scoring ?? null,
   };
 }
 
@@ -154,7 +158,9 @@ function editorIdsAfterSave(sent: FormField[], saved: FormRead): Map<number, str
 
 // When the form has responses the backend only accepts wording changes, so
 // every structural attribute is taken from the saved form and only the
-// question, help text, required flag and order come from the editor.
+// question, help text, required flag and order come from the editor, with
+// the answer key (correct answers, weights and points): fixing it is how a
+// regrade starts (T2.4.7). Options stay as saved, so the answers still fit.
 function lockedFields(saved: FormRead, fields: FormField[]): FormFieldRead[] {
   const edited = new Map(
     fields.filter((f) => f.serverId != null).map((f) => [f.serverId!, f])
@@ -183,16 +189,17 @@ function lockedFields(saved: FormRead, fields: FormField[]): FormFieldRead[] {
       question: lf?.question ?? sf.question,
       type: sf.type,
       options: sf.options ?? null,
-      right_answer: sf.right_answer ?? null,
+      right_answer: (lf ? lf.right_answer : sf.right_answer) ?? null,
       order: lf && sameQuestions(sf.section_id) ? lf.order : sf.order,
       help_text: (lf ? lf.help_text : sf.help_text) ?? null,
       is_required: lf?.is_required ?? sf.is_required,
-      score_weight: sf.score_weight,
+      score_weight: lf?.score_weight ?? sf.score_weight,
       section_id: sf.section_id ?? null,
       branching: sf.branching ?? null,
       key: sf.key,
       visible_if: sf.visible_if ?? null,
       config: sf.config ?? null,
+      scoring: (lf ? lf.scoring : sf.scoring) ?? null,
     };
   });
 }
@@ -240,6 +247,8 @@ export default function FormEditPage({
   const [theme, setTheme] = useState<FormTheme | null>(null);
   // dates, endings, notifications and the other E2.2 settings
   const [behaviour, setBehaviour] = useState<FormBehaviour>({});
+  // how the form is scored (E2.4)
+  const [scoring, setScoring] = useState<FormScoring>(() => scoringOf(null));
   const [selectedUnits, setSelectedUnits] = useState<LookupResult[]>([]);
   const [fields, setFields] = useState<FormField[]>([]);
   const [sections, setSections] = useState<FormSection[]>([]);
@@ -249,6 +258,7 @@ export default function FormEditPage({
   const [structureLocked, setStructureLocked] = useState(false);
 
   const hasUnits = selectedUnits.length > 0;
+  const scored = isScored(formType, scoring);
   const hasSections = sections.length > 0;
   // hidden fields (T2.2.7) that conditions may read
   const hiddenKeys = useMemo(
@@ -294,6 +304,7 @@ export default function FormEditPage({
         setResultsRevealed(f.results_revealed);
         setTheme(f.settings?.theme ?? null);
         setBehaviour(behaviourOf(f.settings));
+        setScoring(scoringOf(f.scoring));
         loadStructure(f);
 
         if (f.assigned_to_units && f.assigned_to_units.length > 0) {
@@ -483,11 +494,11 @@ export default function FormEditPage({
   const changeFormType = (next: FormType) => {
     if (structureLocked) return;
     setFormType(next);
-    // exams can't branch; questionnaires aren't graded
+    // exams can't branch; questionnaires are graded only with scoring on
     const cleaned =
       next === "exam"
         ? sanitizeLogic(next, sections, fields, hiddenKeys)
-        : cleanGrading(next, sections, fields);
+        : cleanGrading(next, isScored(next, scoring), sections, fields);
     if (!cleaned.changed) return;
     setSections(cleaned.sections);
     setFields(cleaned.fields);
@@ -569,9 +580,9 @@ export default function FormEditPage({
       sentFields = fields;
     } else {
       // last guards: drop branching rules and correct answers the backend would
-      // reject (e.g. on emptied options); questionnaires carry no grading
+      // reject (e.g. on emptied options); unscored questionnaires carry no grading
       const branched = sanitizeLogic(formType, hasSections ? sections : [], fields, hiddenKeys);
-      const cleaned = cleanGrading(formType, branched.sections, branched.fields);
+      const cleaned = cleanGrading(formType, scored, branched.sections, branched.fields);
       if (branched.changed || cleaned.changed) {
         setSections(cleaned.sections);
         setFields(cleaned.fields);
@@ -595,6 +606,11 @@ export default function FormEditPage({
       showErrorToast(t(`behaviour.${settings.problem}`));
       return;
     }
+    const cleanedScoring = cleanScoring(scoring, hasSections ? sections : []);
+    if (cleanedScoring.problem) {
+      showErrorToast(t(`scoringEditor.${cleanedScoring.problem}`));
+      return;
+    }
     const payload: Partial<FormCreatePayload> = {
       name: name.trim(),
       description: description.trim() || null,
@@ -605,12 +621,14 @@ export default function FormEditPage({
       max_attempts: parsedMaxAttempts,
       results_revealed: resultsRevealed,
       settings: { ...settings.settings, theme },
+      scoring: cleanedScoring.scoring,
       ...structure,
     };
     setBusy(true);
     try {
       const updated = await formService.update(Number(id), payload);
       setForm(updated);
+      setScoring(scoringOf(updated.scoring));
       // new fields now have ids; the next save must send them
       loadStructure(updated, editorIdsAfterSave(sentFields, updated));
       showSuccessToast(t("saved"));
@@ -974,6 +992,11 @@ export default function FormEditPage({
 
             <ThemeEditor key={form?.id ?? "new"} theme={theme} onChange={setTheme} />
             <SettingsEditor value={behaviour} onChange={setBehaviour} formType={formType} sections={sections} />
+            <ScoringEditor value={scoring} onChange={setScoring} formType={formType} sections={hasSections ? sections : []} />
+            {form.current_version && form.has_submissions && isScored(form.type, form.scoring) &&
+              canManageForm(form, { userId: user?.id, isAdmin, permissions }) && (
+                <RegradePanel formId={form.id} unpublishedChanges={!!form.has_unpublished_changes} />
+              )}
             <PrefillLinkPanel form={form} />
 
             {/* ── sections toolbar ── */}
@@ -984,7 +1007,7 @@ export default function FormEditPage({
                   : t("flatLayout")}
               </span>
               <div className="flex items-center gap-2 flex-wrap">
-                {formType === "exam" && (
+                {scored && (
                   <div className="flex items-center gap-2">
                     <span className="text-xs text-muted-foreground">{t("scoring")}</span>
                     <div className="flex items-center rounded-md border border-border overflow-hidden text-xs">
@@ -1062,6 +1085,7 @@ export default function FormEditPage({
                           .filter((f) => f.section_id === section.id)
                           .sort((a, b) => a.order - b.order)}
                         isExam={formType === "exam"}
+                        scored={scored}
                         scoringMode={scoringMode}
                         maxWeight={scoringMode === "percentage" ? 100 - (totalSectionWeight - section.score_weight) : undefined}
                         position={idx + 1}
@@ -1110,6 +1134,7 @@ export default function FormEditPage({
                           field={field}
                           isActive={activeId === field.id}
                           isExam={formType === "exam"}
+                          scored={scored}
                           scoringMode={scoringMode}
                           onFocus={() => setActiveId(field.id)}
                           onChange={(patch) => updateField(field.id, patch)}

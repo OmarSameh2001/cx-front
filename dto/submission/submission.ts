@@ -70,12 +70,58 @@ export interface SubmissionDetailField {
   config?: QuestionConfig | null;
   // on a section the respondent's branching path skipped (finalized only)
   skipped?: boolean;
+  // how it's graded on a scored form: by its answer key, by its answer's
+  // points, or by a grader (E2.4); null when it isn't graded
+  grading?: "key" | "points" | "manual" | null;
+}
+
+// How the score was reached (E2.4), revealed with the score. Older
+// submissions may carry only total, sections and questions.
+export interface SubmissionScores {
+  total: number;
+  // false: a questionnaire with scoring off
+  scored?: boolean;
+  sections: { id: number; score: number; weight: number; passed?: boolean }[];
+  questions: { field_id: number; key: string | null; score: number; max: number }[];
+  // the score from the answers, before a grader's override
+  computed?: number | null;
+  overridden?: boolean;
+  band?: string | null;
+  passed?: boolean | null;
+  // answered questions waiting for a grader: not in the score yet
+  pending?: number[];
+  // questions whose points a grader entered
+  manual?: number[];
+}
+
+export interface QuestionGrade {
+  points?: number | null;
+  comment?: string | null;
+  // reviewers only
+  by?: number | null;
+  at?: string | null;
+}
+
+// What graders entered (T2.4.6). The override and who graded are for reviewers only.
+export interface SubmissionGrading {
+  questions?: Record<string, QuestionGrade>;
+  override?: { score: number; reason: string; by?: number | null; at?: string | null } | null;
+}
+
+// PUT /submissions/{id}/grading: replaces everything graders entered
+export interface GradingUpdate {
+  questions: Record<string, { points: number | null; comment: string | null }>;
+  override: { score: number; reason: string } | null;
 }
 
 export interface SubmissionDetail extends SubmissionRead {
   answers: Record<string, unknown> | null;
   // values from the prefilled link (reviewers only)
   hidden_fields?: Record<string, string> | null;
+  scores?: SubmissionScores | null;
+  grading?: SubmissionGrading | null;
+  // the caller may grade it by hand
+  can_grade?: boolean;
   fields: SubmissionDetailField[];
   media?: MediaLinks;
 }

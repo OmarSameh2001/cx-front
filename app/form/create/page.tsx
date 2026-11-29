@@ -33,6 +33,7 @@ import {
 import type {
   FormCreatePayload,
   FormFieldCreatePayload,
+  FormScoring,
   FormSection,
   FormType,
   SubmitterType,
@@ -48,11 +49,12 @@ import {
 import { sectionBranchTargets } from "@/utils/form/branching";
 import { sanitizeLogic } from "@/utils/form/conditions";
 import { LogicScope } from "@/components/form/logic/logic-context";
-import { cleanGrading, gradingClearedMessage, withExamRules } from "@/utils/form/grading";
+import { cleanGrading, gradingClearedMessage, isScored, withExamRules } from "@/utils/form/grading";
 import { aiDraftToState } from "@/utils/form/ai-draft";
 import type { FormTheme } from "@/dto/form/question-config";
 import type { FormBehaviour } from "@/dto/form/form";
 import SettingsEditor, { cleanBehaviour } from "@/components/form/settings-editor";
+import ScoringEditor, { cleanScoring, scoringOf } from "@/components/form/scoring-editor";
 import ThemeEditor from "@/components/form/theme-editor";
 import { MediaScope } from "@/components/form/media/media-context";
 import { useTranslations } from "next-intl";
@@ -80,6 +82,7 @@ function toFieldPayload(f: FormField): FormFieldCreatePayload {
     key: f.key,
     visible_if: f.visible_if ?? null,
     config: f.config ?? null,
+    scoring: f.scoring ?? null,
   };
 }
 
@@ -110,6 +113,9 @@ export default function FormCreatePage() {
   const [theme, setTheme] = useState<FormTheme | null>(null);
   // dates, endings, notifications and the other E2.2 settings
   const [behaviour, setBehaviour] = useState<FormBehaviour>({});
+  // how the form is scored (E2.4)
+  const [scoring, setScoring] = useState<FormScoring>(() => scoringOf(null));
+  const scored = isScored(formType, scoring);
   const [selectedUnits, setSelectedUnits] = useState<LookupResult[]>([]);
   const hasUnits = selectedUnits.length > 0;
 
@@ -307,11 +313,11 @@ export default function FormCreatePage() {
 
   const changeFormType = (next: FormType) => {
     setFormType(next);
-    // exams can't branch; questionnaires aren't graded
+    // exams can't branch; questionnaires are graded only with scoring on
     const cleaned =
       next === "exam"
         ? sanitizeLogic(next, sections, fields, hiddenKeys)
-        : cleanGrading(next, sections, fields);
+        : cleanGrading(next, isScored(next, scoring), sections, fields);
     if (!cleaned.changed) return;
     setSections(cleaned.sections);
     setFields(cleaned.fields);
@@ -383,9 +389,9 @@ export default function FormCreatePage() {
       return;
     }
     // last guards: drop branching rules and correct answers the backend would
-    // reject (e.g. on emptied options); questionnaires carry no grading
+    // reject (e.g. on emptied options); unscored questionnaires carry no grading
     const branched = sanitizeLogic(formType, hasSections ? sections : [], fields, hiddenKeys);
-    const cleaned = cleanGrading(formType, branched.sections, branched.fields);
+    const cleaned = cleanGrading(formType, scored, branched.sections, branched.fields);
     if (branched.changed || cleaned.changed) {
       setSections(cleaned.sections);
       setFields(cleaned.fields);
@@ -401,6 +407,11 @@ export default function FormCreatePage() {
       showErrorToast(t(`behaviour.${settings.problem}`));
       return;
     }
+    const cleanedScoring = cleanScoring(scoring, hasSections ? sections : []);
+    if (cleanedScoring.problem) {
+      showErrorToast(t(`scoringEditor.${cleanedScoring.problem}`));
+      return;
+    }
     const payload: FormCreatePayload = {
       name: name.trim(),
       description: description.trim() || null,
@@ -412,6 +423,7 @@ export default function FormCreatePage() {
       max_attempts: parsedMaxAttempts,
       results_revealed: resultsRevealed,
       settings: { ...settings.settings, theme },
+      scoring: cleanedScoring.scoring,
       fields: withExamRules(formType, cleaned.fields).map(toFieldPayload),
       sections: hasSections ? cleaned.sections.map(toSectionPayload) : null,
     };
@@ -572,6 +584,7 @@ export default function FormCreatePage() {
 
         <ThemeEditor theme={theme} onChange={setTheme} />
         <SettingsEditor value={behaviour} onChange={setBehaviour} formType={formType} sections={sections} />
+        <ScoringEditor value={scoring} onChange={setScoring} formType={formType} sections={hasSections ? sections : []} />
 
         {/* Sections toolbar */}
         <div className="flex items-center justify-between px-1 flex-wrap gap-2">
@@ -581,7 +594,7 @@ export default function FormCreatePage() {
               : t("flatLayout")}
           </span>
           <div className="flex items-center gap-2 flex-wrap">
-            {formType === "exam" && (
+            {scored && (
               <div className="flex items-center gap-2">
                 <span className="text-xs text-muted-foreground">{t("scoring")}</span>
                 <div className="flex items-center rounded-md border border-border overflow-hidden text-xs">
@@ -657,6 +670,7 @@ export default function FormCreatePage() {
                       .filter((f) => f.section_id === section.id)
                       .sort((a, b) => a.order - b.order)}
                     isExam={formType === "exam"}
+                    scored={scored}
                     scoringMode={scoringMode}
                     maxWeight={scoringMode === "percentage" ? 100 - (totalSectionWeight - section.score_weight) : undefined}
                     position={idx + 1}
@@ -700,6 +714,7 @@ export default function FormCreatePage() {
                       field={field}
                       isActive={activeId === field.id}
                       isExam={formType === "exam"}
+                      scored={scored}
                       scoringMode={scoringMode}
                       onFocus={() => setActiveId(field.id)}
                       onChange={(patch) => updateField(field.id, patch)}

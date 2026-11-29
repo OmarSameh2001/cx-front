@@ -56,6 +56,8 @@ import { CurrencyField, LongTextField, NumberField, SliderField, TimeField } fro
 import GridField from "./fields/grid/grid";
 import { ImageBlockField, QuestionPicture, TextBlockField, VideoBlockField } from "./fields/blocks/blocks";
 import VisibilityEditor from "./logic/visibility-editor";
+import PointsEditor from "./points-editor";
+import { POINT_TYPES, hasAnswerKey, isGradable, isGradedByHand } from "@/utils/form/grading";
 import type { OptionRename } from "@/utils/form/branching";
 
 interface Props {
@@ -65,6 +67,8 @@ interface Props {
   onDuplicate?: () => void;
   isActive?: boolean;
   isExam?: boolean;
+  /** The form is scored (an exam, or a questionnaire with scoring on): show grading. */
+  scored?: boolean;
   scoringMode?: "weight" | "percentage";
   /** Max allowed score_weight for this field (used in percentage mode to cap at remaining budget). */
   maxScore?: number;
@@ -100,17 +104,6 @@ const TYPE_ICONS: Record<FieldType, React.ComponentType<{ className?: string }>>
   image: ImageIcon,
   video: Video,
 };
-
-// text is scored by its similarity to a reference answer
-function isAutoGradable(type: FieldType): boolean {
-  return (
-    type === "single_choice" ||
-    type === "multi_choice" ||
-    type === "boolean" ||
-    type === "text" ||
-    type === "dropdown"
-  );
-}
 
 function RightAnswerInput({
   field,
@@ -335,6 +328,7 @@ export default function FieldCard({
   onDuplicate,
   isActive,
   isExam,
+  scored = isExam,
   scoringMode = "weight",
   maxScore,
   onFocus,
@@ -515,14 +509,23 @@ export default function FieldCard({
 
           {showPicture && <QuestionPicture field={field} onChange={onChange} locked={locked} />}
 
-          {/* Grading controls (auto-gradable types, exams only) */}
-          {isAutoGradable(field.type) && isExam && (
+          <VisibilityEditor field={field} isActive={isActive} locked={locked} onChange={onChange} />
+        </fieldset>
+
+        {/* Grading (scored forms). The answer key stays editable on a form with
+            responses: fixing it is how a regrade starts (T2.4.7). */}
+        {scored && isGradable(field.type) && (
             <div className="flex flex-col gap-2 pt-3 border-t border-border">
               <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
                 {t("grading")}
               </span>
+              {isGradedByHand(field.type, field.right_answer) && (
+                <span className="text-xs text-muted-foreground">{t("gradedByHand")}</span>
+              )}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <RightAnswerInput field={field} onChange={onChange} renaming={renaming} />
+                {hasAnswerKey(field.type) && (
+                  <RightAnswerInput field={field} onChange={onChange} renaming={renaming} />
+                )}
                 <label className="flex flex-col gap-1">
                   <span className="text-xs text-muted-foreground">
                     {scoringMode === "percentage" ? t("scorePercent") : t("scoreWeight")}
@@ -555,12 +558,10 @@ export default function FieldCard({
                     />
                   )}
                 </label>
+                {POINT_TYPES.has(field.type) && <PointsEditor key={field.type} field={field} onChange={onChange} />}
               </div>
             </div>
-          )}
-
-          <VisibilityEditor field={field} isActive={isActive} locked={locked} onChange={onChange} />
-        </fieldset>
+        )}
 
         {/* Footer */}
         <div className="flex items-center justify-end gap-1 pt-3 border-t border-border">

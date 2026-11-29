@@ -1,13 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { use, useEffect, useState } from "react";
+import { use, useEffect, useState, type ReactNode } from "react";
 import { ArrowLeft, Pencil } from "lucide-react";
 import { SubmissionService } from "@/services/submission/submission";
 import type {
   SubmissionDetail,
   SubmissionDetailField,
+  SubmissionScores,
 } from "@/dto/submission/submission";
+import GradingForm, { QuestionGradeInputs, gradeDraftOf, type GradeDraft } from "@/components/submission/grading-form";
 import { showErrorToast } from "@/utils/toaster/toaster";
 import FileAnswerView from "@/components/file/file-answer-view";
 import AnswerView from "@/components/form/answer/answer-view";
@@ -40,6 +42,8 @@ export default function SubmissionDetailPage({
   const locale = useLocale();
 
   const [detail, setDetail] = useState<SubmissionDetail | null>(null);
+  // what a reviewer is entering by hand (T2.4.6), saved by GradingForm
+  const [draft, setDraft] = useState<GradeDraft>(() => gradeDraftOf(null));
   // the respondent may still change it (T2.2.11), as of loading it
   const [canEdit, setCanEdit] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -52,6 +56,7 @@ export default function SubmissionDetailPage({
       .then((d) => {
         if (cancelled) return;
         setDetail(d);
+        setDraft(gradeDraftOf(d.grading));
         setCanEdit(!!d.editable_until && new Date(d.editable_until).getTime() > Date.now());
       })
       .catch((e) => {
@@ -82,6 +87,10 @@ export default function SubmissionDetailPage({
   }
 
   const revealed = detail.fields.some((f) => f.question != null);
+  const scores = detail.scores?.scored ? detail.scores : null;
+  const earned = new Map((scores?.questions ?? []).map((q) => [q.field_id, q]));
+  const pending = new Set(scores?.pending ?? []);
+  const canGrade = !!detail.can_grade;
   const hidden = Object.entries(detail.hidden_fields ?? {});
   // display blocks aren't questions: no number, no answer
   const numbers = questionNumbers(detail.fields);
@@ -149,6 +158,8 @@ export default function SubmissionDetailPage({
           )}
         </header>
 
+        {revealed && scores && <ScoreSummary scores={scores} detail={detail} />}
+
         {!revealed ? (
           <div className="rounded-lg bg-card text-card-foreground border border-border p-8 text-center text-sm text-muted-foreground">
             {t("notRevealed")}
@@ -164,8 +175,34 @@ export default function SubmissionDetailPage({
                   idx={(numbers.get(field.id) ?? 1) - 1}
                   field={field}
                   answer={detail.answers?.[String(field.id)]}
+                  points={earned.get(field.id)}
+                  pending={pending.has(field.id)}
+                  comment={detail.grading?.questions?.[String(field.id)]?.comment ?? null}
+                  editor={
+                    canGrade && field.grading && !field.skipped ? (
+                      <QuestionGradeInputs
+                        max={field.score_weight}
+                        value={draft.questions[String(field.id)]}
+                        onChange={(v) =>
+                          setDraft((d) => ({ ...d, questions: { ...d.questions, [String(field.id)]: v } }))
+                        }
+                      />
+                    ) : null
+                  }
                 />
               )
+            )}
+            {canGrade && (
+              <GradingForm
+                submissionId={detail.id}
+                fields={detail.fields}
+                draft={draft}
+                onDraft={setDraft}
+                onSaved={(d) => {
+                  setDetail(d);
+                  setDraft(gradeDraftOf(d.grading));
+                }}
+              />
             )}
           </div>
         )}
@@ -191,16 +228,97 @@ function BlockReveal({ field }: { field: SubmissionDetailField }) {
   );
 }
 
+// The score, its grade band and verdict, and how each section did (E2.4)
+function ScoreSummary({ scores, detail }: { scores: SubmissionScores; detail: SubmissionDetail }) {
+  const t = useTranslations("submissions.scoring");
+  const waiting = (scores.pending ?? []).length;
+  const reason = detail.grading?.override?.reason;
+  return (
+    <section className="rounded-lg bg-card text-card-foreground border border-border shadow-sm p-6 flex flex-col gap-3">
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <h2 className="text-xs font-medium text-muted-foreground uppercase tracking-wide">{t("title")}</h2>
+        <div className="flex items-center gap-2 flex-wrap">
+          {scores.band && (
+            <span className="text-xs px-2 py-0.5 rounded-full border border-primary/40 bg-primary/10 text-primary">
+              {scores.band}
+            </span>
+          )}
+          {scores.passed != null && (
+            <span
+              className={[
+                "text-xs px-2 py-0.5 rounded-full border",
+                scores.passed
+                  ? "border-primary/40 bg-primary/10 text-primary"
+                  : "border-destructive/40 bg-destructive/10 text-destructive",
+              ].join(" ")}
+            >
+              {scores.passed ? t("passed") : t("failed")}
+            </span>
+          )}
+        </div>
+      </div>
+      <p className="text-3xl font-semibold text-foreground">
+        <span dir="ltr">{formatScore(scores.total)}</span>
+        <span className="text-base font-normal text-muted-foreground"> / 100</span>
+      </p>
+      {waiting > 0 && !scores.overridden && (
+        <p className="text-xs text-muted-foreground">{t("awaiting", { count: waiting })}</p>
+      )}
+      {scores.overridden && (
+        <p className="text-xs text-muted-foreground">
+          {t("overridden", { score: formatScore(scores.computed ?? 0) })}
+          {reason ? ` ${t("overrideReason", { reason })}` : ""}
+        </p>
+      )}
+      {scores.sections.length > 0 && (
+        <ul className="flex flex-col gap-1 pt-1">
+          {scores.sections.map((s, i) => (
+            <li key={s.id} className="flex items-center justify-between gap-3 text-sm">
+              <span className="text-foreground">{t("section", { number: i + 1 })}</span>
+              <span className="flex items-center gap-2 text-muted-foreground">
+                <span dir="ltr">{formatScore(s.score)}</span>
+                <span className="text-xs">{t("weight", { weight: s.weight })}</span>
+                {s.passed != null && (
+                  <span className={["text-xs", s.passed ? "text-primary" : "text-destructive"].join(" ")}>
+                    {s.passed ? t("passed") : t("failed")}
+                  </span>
+                )}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function formatScore(n: number): string {
+  return String(Math.round(n * 100) / 100);
+}
+
 function FieldReveal({
   idx,
   field,
   answer,
+  points,
+  pending,
+  comment,
+  editor,
 }: {
   idx: number;
   field: SubmissionDetailField;
   answer: unknown;
+  // what it earned, when it counts toward the score
+  points?: { score: number; max: number };
+  // answered, waiting for a grader
+  pending?: boolean;
+  // the grader's comment
+  comment?: string | null;
+  // a reviewer's points and comment inputs
+  editor?: ReactNode;
 }) {
   const t = useTranslations("submissions");
+  const ts = useTranslations("submissions.scoring");
   // set by the backend for finalized submissions only
   if (field.skipped) {
     return (
@@ -244,6 +362,22 @@ function FieldReveal({
           {correct ? t("correct") : t("incorrect")}
         </p>
       )}
+      {pending ? (
+        <p className="text-xs text-muted-foreground">{ts("awaitingQuestion")}</p>
+      ) : (
+        points && (
+          <p className="text-xs text-muted-foreground">
+            {ts("points", { score: formatScore(points.score), max: formatScore(points.max) })}
+          </p>
+        )
+      )}
+      {comment && !editor && (
+        <p className="text-xs text-foreground whitespace-pre-line border-s-2 border-primary/40 ps-2">
+          <span className="text-muted-foreground">{ts("graderComment")} </span>
+          {comment}
+        </p>
+      )}
+      {editor}
     </div>
   );
 }

@@ -28,6 +28,8 @@ test.beforeAll(async () => {
       submitter_type: ["customer"],
       // no robot check in tests, whatever the server has set up
       settings: { captcha: false },
+      // scored (E2.4), so endings can follow the score
+      scoring: { enabled: true },
       fields: [
         { question: "How was your visit?", type: "single_choice", options: ["Good", "Bad"], is_required: true, score_weight: 1, right_answer: "Good", order: 0 },
         { question: "Anything else?", type: "text", order: 1 },

@@ -1,6 +1,7 @@
 import { HttpService } from "../http";
 import type { Page } from "@/dto/common/page";
 import type {
+  GradingUpdate,
   RespondentForm,
   SubmissionDetail,
   SubmissionDraftUpdate,
@@ -80,6 +81,11 @@ export class SubmissionService extends HttpService {
   // change a submitted response, within the form's edit window (T2.2.11)
   async edit(id: number, payload: SubmissionEdit) {
     return this.post<SubmissionRead>(`/submissions/${id}/edit`, payload);
+  }
+
+  // what graders entered: points, comments and an override (T2.4.6)
+  async grade(id: number, payload: GradingUpdate) {
+    return this.put<SubmissionDetail>(`/submissions/${id}/grading`, payload);
   }
 
   async reveal(id: number) {

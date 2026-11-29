@@ -28,11 +28,14 @@ import {
 import FieldCard from "./field-card";
 import RoutesEditor from "./logic/routes-editor";
 import { useTranslations } from "next-intl";
+import { isGradable } from "@/utils/form/grading";
 
 interface Props {
   section: FormSection;
   fields: FormField[];
   isExam: boolean;
+  /** The form is scored (an exam, or a questionnaire with scoring on): show weights. */
+  scored?: boolean;
   scoringMode?: "weight" | "percentage";
   /** Max allowed score_weight for this section (percentage mode only). */
   maxWeight?: number;
@@ -54,13 +57,12 @@ interface Props {
   onReorderFields: (reorderedFields: FormField[]) => void;
 }
 
-// same set the backend scores; text is graded against its reference answer
-const GRADABLE_TYPES = ["single_choice", "multi_choice", "boolean", "text"];
 
 export default function SectionCard({
   section,
   fields,
   isExam,
+  scored = isExam,
   scoringMode = "weight",
   maxWeight,
   position,
@@ -78,7 +80,7 @@ export default function SectionCard({
   onReorderFields,
 }: Props) {
   const t = useTranslations("builder");
-  const gradableFields = fields.filter((f) => GRADABLE_TYPES.includes(f.type));
+  const gradableFields = fields.filter((f) => isGradable(f.type));
   const totalFieldScore = gradableFields.reduce((s, f) => s + f.score_weight, 0);
   const isLastSection = position === totalSections;
   const {
@@ -159,7 +161,7 @@ export default function SectionCard({
               />
             </div>
 
-            {isExam && (
+            {scored && (
               <div className="flex flex-col gap-1 min-w-[160px]">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs text-muted-foreground">
@@ -276,6 +278,7 @@ export default function SectionCard({
                 onDuplicate={() => onDuplicateField(field.id)}
                 isActive={activeFieldId === field.id}
                 isExam={isExam}
+                scored={scored}
                 scoringMode={scoringMode}
                 maxScore={scoringMode === "percentage" ? 100 - (totalFieldScore - field.score_weight) : undefined}
                 onFocus={() => onFocusField(field.id)}

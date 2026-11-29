@@ -95,13 +95,15 @@
       "published": "Form published",
       "answer_key_changed": "Answer key changed",
       "version_restored": "Old version restored as draft",
+      "regraded": "Responses regraded",
       "public_link_rotated": "Public link replaced",
       "public_link_revoked": "Public link turned off",
       "results_revealed": "Results revealed to respondents"
     },
     "submission": {
       "score_changed": "Score changed by a regrade",
-      "score_overridden": "Score overridden by hand"
+      "score_overridden": "Score overridden by hand",
+      "graded": "Response graded by hand"
     },
     "audit": { "purged": "Old audit entries removed" }
   },

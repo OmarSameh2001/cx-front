@@ -54,6 +54,66 @@ export interface FormFieldCreatePayload {
   visible_if?: Rule | null;
   // per-type settings; an existing question sent without it keeps its own
   config?: QuestionConfig | null;
+  // points per answer for scale, rating, NPS and Likert (E2.4); an existing
+  // question sent without it keeps its own
+  scoring?: QuestionScoring | null;
+}
+
+// A scale, rating, NPS or Likert question's points (E2.4, T2.4.2). An answer
+// earns the question's weight times its points over the most points.
+export interface QuestionScoring {
+  // points per answer from the low end up; missing: each answer's own value
+  points?: number[] | null;
+  // the low end earns the most (a negatively worded question)
+  reverse?: boolean;
+  // Likert statements scored the other way round, by row label
+  reverse_rows?: string[];
+}
+
+// How a question that earned nothing counts: as 0 out of its weight, or not at all
+export type GapRule = "zero" | "exclude";
+
+export interface GradeBand {
+  label: string;
+  // from this score (0-100) up to the next band
+  min_score: number;
+}
+
+// How a form is scored (E2.4), frozen into each published version. The API
+// serves it with its defaults.
+export interface FormScoring {
+  // the "scored" switch: a questionnaire is scored only when it's on; exams always are
+  enabled: boolean;
+  pass_mark?: number | null;
+  section_pass_marks?: { section_id: number; min_score: number }[];
+  bands?: GradeBand[];
+  // shown but left blank
+  unanswered?: GapRule;
+  // hidden by a rule, or on a section the path skipped
+  hidden?: GapRule;
+  // a scale answered "not applicable"
+  not_applicable?: GapRule;
+  // round scores to this many decimals; null: not rounded
+  decimals?: number | null;
+}
+
+export const DEFAULT_SCORING: FormScoring = {
+  enabled: false,
+  pass_mark: null,
+  section_pass_marks: [],
+  bands: [],
+  unanswered: "zero",
+  hidden: "exclude",
+  not_applicable: "exclude",
+  decimals: null,
+};
+
+// POST /forms/{id}/regrade (T2.4.7): the published answer key went to the
+// older versions listed, and every response is being regraded.
+export interface FormRegradeRead {
+  version: number;
+  versions_fixed: number[];
+  questions: string[];
 }
 
 export interface FormFieldRead extends FormFieldCreatePayload {
@@ -130,6 +190,8 @@ export interface FormCreatePayload {
   max_attempts?: number | null;
   results_revealed?: boolean;
   settings?: FormSettingsPayload;
+  // how the form is scored (E2.4); missing: the defaults on create, unchanged on update
+  scoring?: FormScoring | null;
   fields: FormFieldCreatePayload[];
   sections?: FormSection[] | null;
 }
@@ -175,8 +237,12 @@ export interface FormRead {
   // a response has been submitted (drafts don't count): only wording can be changed
   has_submissions?: boolean;
   settings?: FormSettingsPayload;
+  // the draft's scoring config, with its defaults (E2.4)
+  scoring?: FormScoring;
   // the version respondents get; null before the first publish
   current_version?: { id: number; number: number; published_at: string } | null;
+  // the draft differs from the version respondents get
+  has_unpublished_changes?: boolean;
   // links to the pictures the draft and the theme use, by file id
   media?: MediaLinks;
 }

@@ -4,6 +4,7 @@ import type {
   AssignedFormSummary,
   FormCreatePayload,
   FormRead,
+  FormRegradeRead,
   FormSummary,
   MyStatus,
   PrefillLinkPayload,
@@ -88,6 +89,11 @@ export class FormService extends HttpService {
 
   async revokePublicToken(id: number) {
     return this.delete<FormRead>(`/forms/${id}/public-token`);
+  }
+
+  // give older versions the published answer key and regrade every response (T2.4.7)
+  async regrade(id: number) {
+    return this.post<FormRegradeRead>(`/forms/${id}/regrade`, {});
   }
 
   // a signed link with hidden values and starting answers (T2.2.7)

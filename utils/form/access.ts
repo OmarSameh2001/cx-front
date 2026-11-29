@@ -23,6 +23,11 @@ export function canReviewForm(form: { created_by: number | null }, viewer: Viewe
   return isCreator(form, viewer) || holds(viewer, REVIEW);
 }
 
+/** Publish, duplicate, regrade (T2.4.7): the creator or forms:update. */
+export function canManageForm(form: { created_by: number | null }, viewer: Viewer): boolean {
+  return isCreator(form, viewer) || holds(viewer, MANAGE);
+}
+
 /** Open the form itself (the editor, read-only unless it's yours). */
 export function canViewForm(form: { created_by: number | null }, viewer: Viewer): boolean {
   return isCreator(form, viewer) || holds(viewer, [...MANAGE, ...REVIEW, "forms:read"]);
