@@ -45,6 +45,7 @@ import type { FormTheme } from "@/dto/form/question-config";
 import ThemeEditor from "@/components/form/theme-editor";
 import SettingsEditor, { behaviourOf, cleanBehaviour } from "@/components/form/settings-editor";
 import PrefillLinkPanel from "@/components/form/prefill-link-panel";
+import CustomerAssignmentsPanel from "@/components/form/customer-assignments-panel";
 import ScoringEditor, { RegradePanel, cleanScoring, scoringOf } from "@/components/form/scoring-editor";
 import { MediaScope } from "@/components/form/media/media-context";
 import type {
@@ -998,6 +999,10 @@ export default function FormEditPage({
                 <RegradePanel formId={form.id} unpublishedChanges={!!form.has_unpublished_changes} />
               )}
             <PrefillLinkPanel form={form} />
+            {(isAdmin || !!permissions["customers:read"]) &&
+              canManageForm(form, { userId: user?.id, isAdmin, permissions }) && (
+                <CustomerAssignmentsPanel form={form} />
+              )}
 
             {/* ── sections toolbar ── */}
             <div className="flex items-center justify-between px-1 flex-wrap gap-2">

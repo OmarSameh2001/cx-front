@@ -39,5 +39,9 @@
   "editLinkHint": "You can change your response until {date} with this link:",
   "continueIn": "Continue ({seconds})",
   "progress": "Progress",
-  "progressPercent": "{percent}%"
+  "progressPercent": "{percent}%",
+  "inviteGreeting": "Hi {name}, this form was sent to you. Your details are already filled in.",
+  "inviteAnswered": "Hi {name}, you've answered this form already. You can answer it again.",
+  "aboutSubject": "About: {about}",
+  "subjectMissing": "This form needs a link that says which branch or employee it's about. Ask for the right link or QR code."
 }

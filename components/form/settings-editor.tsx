@@ -117,6 +117,10 @@ export default function SettingsEditor({
   const setHidden = (i: number, patch: Partial<HiddenFieldDef>) =>
     set({ hidden_fields: hidden.map((h, j) => (j === i ? { ...h, ...patch } : h)) });
 
+  // who and which branch a response is about (T2.5.1)
+  const subject = value.subject ?? { employee: "off" as const, unit: "off" as const };
+  const setSubject = (patch: Partial<typeof subject>) => set({ subject: { ...subject, ...patch } });
+
   const setNotify = (patch: Partial<typeof notify>) => {
     const next = { ...notify, ...patch };
     set({ notify: next.employee_ids.length > 0 ? next : null });
@@ -254,6 +258,27 @@ export default function SettingsEditor({
                 ))}
               </div>
             )}
+          </Group>
+
+          <Group title={t("subject")} hint={t("subjectHint")}>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {(["employee", "unit"] as const).map((part) => (
+                <label key={part} className="flex flex-col gap-1">
+                  <span className="text-xs text-muted-foreground">{t(`subjectPart.${part}`)}</span>
+                  <select
+                    value={subject[part]}
+                    onChange={(e) => setSubject({ [part]: e.target.value as "off" | "optional" | "required" })}
+                    className={inputClass}
+                  >
+                    {(["off", "optional", "required"] as const).map((mode) => (
+                      <option key={mode} value={mode}>
+                        {t(`subjectMode.${mode}`)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ))}
+            </div>
           </Group>
 
           <Group title={t("hiddenFields")} hint={t("hiddenFieldsHint")}>
@@ -423,6 +448,9 @@ export function cleanBehaviour(value: FormBehaviour): { settings: FormBehaviour;
       ...value,
       endings: endings.map((e) => ({ ...e, title: e.title.trim() })),
       hidden_fields: hidden,
+      // neither part asked: nothing to store
+      subject:
+        value.subject && (value.subject.employee !== "off" || value.subject.unit !== "off") ? value.subject : null,
     },
     problem,
   };

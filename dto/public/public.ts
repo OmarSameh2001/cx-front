@@ -41,6 +41,12 @@ export interface PublicForm {
   prefill_answers?: Record<string, unknown>;
   // its hidden values that the form's rules read (E2.3)
   hidden?: Record<string, unknown>;
+  // who and which branch the link says the response is about (T2.5.1)
+  subject?: { employee_name: string | null; unit_name: string | null } | null;
+  // the form needs a branch or employee this link doesn't give
+  subject_missing?: boolean;
+  // a personal link's customer (T2.5.7): no details are asked for
+  invite?: { first_name: string; answered: boolean } | null;
 }
 
 export interface CaptchaWidget {
@@ -51,6 +57,8 @@ export interface CaptchaWidget {
 // What every public write may carry besides the answers
 export interface PublicRespondentExtras {
   prefill?: string | null;
+  // an assigned customer's personal link (T2.5.7)
+  invite?: string | null;
   attempt?: string | null;
   device_id?: string | null;
   captcha_token?: string | null;

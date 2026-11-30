@@ -1,10 +1,20 @@
 {
   "title": "سجل التدقيق",
   "subtitle": "من فعل ماذا، وما الذي تغيّر. لا يمكن تعديل الإدخالات أو حذفها.",
-  "scope": { "organisation": "المؤسسة", "platform": "المنصة" },
+  "scope": {
+    "organisation": "المؤسسة",
+    "platform": "المنصة"
+  },
   "refresh": "تحديث",
   "severityLabel": "الأهمية",
-  "severity": { "debug": "تصحيح", "info": "معلومة", "notice": "ملاحظة", "warning": "تحذير", "error": "خطأ", "critical": "حرج" },
+  "severity": {
+    "debug": "تصحيح",
+    "info": "معلومة",
+    "notice": "ملاحظة",
+    "warning": "تحذير",
+    "error": "خطأ",
+    "critical": "حرج"
+  },
   "severityAbove": {
     "debug": "تصحيح فأعلى",
     "info": "معلومة فأعلى",
@@ -25,7 +35,14 @@
   "sameRequestChip": "الطلب نفسه",
   "removeChip": "إزالة {label}",
   "clearAll": "مسح الكل",
-  "columns": { "when": "الوقت", "severity": "الأهمية", "event": "الحدث", "record": "السجل", "by": "بواسطة", "ip": "عنوان IP" },
+  "columns": {
+    "when": "الوقت",
+    "severity": "الأهمية",
+    "event": "الحدث",
+    "record": "السجل",
+    "by": "بواسطة",
+    "ip": "عنوان IP"
+  },
   "loading": "جارٍ التحميل…",
   "empty": "لا توجد إدخالات تطابق عوامل التصفية.",
   "fieldCount": "{count, plural, zero {لا حقول} one {حقل واحد} two {حقلان} few {# حقول} many {# حقلًا} other {# حقل}}",
@@ -46,7 +63,9 @@
     "organisation": "المؤسسة",
     "form": "النماذج",
     "submission": "الردود",
-    "audit": "سجل التدقيق"
+    "audit": "سجل التدقيق",
+    "customer": "العملاء",
+    "import": "الاستيراد"
   },
   "entityTypes": {
     "employee": "موظف",
@@ -55,7 +74,8 @@
     "organisation": "مؤسسة",
     "form": "نموذج",
     "submission": "رد",
-    "permission": "صلاحية"
+    "permission": "صلاحية",
+    "customer": "عميل"
   },
   "actions": {
     "auth": {
@@ -78,8 +98,16 @@
       "created": "إضافة صلاحية إلى القائمة",
       "deleted": "إزالة صلاحية من القائمة"
     },
-    "employee": { "created": "إضافة موظف", "updated": "تعديل موظف", "deleted": "إزالة موظف" },
-    "unit": { "created": "إضافة وحدة", "updated": "تعديل وحدة", "deleted": "إزالة وحدة" },
+    "employee": {
+      "created": "إضافة موظف",
+      "updated": "تعديل موظف",
+      "deleted": "إزالة موظف"
+    },
+    "unit": {
+      "created": "إضافة وحدة",
+      "updated": "تعديل وحدة",
+      "deleted": "إزالة وحدة"
+    },
     "organisation": {
       "created": "إنشاء مؤسسة",
       "updated": "تعديل مؤسسة",
@@ -98,14 +126,26 @@
       "regraded": "إعادة تقييم الردود",
       "public_link_rotated": "استبدال الرابط العام",
       "public_link_revoked": "إيقاف الرابط العام",
-      "results_revealed": "إظهار النتائج للمجيبين"
+      "results_revealed": "إظهار النتائج للمجيبين",
+      "customers_assigned": "أُسند نموذج إلى عملاء",
+      "customer_assignment_removed": "أُزيل إسناد نموذج لعميل"
     },
     "submission": {
       "score_changed": "تغيّر الدرجة بإعادة التصحيح",
       "score_overridden": "تعديل الدرجة يدويًا",
       "graded": "تقييم الرد يدويًا"
     },
-    "audit": { "purged": "حذف إدخالات التدقيق القديمة" }
+    "audit": {
+      "purged": "حذف إدخالات التدقيق القديمة"
+    },
+    "customer": {
+      "created": "أُضيف عميل",
+      "updated": "عُدّل عميل",
+      "deleted": "حُذف عميل"
+    },
+    "import": {
+      "completed": "استُورد جدول بيانات"
+    }
   },
   "fields": {
     "role_id": "الدور",
@@ -141,7 +181,8 @@
     "settings": "الإعدادات",
     "permissions": "الصلاحيات",
     "question": "السؤال",
-    "options": "الخيارات"
+    "options": "الخيارات",
+    "head_employee_id": "رئيس الوحدة"
   },
   "change": {
     "hidden": "تغيّر (القيمة غير معروضة)",

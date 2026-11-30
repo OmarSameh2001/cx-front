@@ -54,6 +54,7 @@ function Table({
   pagination,
   sort,
   onSort,
+  headerActions,
 }: TableProps) {
   const t = useTranslations("table");
   const { permissions, isAdmin } = useAuth();
@@ -78,11 +79,14 @@ function Table({
         <h2 className="font-semibold text-xl text-card-foreground">
           {name || t("table")}
         </h2>
-        {addNewButton && addNewPermission ? (
-          <PermissionGate permission={addNewPermission}>{addNewButton}</PermissionGate>
-        ) : (
-          addNewButton
-        )}
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {headerActions}
+          {addNewButton && addNewPermission ? (
+            <PermissionGate permission={addNewPermission}>{addNewButton}</PermissionGate>
+          ) : (
+            addNewButton
+          )}
+        </div>
       </header>
       <div className="p-3">
         <div className="overflow-x-auto">

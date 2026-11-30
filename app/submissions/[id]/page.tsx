@@ -129,6 +129,13 @@ export default function SubmissionDetailPage({
             )}
             <span>{t("scoreLine", { score: detail.score == null ? "—" : detail.score })}</span>
             {detail.anonymous && <span>{t("anonymous")}</span>}
+            {(detail.subject_employee_name || detail.subject_unit_name) && (
+              <span>
+                {t("about", {
+                  about: [detail.subject_employee_name, detail.subject_unit_name].filter(Boolean).join(" · "),
+                })}
+              </span>
+            )}
             {detail.edited_at && <span>{t("editedAt", { date: formatDate(detail.edited_at, locale) })}</span>}
           </div>
           {canEdit && (

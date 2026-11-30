@@ -8,7 +8,8 @@
     "subscriptionEnd": "نهاية الاشتراك",
     "type": "النوع",
     "parent": "الوحدة الأم",
-    "active": "نشطة"
+    "active": "نشطة",
+    "head": "الرئيس"
   },
   "loadOrgsFailed": "تعذّر تحميل المؤسسات.",
   "loadUnitsFailed": "تعذّر تحميل الوحدات.",
@@ -51,7 +52,10 @@
     "typePlaceholder": "مثال: قسم",
     "parentUnit": "الوحدة الأم",
     "noParent": "لا شيء (وحدة رئيسية)",
-    "active": "نشطة"
+    "active": "نشطة",
+    "head": "رئيس الوحدة",
+    "noHead": "بلا رئيس",
+    "noType": "بلا نوع"
   },
   "signIn": {
     "title": "إعدادات تسجيل الدخول",
@@ -75,5 +79,12 @@
     "remove": "إزالة {name}",
     "search": "ابحث عن وحدة...",
     "none": "لا توجد وحدات."
-  }
+  },
+  "unitTypes": {
+    "company": "شركة",
+    "department": "إدارة",
+    "team": "فريق",
+    "branch": "فرع"
+  },
+  "importUnits": "استيراد"
 }

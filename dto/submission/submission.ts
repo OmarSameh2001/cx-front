@@ -13,6 +13,30 @@ export interface SubmissionStartRequest {
   form_id: number;
   // a signed prefilled link's token (T2.2.7)
   prefill?: string | null;
+  // who and which branch it's about, when the form asks (T2.5.1)
+  subject_employee_id?: number | null;
+  subject_unit_id?: number | null;
+}
+
+export type SubjectMode = "off" | "optional" | "required";
+
+// What the form asks about the subject and what is set (T2.5.1)
+export interface RespondentSubject {
+  employee: SubjectMode;
+  unit: SubjectMode;
+  employee_id: number | null;
+  unit_id: number | null;
+  employee_name: string | null;
+  unit_name: string | null;
+  // set by a signed link: can't be changed
+  locked: boolean;
+}
+
+export interface SubjectOption {
+  id: number;
+  name: string;
+  // an employee's unit, or a unit's type
+  detail: string | null;
 }
 
 export interface SubmissionEdit {
@@ -29,6 +53,8 @@ export interface EndingRead {
 
 export interface SubmissionDraftUpdate {
   answers: Record<string, unknown>;
+  // sent: replaces the picked subject (both parts; null clears one)
+  subject?: { employee_id: number | null; unit_id: number | null };
 }
 
 export interface SubmissionFinalize {
@@ -55,6 +81,13 @@ export interface SubmissionRead {
   ending?: EndingRead | null;
   // an anonymous form stores nobody's id
   anonymous?: boolean;
+  form_name?: string | null;
+  // who and which branch it's about (T2.5.1)
+  subject_employee_id?: number | null;
+  subject_unit_id?: number | null;
+  subject_source?: "link" | "picked" | null;
+  subject_employee_name?: string | null;
+  subject_unit_name?: string | null;
 }
 
 export interface SubmissionDetailField {
@@ -169,4 +202,6 @@ export interface RespondentForm {
   anonymous?: boolean;
   // the prefilled link's hidden values that the form's rules read (E2.3)
   hidden?: Record<string, unknown>;
+  // who and which branch the response is about, when the form asks (T2.5.1)
+  subject?: RespondentSubject | null;
 }

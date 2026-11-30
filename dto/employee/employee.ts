@@ -42,8 +42,20 @@ export interface EmployeeSummary {
   role_name: string | null;
   unit_id: number | null;
   unit_name: string | null;
+  manager_id: number | null;
+  manager_name: string | null;
   organisation_id: number;
   assigned_units: number[];
+}
+
+// someone in a reporting line (T2.5.3)
+export interface EmployeeBrief {
+  id: number;
+  first_name: string;
+  last_name: string;
+  is_active: boolean;
+  unit_id: number | null;
+  unit_name: string | null;
 }
 
 export interface EmployeeRead {

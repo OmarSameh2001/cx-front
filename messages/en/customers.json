@@ -1,0 +1,62 @@
+{
+  "title": "Customers",
+  "search": "Search by name, email, phone or ID",
+  "add": "Add customer",
+  "edit": "Edit customer",
+  "import": "Import from Excel",
+  "loadFailed": "Couldn't load customers.",
+  "notFound": "This customer doesn't exist.",
+  "backToList": "All customers",
+  "created": "Customer added.",
+  "updated": "Customer saved.",
+  "deleteTitle": "Delete customer",
+  "deleteBody": "Delete this customer? Customers with responses can't be deleted.",
+  "deleted": "Customer deleted.",
+  "deleteFailed": "Couldn't delete the customer.",
+  "copyFailed": "Couldn't copy the link.",
+  "columns": {
+    "name": "Name",
+    "email": "Email",
+    "phone": "Phone",
+    "responses": "Responses",
+    "lastResponse": "Last response"
+  },
+  "fields": {
+    "firstName": "First name *",
+    "lastName": "Last name *",
+    "email": "Email *",
+    "phone": "Phone",
+    "externalId": "External ID"
+  },
+  "form": {
+    "required": "First name, last name and email are required.",
+    "saveFailed": "Couldn't save the customer."
+  },
+  "responses": {
+    "title": "Responses",
+    "none": "No responses you can see yet.",
+    "form": "Form",
+    "status": "Status",
+    "score": "Score",
+    "about": "About",
+    "submitted": "Submitted",
+    "statuses": {
+      "in_progress": "In progress",
+      "submitted": "Submitted",
+      "late": "Late",
+      "expired": "Expired"
+    }
+  },
+  "assigned": {
+    "title": "Assigned forms",
+    "none": "No forms assigned.",
+    "due": "Due",
+    "answered": "Answered",
+    "copyLink": "Copy link",
+    "statuses": {
+      "pending": "Waiting",
+      "answered": "Answered",
+      "overdue": "Overdue"
+    }
+  }
+}

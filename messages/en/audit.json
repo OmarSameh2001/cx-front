@@ -1,10 +1,20 @@
 {
   "title": "Audit log",
   "subtitle": "Who did what, and what changed. Entries can't be edited or deleted.",
-  "scope": { "organisation": "organisation", "platform": "platform" },
+  "scope": {
+    "organisation": "organisation",
+    "platform": "platform"
+  },
   "refresh": "Refresh",
   "severityLabel": "Severity",
-  "severity": { "debug": "debug", "info": "info", "notice": "notice", "warning": "warning", "error": "error", "critical": "critical" },
+  "severity": {
+    "debug": "debug",
+    "info": "info",
+    "notice": "notice",
+    "warning": "warning",
+    "error": "error",
+    "critical": "critical"
+  },
   "severityAbove": {
     "debug": "Debug and above",
     "info": "Info and above",
@@ -25,7 +35,14 @@
   "sameRequestChip": "Same request",
   "removeChip": "Remove {label}",
   "clearAll": "Clear all",
-  "columns": { "when": "When", "severity": "Severity", "event": "Event", "record": "Record", "by": "By", "ip": "IP" },
+  "columns": {
+    "when": "When",
+    "severity": "Severity",
+    "event": "Event",
+    "record": "Record",
+    "by": "By",
+    "ip": "IP"
+  },
   "loading": "Loading…",
   "empty": "No entries match these filters.",
   "fieldCount": "{count, plural, one {# field} other {# fields}}",
@@ -46,7 +63,9 @@
     "organisation": "Organisation",
     "form": "Forms",
     "submission": "Submissions",
-    "audit": "Audit log"
+    "audit": "Audit log",
+    "customer": "Customers",
+    "import": "Imports"
   },
   "entityTypes": {
     "employee": "employee",
@@ -55,7 +74,8 @@
     "organisation": "organisation",
     "form": "form",
     "submission": "submission",
-    "permission": "permission"
+    "permission": "permission",
+    "customer": "Customer"
   },
   "actions": {
     "auth": {
@@ -78,8 +98,16 @@
       "created": "Permission added to the catalogue",
       "deleted": "Permission removed from the catalogue"
     },
-    "employee": { "created": "Employee added", "updated": "Employee changed", "deleted": "Employee removed" },
-    "unit": { "created": "Unit added", "updated": "Unit changed", "deleted": "Unit removed" },
+    "employee": {
+      "created": "Employee added",
+      "updated": "Employee changed",
+      "deleted": "Employee removed"
+    },
+    "unit": {
+      "created": "Unit added",
+      "updated": "Unit changed",
+      "deleted": "Unit removed"
+    },
     "organisation": {
       "created": "Organisation created",
       "updated": "Organisation changed",
@@ -98,14 +126,26 @@
       "regraded": "Responses regraded",
       "public_link_rotated": "Public link replaced",
       "public_link_revoked": "Public link turned off",
-      "results_revealed": "Results revealed to respondents"
+      "results_revealed": "Results revealed to respondents",
+      "customers_assigned": "Form assigned to customers",
+      "customer_assignment_removed": "Customer's form assignment removed"
     },
     "submission": {
       "score_changed": "Score changed by a regrade",
       "score_overridden": "Score overridden by hand",
       "graded": "Response graded by hand"
     },
-    "audit": { "purged": "Old audit entries removed" }
+    "audit": {
+      "purged": "Old audit entries removed"
+    },
+    "customer": {
+      "created": "Customer added",
+      "updated": "Customer changed",
+      "deleted": "Customer removed"
+    },
+    "import": {
+      "completed": "Spreadsheet imported"
+    }
   },
   "fields": {
     "role_id": "Role",
@@ -141,7 +181,8 @@
     "settings": "Settings",
     "permissions": "Permissions",
     "question": "Question",
-    "options": "Options"
+    "options": "Options",
+    "head_employee_id": "Unit head"
   },
   "change": {
     "hidden": "changed (value not shown)",

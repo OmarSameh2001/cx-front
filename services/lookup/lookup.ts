@@ -1,16 +1,18 @@
 import { HttpService } from "../http";
-import type { LookupResult, PersonLookupResult } from "@/dto/lookup/lookup";
+import type { LookupResult, PersonLookupResult, UnitLookupResult } from "@/dto/lookup/lookup";
 
-function buildQuery(search?: string, limit = 20) {
+function buildQuery(search?: string, limit = 20, extra: Record<string, string | undefined> = {}) {
   const params = new URLSearchParams();
   if (search) params.set("search", search);
   params.set("limit", String(limit));
+  for (const [k, v] of Object.entries(extra)) if (v) params.set(k, v);
   return params.toString();
 }
 
 export class LookupService extends HttpService {
-  async units(search?: string, limit = 20) {
-    return this.get<LookupResult[]>(`/lookups/units?${buildQuery(search, limit)}`);
+  // type "branch": branches only (T2.5.2)
+  async units(search?: string, limit = 20, type?: string) {
+    return this.get<UnitLookupResult[]>(`/lookups/units?${buildQuery(search, limit, { type })}`);
   }
 
   async forms(search?: string, limit = 20) {
@@ -21,8 +23,10 @@ export class LookupService extends HttpService {
     return this.get<LookupResult[]>(`/lookups/roles?${buildQuery(search, limit)}`);
   }
 
-  async employees(search?: string, limit = 20) {
-    return this.get<PersonLookupResult[]>(`/lookups/employees?${buildQuery(search, limit)}`);
+  // scope "organisation": everyone, for picking a manager or a unit head
+  // (people who edit employees or units); otherwise the caller's units
+  async employees(search?: string, limit = 20, scope?: "units" | "organisation") {
+    return this.get<PersonLookupResult[]>(`/lookups/employees?${buildQuery(search, limit, { scope })}`);
   }
 
   async customers(search?: string, limit = 20) {

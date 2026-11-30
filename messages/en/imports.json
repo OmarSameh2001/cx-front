@@ -1,0 +1,29 @@
+{
+  "title": {
+    "employees": "Import employees",
+    "units": "Import units",
+    "customers": "Import customers"
+  },
+  "intro": {
+    "employees": "Fill in the template and upload it. Rows with an email that's already here update that employee; the others are added. Nothing is saved until the whole file is right.",
+    "units": "Fill in the template and upload it. Rows with an external ID that's already here update that unit; the others are added. Nothing is saved until the whole file is right.",
+    "customers": "Fill in the template and upload it. Rows with an email that's already here update that customer; the others are added. Nothing is saved until the whole file is right."
+  },
+  "template": "Download the template",
+  "templateFailed": "Couldn't download the template",
+  "file": "Excel file (.xlsx)",
+  "password": "Password for new accounts (optional)",
+  "passwordHint": "At least 6 characters. Leave it empty and new employees sign in with Google or Microsoft.",
+  "check": "Check the file",
+  "checking": "Checking…",
+  "import": "Import {count} rows",
+  "importing": "Importing…",
+  "summary": "{rows} rows: {created} to add, {updated} to change, {unchanged} already up to date.",
+  "ready": "No problems found. Nothing has been saved yet.",
+  "problems": "{count, plural, one {# problem} other {# problems}} to fix. Nothing was saved.",
+  "row": "Row",
+  "column": "Column",
+  "problem": "Problem",
+  "done": "Imported: {created} added, {updated} changed.",
+  "failed": "Couldn't import the file"
+}

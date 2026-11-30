@@ -3,7 +3,10 @@ import { currentLocale } from "@/i18n/client";
 
 // Next.js extends RequestInit with `next` for server-side cache control.
 type RequestOptions = Omit<RequestInit, "body"> & {
+  // JSON, or FormData (a file upload) sent as it is
   body?: unknown;
+  // "blob": the response is a file to save, not JSON
+  responseType?: "json" | "blob";
   next?: {
     revalidate?: number | false;
     tags?: string[];
@@ -141,8 +144,10 @@ export class HttpService {
     // Internal flag: true on the single automatic retry after a refresh.
     isRetryAfterRefresh = false
   ): Promise<T> {
-    const { body, next, ...rest } = options;
+    const { body, next, responseType, ...rest } = options;
     const url = `${this.baseUrl}${path}`;
+    // the browser sets a multipart Content-Type (with its boundary) itself
+    const isForm = typeof FormData !== "undefined" && body instanceof FormData;
 
     // Serialize body and inject Content-Type only when a body is present.
     // Accept-Language: the API answers (errors included) in the page's language.
@@ -151,10 +156,10 @@ export class HttpService {
       ...rest,
       headers: {
         "Accept-Language": currentLocale(),
-        ...(body !== undefined && { "Content-Type": "application/json" }),
+        ...(body !== undefined && !isForm && { "Content-Type": "application/json" }),
         ...(rest.headers as Record<string, string> | undefined),
       },
-      ...(body !== undefined && { body: JSON.stringify(body) }),
+      ...(body !== undefined && { body: isForm ? (body as FormData) : JSON.stringify(body) }),
       ...(next && { next }),
     };
 
@@ -206,6 +211,7 @@ export class HttpService {
 
       // 204 No Content (e.g. every DELETE) has no body to parse.
       if (res.status === 204) return undefined as T;
+      if (responseType === "blob") return res.blob() as Promise<T>;
 
       return res.json() as Promise<T>;
     }

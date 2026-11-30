@@ -19,6 +19,8 @@ import notifications from "./notifications.json";
 import audit from "./audit.json";
 import files from "./files.json";
 import table from "./table.json";
+import customers from "./customers.json";
+import imports from "./imports.json";
 
 const messages = {
   common,
@@ -40,6 +42,8 @@ const messages = {
   audit,
   files,
   table,
+  customers,
+  imports,
 };
 
 export default messages;

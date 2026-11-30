@@ -39,5 +39,9 @@
   "editLinkHint": "يمكنك تغيير ردك حتى {date} عبر هذا الرابط:",
   "continueIn": "متابعة ({seconds})",
   "progress": "التقدم",
-  "progressPercent": "{percent}%"
+  "progressPercent": "{percent}%",
+  "inviteGreeting": "مرحبًا {name}، أُرسل إليك هذا النموذج. بياناتك معبّأة بالفعل.",
+  "inviteAnswered": "مرحبًا {name}، لقد أجبت عن هذا النموذج من قبل. يمكنك الإجابة مرة أخرى.",
+  "aboutSubject": "بخصوص: {about}",
+  "subjectMissing": "هذا النموذج يحتاج إلى رابط يحدد الفرع أو الموظف المقصود. اطلب الرابط أو رمز QR الصحيح."
 }

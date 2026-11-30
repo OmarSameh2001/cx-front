@@ -154,6 +154,8 @@ export interface FormBehaviour {
   // on by default: asked for when the server has a CAPTCHA set up
   captcha?: boolean;
   hidden_fields?: HiddenFieldDef[];
+  // who and which branch a response is about (T2.5.1); null: not asked
+  subject?: { employee: "off" | "optional" | "required"; unit: "off" | "optional" | "required" } | null;
   anonymous?: boolean;
   shuffle_questions?: boolean;
   shuffle_options?: boolean;
@@ -171,6 +173,9 @@ export interface PrefillLinkPayload {
   hidden?: Record<string, string>;
   answers?: Record<string, unknown>;
   expires_in_days?: number | null;
+  // who and which branch the responses are about, e.g. a QR code at a branch (T2.5.1)
+  subject_employee_id?: number | null;
+  subject_unit_id?: number | null;
 }
 
 export interface PrefillLinkRead {

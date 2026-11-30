@@ -26,6 +26,7 @@ import { orderedSections, walk } from "@/utils/form/logic";
 import { useSectionPager } from "@/utils/form/use-section-pager";
 import { useNavigationGuard } from "@/app/_providers/navigation-guard-provider";
 import ProgressBar from "@/components/form/answer/progress-bar";
+import { SubjectPicker } from "@/components/form/answer/subject-picker";
 import EndingScreen from "@/components/form/answer/ending-screen";
 import { progressOf } from "@/utils/form/progress";
 import { linkParam } from "@/utils/form/respondent-id";
@@ -484,6 +485,11 @@ export default function ExamPage({
           </div>
           {editing && <p className="text-xs text-muted-foreground mt-2">{tp("editingResponse")}</p>}
           {form.anonymous && !editing && <p className="text-xs text-muted-foreground mt-2">{tp("anonymousNote")}</p>}
+          {form.subject && (
+            <div className="mt-3">
+              <SubjectPicker submissionId={submission.id} subject={form.subject} readOnly={editing} />
+            </div>
+          )}
           {progress != null && <div className="mt-3"><ProgressBar value={progress} /></div>}
         </header>
 

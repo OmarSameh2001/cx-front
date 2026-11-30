@@ -318,7 +318,18 @@
     "anySection": "Any section",
     "addEnding": "Add ending",
     "closesBeforeOpens": "The closing date must be after the opening date.",
-    "scoreRange": "An ending's lowest score can't be above its highest."
+    "scoreRange": "An ending's lowest score can't be above its highest.",
+    "subject": "Who and which branch it's about",
+    "subjectHint": "Record the employee and the branch each response is about. Signed-in respondents pick them; on public links they come from a prefilled link or QR code, which respondents can't change. Answers count under that branch in the results.",
+    "subjectPart": {
+      "employee": "Employee",
+      "unit": "Branch"
+    },
+    "subjectMode": {
+      "off": "Not asked",
+      "optional": "Optional",
+      "required": "Required"
+    }
   },
   "prefill": {
     "title": "Prefilled link",
@@ -333,7 +344,12 @@
     "link": "Prefilled link",
     "copy": "Copy",
     "copied": "Link copied",
-    "copyFailed": "Couldn't copy. Select the link and copy it yourself."
+    "copyFailed": "Couldn't copy. Select the link and copy it yourself.",
+    "aboutEmployee": "About employee",
+    "aboutUnit": "About branch",
+    "nobody": "Nobody",
+    "noUnit": "No branch",
+    "employeesUnit": "The employee's own unit"
   },
   "logic": {
     "showIf": "Show this question only if…",
@@ -456,5 +472,35 @@
     "reverse": "Reverse scoring",
     "reverseHint": "The low end earns the most, for a negatively worded question.",
     "reverseRows": "Statements scored the other way round"
+  },
+  "customers": {
+    "title": "Customers",
+    "hint": "Ask customers to answer this form. Each one gets a personal link: answering through it records who they are without asking for their details.",
+    "noPublicLink": "Turn on the public link first: personal links are made from it.",
+    "find": "Find customers",
+    "findPlaceholder": "Name, email or phone",
+    "due": "Due (optional)",
+    "noCustomers": "No customers found",
+    "assign": "Assign {count, plural, one {# customer} other {# customers}}",
+    "assigning": "Assigning…",
+    "assigned": "{created} assigned, {existing} already were.",
+    "assignFailed": "Couldn't assign the customers",
+    "list": "Assigned customers",
+    "filter": "Filter by status",
+    "all": "All",
+    "none": "No customers assigned yet.",
+    "customer": "Customer",
+    "status": "Status",
+    "copyLink": "Copy link",
+    "copyFailed": "Couldn't copy the link",
+    "removeTitle": "Remove assignment",
+    "removeBody": "Remove {name}'s assignment? Their personal link stops working.",
+    "removed": "Assignment removed.",
+    "removeFailed": "Couldn't remove the assignment",
+    "statuses": {
+      "pending": "Waiting",
+      "answered": "Answered",
+      "overdue": "Overdue"
+    }
   }
 }

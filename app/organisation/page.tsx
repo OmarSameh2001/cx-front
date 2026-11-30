@@ -1,11 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { X, ChevronRight, ChevronDown, Building2, Loader2 } from "lucide-react";
+import { X, ChevronRight, ChevronDown, Building2, Loader2, FileSpreadsheet } from "lucide-react";
+import { EmployeePicker, type PickedEmployee } from "@/components/employee-picker";
+import { ImportDialog } from "@/components/import/import-dialog";
 import Table from "@/components/table/table";
 import { OrganisationService } from "@/services/organisation/organisation";
 import { RecordHistory } from "@/components/audit/record-history";
 import { UnitService } from "@/services/unit/unit";
+import { HttpError } from "@/services/http";
 import { useTranslations } from "next-intl";
 import { useAuth } from "@/app/_providers/auth-provider";
 import { SignInSettingsPanel } from "@/components/auth/sign-in-settings";
@@ -24,7 +27,7 @@ import type {
   OrganisationSummary,
   OrganisationUpdate,
 } from "@/dto/organisation/organisation";
-import type { UnitCreate, UnitSummary, UnitUpdate } from "@/dto/unit/unit";
+import { UNIT_TYPES, type UnitCreate, type UnitSummary, type UnitUpdate } from "@/dto/unit/unit";
 
 const orgService = new OrganisationService();
 const unitService = new UnitService();
@@ -108,6 +111,9 @@ export default function OrganisationPage() {
   const [editUnitId, setEditUnitId] = useState<number | null>(null);
   const [editUnitForm, setEditUnitForm] = useState<UnitUpdate>({});
   const [updatingUnit, setUpdatingUnit] = useState(false);
+  // the unit head picked in the create or edit form (T2.5.2)
+  const [unitHead, setUnitHead] = useState<PickedEmployee | null>(null);
+  const [importUnitsOpen, setImportUnitsOpen] = useState(false);
 
   // ── Fetchers ──────────────────────────────────────────────────────────────
   const fetchOrgs = useCallback(async () => {
@@ -221,8 +227,9 @@ export default function OrganisationPage() {
           showLoadingSuccess(toastId, t("orgDeleted"));
           if (selectedOrg?.id === id) setSelectedOrg(null);
           fetchOrgs();
-        } catch {
-          showLoadingError(toastId, t("orgDeleteFailed"));
+        } catch (err) {
+          // e.g. it isn't empty: the API says what it still has
+          showLoadingError(toastId, err instanceof HttpError ? err.message : t("orgDeleteFailed"));
         }
       },
     });
@@ -232,6 +239,7 @@ export default function OrganisationPage() {
   function openCreateUnit() {
     if (!selectedOrg) return;
     setCreateUnitForm({ name: "", organisation_id: selectedOrg.id });
+    setUnitHead(null);
     setCreateUnitOpen(true);
   }
 
@@ -242,7 +250,7 @@ export default function OrganisationPage() {
     }
     setCreatingUnit(true);
     try {
-      await unitService.create(createUnitForm);
+      await unitService.create({ ...createUnitForm, head_employee_id: unitHead?.id ?? null });
       showSuccessToast(t("unitCreated"));
       setCreateUnitOpen(false);
       fetchUnits();
@@ -261,6 +269,7 @@ export default function OrganisationPage() {
       is_active: row.is_active,
       parent_unit_id: row.parent_unit_id ?? undefined,
     });
+    setUnitHead(row.head_employee_id ? { id: row.head_employee_id, name: row.head_name ?? `#${row.head_employee_id}` } : null);
     setEditUnitOpen(true);
   }
 
@@ -268,7 +277,7 @@ export default function OrganisationPage() {
     if (editUnitId === null || !selectedOrg) return;
     setUpdatingUnit(true);
     try {
-      await unitService.update(editUnitId, selectedOrg.id, editUnitForm);
+      await unitService.update(editUnitId, selectedOrg.id, { ...editUnitForm, head_employee_id: unitHead?.id ?? null });
       showSuccessToast(t("unitUpdated"));
       setEditUnitOpen(false);
       fetchUnits();
@@ -315,6 +324,7 @@ export default function OrganisationPage() {
     { key: "name", name: t("columns.name"), type: "text" },
     { key: "type", name: t("columns.type"), type: "text" },
     { key: "parent_name", name: t("columns.parent"), type: "text" },
+    { key: "head_display", name: t("columns.head"), type: "text" },
     { key: "is_active", name: t("columns.active"), type: "boolean" },
   ];
 
@@ -329,10 +339,11 @@ export default function OrganisationPage() {
     const start = (unitPage - 1) * unitPerPage;
     return units.slice(start, start + unitPerPage).map((u) => ({
       ...u,
-      type: u.type ?? "—",
+      type: u.type ? ((UNIT_TYPES as readonly string[]).includes(u.type) ? t(`unitTypes.${u.type as (typeof UNIT_TYPES)[number]}`) : u.type) : "—",
       parent_name: u.parent_unit_id ? (unitIdToName.get(u.parent_unit_id) ?? "—") : "—",
+      head_display: u.head_name ?? "—",
     }));
-  }, [units, unitPage, unitPerPage, unitIdToName]);
+  }, [units, unitPage, unitPerPage, unitIdToName, t]);
 
   const unitActions = [
     { name: "edit", onClick: (id: number, row: unknown) => openEditUnit(id, row as UnitSummary), permission: "units:update" },
@@ -398,6 +409,18 @@ export default function OrganisationPage() {
               <span className="text-sm text-gray-400 dark:text-gray-500">{t("unitsSuffix")}</span>
             </div>
             <div className="flex items-center gap-3">
+              {selectedOrg.id === user?.organisation_id && (
+              <PermissionGate permission="units:create">
+                <button
+                  type="button"
+                  onClick={() => setImportUnitsOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-border text-sm text-foreground hover:bg-accent"
+                >
+                  <FileSpreadsheet size={14} aria-hidden="true" />
+                  {t("importUnits")}
+                </button>
+              </PermissionGate>
+              )}
               <PermissionGate permission="units:create">
                 <button
                   onClick={openCreateUnit}
@@ -534,6 +557,8 @@ export default function OrganisationPage() {
             values={createUnitForm}
             onChange={setCreateUnitForm}
             units={units}
+            head={unitHead}
+            onHeadChange={setUnitHead}
             onSubmit={handleCreateUnit}
             onCancel={() => setCreateUnitOpen(false)}
             submitting={creatingUnit}
@@ -542,12 +567,18 @@ export default function OrganisationPage() {
         </Modal>
       )}
 
+      {importUnitsOpen && (
+        <ImportDialog kind="units" onClose={() => setImportUnitsOpen(false)} onImported={fetchUnits} />
+      )}
+
       {editUnitOpen && (
         <Modal title={t("editUnit")} onClose={() => setEditUnitOpen(false)}>
           <UnitForm
             values={editUnitForm}
             onChange={setEditUnitForm}
             units={units.filter((u) => u.id !== editUnitId)}
+            head={unitHead}
+            onHeadChange={setUnitHead}
             onSubmit={handleUpdateUnit}
             onCancel={() => setEditUnitOpen(false)}
             submitting={updatingUnit}
@@ -761,6 +792,8 @@ function UnitForm({
   values,
   onChange,
   units,
+  head,
+  onHeadChange,
   onSubmit,
   onCancel,
   submitting,
@@ -769,12 +802,15 @@ function UnitForm({
   values: UnitCreate | UnitUpdate;
   onChange: (v: any) => void;
   units: UnitSummary[];
+  head: PickedEmployee | null;
+  onHeadChange: (h: PickedEmployee | null) => void;
   onSubmit: () => void;
   onCancel: () => void;
   submitting: boolean;
   submitLabel: string;
 }) {
   const t = useTranslations("organisation.fields");
+  const tu = useTranslations("organisation.unitTypes");
   const v = values as Record<string, any>;
   function set(field: string, value: unknown) {
     onChange({ ...values, [field]: value });
@@ -792,13 +828,18 @@ function UnitForm({
           />
         </Field>
         <Field label={t("type")}>
-          <input
-            type="text"
+          <select
             value={v.type ?? ""}
             onChange={(e) => set("type", e.target.value || null)}
-            placeholder={t("typePlaceholder")}
             className={inputCls}
-          />
+          >
+            <option value="">{t("noType")}</option>
+            {UNIT_TYPES.map((type) => (
+              <option key={type} value={type}>
+                {tu(type)}
+              </option>
+            ))}
+          </select>
         </Field>
         <Field label={t("parentUnit")}>
           <select
@@ -815,6 +856,9 @@ function UnitForm({
               </option>
             ))}
           </select>
+        </Field>
+        <Field label={t("head")} className="sm:col-span-2">
+          <EmployeePicker id="unit-head" value={head} onChange={onHeadChange} placeholder={t("noHead")} />
         </Field>
         <Field label={t("contactInfo")} className="sm:col-span-2">
           <textarea

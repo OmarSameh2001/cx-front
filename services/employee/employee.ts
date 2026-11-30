@@ -1,6 +1,7 @@
 import { HttpService } from "../http";
 import type { Page } from "@/dto/common/page";
 import type {
+  EmployeeBrief,
   EmployeeCreate,
   EmployeeRead,
   EmployeeSummary,
@@ -36,5 +37,14 @@ export class EmployeeService extends HttpService {
 
   async remove(id: number) {
     return this.delete<void>(`/employees/${id}`);
+  }
+
+  // who reports to them directly, and their managers up the line (T2.5.3)
+  async reports(id: number) {
+    return this.get<EmployeeBrief[]>(`/employees/${id}/reports`);
+  }
+
+  async chain(id: number) {
+    return this.get<EmployeeBrief[]>(`/employees/${id}/chain`);
   }
 }

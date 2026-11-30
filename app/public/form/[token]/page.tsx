@@ -56,12 +56,13 @@ function toAnswerField(f: PublicFormField): FormFieldRead {
 // submitted response through its edit link (T2.2.11)
 type Mode = "fill" | "edit";
 
-// What the link says to do, read once: a resume link, an edit link, or a
-// prefilled link
+// What the link says to do, read once: a resume link, an edit link, a
+// prefilled link, or an assigned customer's personal link (T2.5.7)
 interface LinkIntent {
   resume: string | null;
   edit: string | null;
   prefill: string | null;
+  invite: string | null;
 }
 
 function absoluteLink(token: string, param: string, value: string): string {
@@ -84,6 +85,7 @@ export default function PublicFormPage({
     resume: linkParam("resume"),
     edit: linkParam("edit"),
     prefill: linkParam("prefill"),
+    invite: linkParam("invite"),
   }));
   const [mode, setMode] = useState<Mode>("fill");
   const [form, setForm] = useState<PublicForm | null>(null);
@@ -122,6 +124,8 @@ export default function PublicFormPage({
   const restorePath = pager.restore;
   const progressKey = publicProgressKey(token);
   const anonymous = !!form?.anonymous;
+  // a personal link names the customer: no details to type (T2.5.7)
+  const invited = !!form?.invite && !anonymous && mode === "fill";
   // a draft passed the check when it was first saved; edits come with their link
   const needsCaptcha = !!form?.captcha && mode === "fill" && !resumeToken;
 
@@ -151,7 +155,7 @@ export default function PublicFormPage({
         }
         // a refresh puts the respondent back where they were, in the same order
         const saved = readPublicProgress(progressKey);
-        const f = await publicService.getForm(token, { attempt: saved?.attempt, prefill: intent.prefill });
+        const f = await publicService.getForm(token, { attempt: saved?.attempt, prefill: intent.prefill, invite: intent.invite });
         if (cancelled) return;
         setForm(f);
         if (saved) {
@@ -206,7 +210,7 @@ export default function PublicFormPage({
   }
 
   function detailsInvalid() {
-    if (anonymous || mode === "edit") return false;
+    if (anonymous || invited || mode === "edit") return false;
     if (!email.trim() || !firstName.trim() || !lastName.trim()) {
       showErrorToast(t("fillDetails"));
       return true;
@@ -279,11 +283,12 @@ export default function PublicFormPage({
     setSavingDraft(true);
     try {
       const saved = resumeToken
-        ? await publicService.updateDraft(token, resumeToken, { customer: draftCustomer(), answers })
+        ? await publicService.updateDraft(token, resumeToken, { customer: invited ? null : draftCustomer(), answers })
         : await publicService.saveDraft(token, {
-            customer: draftCustomer(),
+            customer: invited ? null : draftCustomer(),
             answers,
             prefill: intent?.prefill,
+            invite: invited ? intent?.invite : null,
             attempt: form.attempt,
             device_id: anonymous ? respondentId() : null,
             captcha_token: captchaToken,
@@ -319,7 +324,7 @@ export default function PublicFormPage({
         mode === "edit" && intent?.edit
           ? await publicService.editResponse(token, intent.edit, answers)
           : await publicService.submit(token, {
-              customer: anonymous
+              customer: anonymous || invited
                 ? null
                 : {
                     email: email.trim(),
@@ -329,6 +334,7 @@ export default function PublicFormPage({
                   },
               answers,
               prefill: intent?.prefill,
+              invite: invited ? intent?.invite : null,
               attempt: form.attempt,
               device_id: anonymous ? respondentId() : null,
               captcha_token: needsCaptcha ? captchaToken : null,
@@ -429,6 +435,21 @@ export default function PublicFormPage({
           )}
           {mode === "edit" && <p className="text-xs text-muted-foreground">{t("editingResponse")}</p>}
           {anonymous && mode === "fill" && <p className="text-xs text-muted-foreground">{t("anonymousNote")}</p>}
+          {invited && form.invite && (
+            <p className="text-sm text-foreground">
+              {t(form.invite.answered ? "inviteAnswered" : "inviteGreeting", { name: form.invite.first_name })}
+            </p>
+          )}
+          {form.subject && (form.subject.employee_name || form.subject.unit_name) && (
+            <p className="text-sm text-muted-foreground">
+              {t("aboutSubject", {
+                about: [form.subject.employee_name, form.subject.unit_name].filter(Boolean).join(" · "),
+              })}
+            </p>
+          )}
+          {form.subject_missing && mode === "fill" && (
+            <p role="alert" className="text-sm text-destructive">{t("subjectMissing")}</p>
+          )}
           {progress != null && <ProgressBar value={progress} />}
         </header>
 
@@ -442,7 +463,7 @@ export default function PublicFormPage({
           </section>
         )}
 
-        {onFirstPage && !anonymous && mode === "fill" && (
+        {onFirstPage && !anonymous && !invited && mode === "fill" && (
           <section className="rounded-lg bg-card text-card-foreground border border-border shadow-sm p-5 flex flex-col gap-3">
             <h2 className="text-sm font-medium text-foreground">{t("yourDetails")}</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

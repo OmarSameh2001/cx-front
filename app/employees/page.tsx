@@ -1,13 +1,18 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Loader2, X } from "lucide-react";
+import { FileSpreadsheet, Loader2, X } from "lucide-react";
 import Table from "@/components/table/table";
 import { RecordHistory } from "@/components/audit/record-history";
 import { UnitsMultiSelect } from "@/components/units-multi-select";
+import { EmployeePicker, type PickedEmployee } from "@/components/employee-picker";
+import { ImportDialog } from "@/components/import/import-dialog";
+import { PermissionGate } from "@/components/protection/authorization";
+import { LoadingLabel } from "@/components/loading/loading-label";
 import { EmployeeService } from "@/services/employee/employee";
 import { LookupService } from "@/services/lookup/lookup";
 import type {
+  EmployeeBrief,
   EmployeeCreate,
   EmployeeSummary,
   EmployeeUpdate,
@@ -50,6 +55,7 @@ export default function EmployeesPage() {
     { key: "email", name: t("columns.email"), type: "text" },
     { key: "role_display", name: t("columns.role"), type: "text" },
     { key: "unit_display", name: t("columns.unit"), type: "text" },
+    { key: "manager_display", name: t("columns.manager"), type: "text" },
     { key: "is_active", name: t("columns.status"), type: "boolean" },
   ];
   const [employees, setEmployees] = useState<EmployeeSummary[]>([]);
@@ -79,6 +85,10 @@ export default function EmployeesPage() {
   const [assignUnitsEmployee, setAssignUnitsEmployee] = useState<EmployeeSummary | null>(null);
   const [assignUnitsSelected, setAssignUnitsSelected] = useState<LookupResult[]>([]);
   const [assignUnitsSaving, setAssignUnitsSaving] = useState(false);
+
+  // the manager picked in the create or edit form (T2.5.3)
+  const [manager, setManager] = useState<PickedEmployee | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
 
 
   const fetchEmployees = useCallback(async () => {
@@ -121,7 +131,7 @@ export default function EmployeesPage() {
     setCreating(true);
     setCreateError(null);
     try {
-      await employeeService.create(createForm);
+      await employeeService.create({ ...createForm, manager_id: manager?.id ?? null });
       setCreateOpen(false);
       setCreateForm(EMPTY_CREATE);
       fetchEmployees();
@@ -143,6 +153,7 @@ export default function EmployeesPage() {
       role_id: row.role_id ?? null,
       unit_id: row.unit_id ?? null,
     });
+    setManager(row.manager_id ? { id: row.manager_id, name: row.manager_name ?? `#${row.manager_id}` } : null);
     setEditOpen(true);
     setEditError(null);
     ensureLookups();
@@ -153,7 +164,7 @@ export default function EmployeesPage() {
     setUpdating(true);
     setEditError(null);
     try {
-      await employeeService.update(editId, editForm);
+      await employeeService.update(editId, { ...editForm, manager_id: manager?.id ?? null });
       setEditOpen(false);
       fetchEmployees();
     } catch (err) {
@@ -230,6 +241,7 @@ export default function EmployeesPage() {
         ...e,
         role_display: e.role_id ? `${e.role_name ?? "—"}` : "—",
         unit_display: e.unit_id ? `${e.unit_name ?? "—"}` : "—",
+        manager_display: e.manager_name ?? "—",
       })),
     [employees]
   );
@@ -247,12 +259,25 @@ export default function EmployeesPage() {
         base="employees"
         addNew={() => {
           setCreateForm(EMPTY_CREATE);
+          setManager(null);
           setCreateError(null);
           setCreateOpen(true);
           ensureLookups();
         }}
         addNewPermission="employees:create"
         buttonName={t("add")}
+        headerActions={
+          <PermissionGate permission="employees:create">
+            <button
+              type="button"
+              onClick={() => setImportOpen(true)}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded border border-border text-foreground hover:bg-accent"
+            >
+              <FileSpreadsheet size={16} aria-hidden="true" />
+              {t("import")}
+            </button>
+          </PermissionGate>
+        }
         actions={[
           { name: "edit", onClick: (id, row) => openEdit(id, row as EmployeeSummary), permission: "employees:update" },
           { name: "select", onClick: (_id, row) => openAssignUnits(row as EmployeeSummary), permission: "employees:update" },
@@ -279,6 +304,8 @@ export default function EmployeesPage() {
             onChange={setCreateForm}
             roles={roles}
             units={units}
+            manager={manager}
+            onManagerChange={setManager}
             showPassword
             error={createError}
             submitting={creating}
@@ -297,6 +324,9 @@ export default function EmployeesPage() {
             onChange={setEditForm}
             roles={roles}
             units={units}
+            manager={manager}
+            onManagerChange={setManager}
+            editingId={editId}
             showPassword={false}
             error={editError}
             submitting={updating}
@@ -305,11 +335,16 @@ export default function EmployeesPage() {
             submitLabel={tc("save")}
           />
           {editId !== null && (
-            <div className="mt-4">
+            <div className="mt-4 space-y-4">
+              <ReportingLine key={`line-${editId}`} employeeId={editId} />
               <RecordHistory key={editId} entityType="employee" entityId={editId} />
             </div>
           )}
         </Modal>
+      )}
+
+      {importOpen && (
+        <ImportDialog kind="employees" onClose={() => setImportOpen(false)} onImported={fetchEmployees} />
       )}
 
       {/* Assign units modal */}
@@ -346,6 +381,54 @@ export default function EmployeesPage() {
             </div>
           </div>
         </Modal>
+      )}
+    </div>
+  );
+}
+
+// Who the employee reports to, up the line, and who reports to them (T2.5.3).
+function ReportingLine({ employeeId }: { employeeId: number }) {
+  const t = useTranslations("employees.reporting");
+  const [chain, setChain] = useState<EmployeeBrief[] | null>(null);
+  const [reports, setReports] = useState<EmployeeBrief[] | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([employeeService.chain(employeeId), employeeService.reports(employeeId)])
+      .then(([c, r]) => {
+        if (!cancelled) {
+          setChain(c);
+          setReports(r);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setFailed(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [employeeId]);
+
+  const name = (e: EmployeeBrief) => `${e.first_name} ${e.last_name}`;
+  return (
+    <div className="rounded-md border border-border p-3 text-sm space-y-2">
+      <h3 className="font-semibold text-foreground">{t("title")}</h3>
+      {failed ? (
+        <p className="text-destructive">{t("failed")}</p>
+      ) : chain === null || reports === null ? (
+        <LoadingLabel label={t("loading")} />
+      ) : (
+        <>
+          <p className="text-muted-foreground">
+            <span className="font-medium text-foreground">{t("chain")}: </span>
+            {chain.length ? chain.map(name).join(" → ") : t("none")}
+          </p>
+          <p className="text-muted-foreground">
+            <span className="font-medium text-foreground">{t("reports", { count: reports.length })}: </span>
+            {reports.length ? reports.map(name).join(", ") : t("none")}
+          </p>
+        </>
       )}
     </div>
   );
@@ -389,6 +472,9 @@ function EmployeeForm({
   onChange,
   roles,
   units,
+  manager,
+  onManagerChange,
+  editingId,
   showPassword,
   error,
   submitting,
@@ -400,6 +486,9 @@ function EmployeeForm({
   onChange: (v: any) => void;
   roles: LookupResult[];
   units: LookupResult[];
+  manager: PickedEmployee | null;
+  onManagerChange: (m: PickedEmployee | null) => void;
+  editingId?: number | null;
   showPassword: boolean;
   error: string | null;
   submitting: boolean;
@@ -491,6 +580,15 @@ function EmployeeForm({
               </option>
             ))}
           </select>
+        </Field>
+        <Field label={t("manager")} className="sm:col-span-2">
+          <EmployeePicker
+            id="emp-manager"
+            value={manager}
+            onChange={onManagerChange}
+            excludeId={editingId}
+            placeholder={t("noManager")}
+          />
         </Field>
         <div className="sm:col-span-2 flex items-center gap-2">
           <input

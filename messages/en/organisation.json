@@ -8,7 +8,8 @@
     "subscriptionEnd": "Subscription End",
     "type": "Type",
     "parent": "Parent",
-    "active": "Active"
+    "active": "Active",
+    "head": "Head"
   },
   "loadOrgsFailed": "Failed to load organisations.",
   "loadUnitsFailed": "Failed to load units.",
@@ -51,7 +52,10 @@
     "typePlaceholder": "e.g. Department",
     "parentUnit": "Parent Unit",
     "noParent": "None (root)",
-    "active": "Active"
+    "active": "Active",
+    "head": "Unit head",
+    "noHead": "No head",
+    "noType": "No type"
   },
   "signIn": {
     "title": "Sign-in settings",
@@ -75,5 +79,12 @@
     "remove": "Remove {name}",
     "search": "Search units...",
     "none": "No units found."
-  }
+  },
+  "unitTypes": {
+    "company": "Company",
+    "department": "Department",
+    "team": "Team",
+    "branch": "Branch"
+  },
+  "importUnits": "Import"
 }

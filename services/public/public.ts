@@ -22,8 +22,9 @@ function query(params: Record<string, string | null | undefined>): string {
 }
 
 export class PublicService extends HttpService {
-  // attempt: keeps a shuffled order through a reload; prefill: a signed prefilled link
-  async getForm(token: string, params?: { attempt?: string | null; prefill?: string | null }) {
+  // attempt: keeps a shuffled order through a reload; prefill: a signed prefilled link;
+  // invite: an assigned customer's personal link (T2.5.7)
+  async getForm(token: string, params?: { attempt?: string | null; prefill?: string | null; invite?: string | null }) {
     return this.get<PublicForm>(`/public/forms/${enc(token)}${query(params ?? {})}`, NO_COOKIES);
   }
 

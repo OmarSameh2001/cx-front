@@ -1,3 +1,7 @@
+// what a unit can be; a branch is a unit of type "branch" (T2.5.2)
+export const UNIT_TYPES = ["company", "department", "team", "branch"] as const;
+export type UnitType = (typeof UNIT_TYPES)[number];
+
 export type UnitSummary = {
   id: number;
   name: string;
@@ -5,6 +9,8 @@ export type UnitSummary = {
   is_active: boolean;
   organisation_id: number;
   parent_unit_id: number | null;
+  head_employee_id: number | null;
+  head_name: string | null;
 };
 
 export type UnitRead = {
@@ -16,6 +22,8 @@ export type UnitRead = {
   is_active: boolean;
   organisation_id: number;
   parent_unit_id: number | null;
+  head_employee_id: number | null;
+  head_name: string | null;
 };
 
 export type UnitCreate = {
@@ -26,6 +34,7 @@ export type UnitCreate = {
   is_active?: boolean;
   parent_unit_id?: number | null;
   external_id?: string | null;
+  head_employee_id?: number | null;
 };
 
 export type UnitUpdate = {
@@ -35,4 +44,5 @@ export type UnitUpdate = {
   is_active?: boolean;
   parent_unit_id?: number | null;
   external_id?: string | null;
+  head_employee_id?: number | null;
 };

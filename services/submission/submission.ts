@@ -9,6 +9,7 @@ import type {
   SubmissionFinalize,
   SubmissionRead,
   SubmissionStartRequest,
+  SubjectOption,
 } from "@/dto/submission/submission";
 
 function buildQuery(params?: Record<string, unknown>) {
@@ -68,6 +69,11 @@ export class SubmissionService extends HttpService {
 
   async start(payload: SubmissionStartRequest) {
     return this.post<SubmissionRead>("/submissions/start", payload);
+  }
+
+  // who or which branch the caller's draft may be about (T2.5.1)
+  async subjectOptions(id: number, kind: "employee" | "unit", search?: string) {
+    return this.get<SubjectOption[]>(`/submissions/${id}/subject-options${buildQuery({ kind, search, limit: 20 })}`);
   }
 
   async saveDraft(id: number, payload: SubmissionDraftUpdate) {

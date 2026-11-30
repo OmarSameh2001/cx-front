@@ -68,5 +68,13 @@
     "dismiss": "Dismiss"
   },
   "deleting": "Deleting...",
-  "working": "Working..."
+  "working": "Working...",
+  "employeePicker": {
+    "select": "Choose someone",
+    "clear": "Clear",
+    "search": "Search by name or email",
+    "loading": "Loading…",
+    "failed": "Couldn't load people",
+    "none": "Nobody found"
+  }
 }

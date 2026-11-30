@@ -30,5 +30,20 @@
   "notSaved": "لم تُحفظ إجاباتك الأخيرة بعد. جارٍ إعادة المحاولة...",
   "notEditable": "لم يعد بالإمكان تغيير هذا الرد.",
   "changesSaved": "تم حفظ تغييراتك",
-  "viewResponse": "عرض ردي"
+  "viewResponse": "عرض ردي",
+  "subject": {
+    "title": "بخصوص أي موظف وأي فرع؟",
+    "about": "بخصوص: {about}",
+    "employee": "الموظف",
+    "employeeRequired": "الموظف *",
+    "unit": "الفرع",
+    "unitRequired": "الفرع *",
+    "choose": "اختر…",
+    "clear": "مسح",
+    "search": "بحث",
+    "loading": "جارٍ التحميل…",
+    "none": "لم يُعثر على شيء",
+    "saving": "جارٍ الحفظ",
+    "saveFailed": "تعذّر حفظ اختيارك"
+  }
 }

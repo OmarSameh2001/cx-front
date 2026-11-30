@@ -52,6 +52,8 @@ export interface TableProps {
   addNew?: () => void;
   addNewPermission?: string;
   buttonName?: string;
+  // more buttons beside "add new" (e.g. Import), gated by the caller
+  headerActions?: React.ReactNode;
   pagination: PaginationProps;
   base: string;
   sort?: SortState;

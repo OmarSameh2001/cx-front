@@ -7,7 +7,8 @@
     "email": "Email",
     "role": "Role",
     "unit": "Unit",
-    "status": "Status"
+    "status": "Status",
+    "manager": "Manager"
   },
   "loadFailed": "Failed to load employees.",
   "createFailed": "Failed to create employee.",
@@ -32,6 +33,17 @@
     "noRole": "No Role",
     "unit": "Unit",
     "noUnit": "No Unit",
-    "active": "Active"
+    "active": "Active",
+    "manager": "Manager",
+    "noManager": "No manager"
+  },
+  "import": "Import from Excel",
+  "reporting": {
+    "title": "Reporting line",
+    "chain": "Reports to",
+    "reports": "Direct reports ({count})",
+    "none": "None",
+    "loading": "Loading…",
+    "failed": "Couldn't load the reporting line"
   }
 }

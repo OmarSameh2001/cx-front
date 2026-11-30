@@ -1,21 +1,26 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ChevronDown, Copy, Link2, Loader2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import type { FormRead } from "@/dto/form/form";
+import type { UnitLookupResult } from "@/dto/lookup/lookup";
 import { FormService } from "@/services/form/form";
+import { LookupService } from "@/services/lookup/lookup";
+import { EmployeePicker, type PickedEmployee } from "@/components/employee-picker";
 import { showErrorToast, showSuccessToast } from "@/utils/toaster/toaster";
 
 const formService = new FormService();
+const lookupService = new LookupService();
 
 const inputClass =
   "px-3 py-2 rounded-md border border-border bg-background text-sm text-foreground outline-none focus:border-primary";
 
 // Makes a signed prefilled link (T2.2.7) from the form's saved hidden
-// fields: the values travel with the link and are stored with each
-// response, and respondents can't change them.
+// fields, and who and which branch the responses are about (T2.5.1), e.g.
+// a QR code at a branch desk: the values travel with the link and are
+// stored with each response, and respondents can't change them.
 export default function PrefillLinkPanel({ form }: { form: FormRead }) {
   const t = useTranslations("builder.prefill");
   const fields = form.settings?.hidden_fields ?? [];
@@ -24,8 +29,25 @@ export default function PrefillLinkPanel({ form }: { form: FormRead }) {
   const [days, setDays] = useState("");
   const [busy, setBusy] = useState(false);
   const [link, setLink] = useState<string | null>(null);
+  const [employee, setEmployee] = useState<PickedEmployee | null>(null);
+  const [unitId, setUnitId] = useState<number | null>(null);
+  const [units, setUnits] = useState<UnitLookupResult[]>([]);
 
-  if (fields.length === 0) return null;
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    lookupService
+      .units(undefined, 100)
+      .then((rows) => {
+        // branches first: they're what links are usually for
+        if (!cancelled) setUnits([...rows].sort((a, b) => Number(b.type === "branch") - Number(a.type === "branch")));
+      })
+      .catch(() => !cancelled && setUnits([]));
+    return () => {
+      cancelled = true;
+    };
+  }, [open]);
+
   const published = !!form.current_version;
 
   async function create() {
@@ -36,6 +58,8 @@ export default function PrefillLinkPanel({ form }: { form: FormRead }) {
       const res = await formService.createPrefillLink(form.id, {
         hidden,
         expires_in_days: Number.isInteger(expires) && expires > 0 ? expires : null,
+        subject_employee_id: employee?.id ?? null,
+        subject_unit_id: unitId,
       });
       const base = form.public_token
         ? `${window.location.origin}/public/form/${encodeURIComponent(form.public_token)}`
@@ -75,6 +99,25 @@ export default function PrefillLinkPanel({ form }: { form: FormRead }) {
         <div className="px-6 pb-6 flex flex-col gap-4">
           <p className="text-xs text-muted-foreground">{published ? t("hint") : t("unpublished")}</p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="flex flex-col gap-1">
+              <span className="text-xs text-muted-foreground">{t("aboutEmployee")}</span>
+              <EmployeePicker value={employee} onChange={setEmployee} scope="units" placeholder={t("nobody")} />
+            </div>
+            <label className="flex flex-col gap-1">
+              <span className="text-xs text-muted-foreground">{t("aboutUnit")}</span>
+              <select
+                value={unitId ?? ""}
+                onChange={(e) => setUnitId(e.target.value ? Number(e.target.value) : null)}
+                className={inputClass}
+              >
+                <option value="">{employee ? t("employeesUnit") : t("noUnit")}</option>
+                {units.map((u) => (
+                  <option key={u.id} value={u.id}>
+                    {u.name}
+                  </option>
+                ))}
+              </select>
+            </label>
             {fields.map((f) => (
               <label key={f.key} className="flex flex-col gap-1">
                 <span className="text-xs text-muted-foreground">

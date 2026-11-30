@@ -30,5 +30,20 @@
   "notSaved": "Your latest answers aren't saved yet. Retrying...",
   "notEditable": "This response can't be changed any more.",
   "changesSaved": "Your changes are saved",
-  "viewResponse": "View my response"
+  "viewResponse": "View my response",
+  "subject": {
+    "title": "Who and which branch is this about?",
+    "about": "About: {about}",
+    "employee": "Employee",
+    "employeeRequired": "Employee *",
+    "unit": "Branch",
+    "unitRequired": "Branch *",
+    "choose": "Choose…",
+    "clear": "Clear",
+    "search": "Search",
+    "loading": "Loading…",
+    "none": "Nothing found",
+    "saving": "Saving",
+    "saveFailed": "Couldn't save your choice"
+  }
 }
