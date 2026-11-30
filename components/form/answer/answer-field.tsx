@@ -4,6 +4,7 @@ import { Star } from "lucide-react";
 import type { FormFieldRead } from "@/dto/form/form";
 import { NOT_APPLICABLE, pointRange, type QuestionConfig } from "@/dto/form/question-config";
 import { useMedia } from "@/components/form/media/media-context";
+import { plainDigits } from "@/utils/form/digits";
 import FileAnswerInput from "./file-answer-input";
 import { useTranslations } from "next-intl";
 
@@ -19,8 +20,16 @@ interface Props {
 // keyboards and screen readers.
 const COVER_INPUT = "absolute inset-0 h-full w-full cursor-pointer opacity-0 m-0 disabled:cursor-not-allowed";
 
+// On touch screens inputs are 16px, as iPhones zoom in on anything smaller,
+// and targets are finger-sized.
 const inputCls =
-  "w-full px-3 py-2 rounded-md border border-border bg-background outline-none focus:border-primary text-sm text-foreground disabled:opacity-60";
+  "w-full px-3 py-2 rounded-md border border-border bg-background outline-none focus:border-primary text-sm text-foreground disabled:opacity-60 pointer-coarse:min-h-11 pointer-coarse:text-base";
+const optionCls = "flex items-center gap-3 cursor-pointer text-sm text-foreground pointer-coarse:min-h-11";
+const boxCls = "h-4 w-4 shrink-0 accent-primary pointer-coarse:h-5 pointer-coarse:w-5";
+
+// Text is written in the direction of its first letter; an empty box keeps
+// the question's.
+const typedDir = (value: unknown) => (typeof value === "string" && value.trim() ? "auto" : undefined);
 
 function asList(value: unknown): string[] {
   if (Array.isArray(value)) return value.map(String);
@@ -100,7 +109,7 @@ function PointPicker({
           <label
             key={n}
             className={[
-              "relative h-9 min-w-9 px-2 inline-flex items-center justify-center rounded-md border text-sm cursor-pointer transition-colors focus-within:ring-2 focus-within:ring-primary",
+              "relative h-9 min-w-9 px-2 pointer-coarse:h-11 pointer-coarse:min-w-11 inline-flex items-center justify-center rounded-md border text-sm cursor-pointer transition-colors focus-within:ring-2 focus-within:ring-primary",
               selected === n
                 ? "bg-primary text-primary-foreground border-primary"
                 : "bg-background text-foreground border-border hover:bg-accent hover:text-accent-foreground",
@@ -122,7 +131,7 @@ function PointPicker({
         {field.type === "scale" && field.config?.allow_na && (
           <label
             className={[
-              "relative h-9 px-3 inline-flex items-center justify-center rounded-md border text-sm cursor-pointer transition-colors focus-within:ring-2 focus-within:ring-primary",
+              "relative h-9 px-3 pointer-coarse:h-11 inline-flex items-center justify-center rounded-md border text-sm cursor-pointer transition-colors focus-within:ring-2 focus-within:ring-primary",
               selected === NOT_APPLICABLE
                 ? "bg-primary text-primary-foreground border-primary"
                 : "bg-background text-foreground border-border hover:bg-accent hover:text-accent-foreground",
@@ -204,16 +213,18 @@ function Grid({
                   {row}
                 </th>
                 {columns.map((c) => (
-                  <td key={c} className="px-2 py-2 text-center">
-                    <input
-                      type={multiple ? "checkbox" : "radio"}
-                      name={`field-${field.id}-${row}`}
-                      checked={picked.includes(c)}
-                      onChange={() => pick(row, c)}
-                      disabled={disabled}
-                      aria-label={`${row}: ${c}`}
-                      className="h-4 w-4 accent-primary"
-                    />
+                  <td key={c} className="text-center">
+                    <label className="flex items-center justify-center px-2 py-2 cursor-pointer pointer-coarse:min-h-11 pointer-coarse:min-w-11">
+                      <input
+                        type={multiple ? "checkbox" : "radio"}
+                        name={`field-${field.id}-${row}`}
+                        checked={picked.includes(c)}
+                        onChange={() => pick(row, c)}
+                        disabled={disabled}
+                        aria-label={`${row}: ${c}`}
+                        className={boxCls}
+                      />
+                    </label>
                   </td>
                 ))}
               </tr>
@@ -245,7 +256,7 @@ export default function AnswerField({ field, value, onChange, disabled }: Props)
           {options.map((opt, i) => (
             <label
               key={opt}
-              className="flex items-center gap-3 cursor-pointer text-sm text-foreground"
+              className={optionCls}
             >
               <input
                 type="radio"
@@ -254,7 +265,7 @@ export default function AnswerField({ field, value, onChange, disabled }: Props)
                 checked={selected === opt}
                 onChange={() => onChange(opt)}
                 disabled={disabled}
-                className="h-4 w-4 accent-primary"
+                className={boxCls}
               />
               {optionImage(i) && (
                 <img src={optionImage(i)!} alt="" className="h-12 w-12 rounded-md object-cover border border-border" />
@@ -281,14 +292,14 @@ export default function AnswerField({ field, value, onChange, disabled }: Props)
           {options.map((opt, i) => (
             <label
               key={opt}
-              className="flex items-center gap-3 cursor-pointer text-sm text-foreground"
+              className={optionCls}
             >
               <input
                 type="checkbox"
                 checked={selected.includes(opt)}
                 onChange={() => toggle(opt)}
                 disabled={disabled}
-                className="h-4 w-4 accent-primary"
+                className={boxCls}
               />
               {optionImage(i) && (
                 <img src={optionImage(i)!} alt="" className="h-12 w-12 rounded-md object-cover border border-border" />
@@ -368,6 +379,7 @@ export default function AnswerField({ field, value, onChange, disabled }: Props)
       return (
         <textarea
           rows={3}
+          dir={typedDir(value)}
           value={typeof value === "string" ? value : ""}
           onChange={(e) => onChange(e.target.value)}
           disabled={disabled}
@@ -378,6 +390,7 @@ export default function AnswerField({ field, value, onChange, disabled }: Props)
       return (
         <textarea
           rows={6}
+          dir={typedDir(value)}
           value={typeof value === "string" ? value : ""}
           onChange={(e) => onChange(e.target.value)}
           disabled={disabled}
@@ -410,6 +423,7 @@ export default function AnswerField({ field, value, onChange, disabled }: Props)
       return (
         <input
           type="email"
+          dir="ltr"
           value={typeof value === "string" ? value : ""}
           onChange={(e) => onChange(e.target.value)}
           disabled={disabled}
@@ -420,8 +434,9 @@ export default function AnswerField({ field, value, onChange, disabled }: Props)
       return (
         <input
           type="tel"
+          dir="ltr"
           value={typeof value === "string" ? value : ""}
-          onChange={(e) => onChange(e.target.value)}
+          onChange={(e) => onChange(plainDigits(e.target.value))}
           disabled={disabled}
           className={inputCls}
         />
@@ -517,7 +532,7 @@ export default function AnswerField({ field, value, onChange, disabled }: Props)
               />
               <Star
                 className={[
-                  "h-8 w-8 transition-colors",
+                  "h-8 w-8 pointer-coarse:h-10 pointer-coarse:w-10 transition-colors",
                   n <= current ? "fill-primary text-primary" : "text-muted-foreground hover:text-primary",
                 ].join(" ")}
               />
@@ -543,6 +558,7 @@ export default function AnswerField({ field, value, onChange, disabled }: Props)
       return (
         <input
           type="text"
+          dir={typedDir(value)}
           value={typeof value === "string" ? value : ""}
           onChange={(e) => onChange(e.target.value)}
           disabled={disabled}

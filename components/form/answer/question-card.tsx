@@ -7,6 +7,7 @@ import { isDisplayType } from "@/dto/form/form-field";
 import { videoEmbedUrl } from "@/dto/form/question-config";
 import { useMedia } from "@/components/form/media/media-context";
 import AnswerField from "./answer-field";
+import { useContentDirection } from "./form-language";
 
 interface Props {
   field: FormFieldRead;
@@ -22,13 +23,15 @@ interface Props {
 export default function QuestionCard({ field, num, value, onChange, disabled }: Props) {
   const t = useTranslations("forms");
   const media = useMedia();
+  // the whole card runs the way its question does, choices included
+  const dir = useContentDirection();
   const config = field.config ?? {};
 
   if (isDisplayType(field.type)) {
     const embed = field.type === "video" ? videoEmbedUrl(config.url) : null;
     const picture = field.type === "image" ? media.url(config.image?.file_id) : null;
     return (
-      <div className="rounded-lg bg-card text-card-foreground border border-border shadow-sm p-5 flex flex-col gap-3">
+      <div dir={dir} className="rounded-lg bg-card text-card-foreground border border-border shadow-sm p-5 flex flex-col gap-3">
         {field.question &&
           (field.type === "heading" ? (
             <h2 className="text-lg font-semibold text-foreground">{field.question}</h2>
@@ -65,7 +68,7 @@ export default function QuestionCard({ field, num, value, onChange, disabled }: 
   const imageRef = field.type === "file" ? config.image_ref : config.image;
   const picture = media.url(imageRef?.file_id);
   return (
-    <div className="rounded-lg bg-card text-card-foreground border border-border shadow-sm p-5 flex flex-col gap-3">
+    <div dir={dir} className="rounded-lg bg-card text-card-foreground border border-border shadow-sm p-5 flex flex-col gap-3">
       <div>
         <p className="text-sm font-medium text-foreground">
           {num != null && `${num}. `}

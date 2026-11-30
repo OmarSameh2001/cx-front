@@ -28,6 +28,7 @@ import { useNavigationGuard } from "@/app/_providers/navigation-guard-provider";
 import ProgressBar from "@/components/form/answer/progress-bar";
 import { SubjectPicker } from "@/components/form/answer/subject-picker";
 import EndingScreen from "@/components/form/answer/ending-screen";
+import { useContentDirection } from "@/components/form/answer/form-language";
 import { progressOf } from "@/utils/form/progress";
 import { linkParam } from "@/utils/form/respondent-id";
 import type { EndingRead } from "@/dto/submission/submission";
@@ -468,9 +469,9 @@ export default function ExamPage({
 
         <CoverImage theme={form.theme} />
         <header className="rounded-lg bg-card text-card-foreground border border-border border-t-8 border-t-primary shadow-sm p-6">
-          <h1 className="text-2xl font-semibold text-foreground">{form.name}</h1>
+          <h1 dir="auto" className="text-2xl font-semibold text-foreground">{form.name}</h1>
           {form.description && (
-            <p className="text-sm text-muted-foreground mt-2">
+            <p dir="auto" className="text-sm text-muted-foreground mt-2">
               {form.description}
             </p>
           )}
@@ -520,7 +521,7 @@ export default function ExamPage({
               type="button"
               onClick={goBack}
               disabled={submitting}
-              className="inline-flex items-center gap-1 px-4 py-2 rounded-md border border-border bg-background text-sm font-medium text-foreground hover:bg-muted/60 disabled:opacity-50"
+              className="inline-flex items-center gap-1 pointer-coarse:min-h-11 px-4 py-2 rounded-md border border-border bg-background text-sm font-medium text-foreground hover:bg-muted/60 disabled:opacity-50"
             >
               <ChevronLeft className="h-4 w-4 rtl:-scale-x-100" />
               {t("previous")}
@@ -533,7 +534,7 @@ export default function ExamPage({
               onClick={() => void saveDraft(true)}
               disabled={submitting || draftSaving}
               aria-busy={draftSaving}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-md border border-border bg-background text-sm font-medium text-foreground transition-colors hover:bg-muted/60 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex items-center gap-2 pointer-coarse:min-h-11 px-4 py-2 rounded-md border border-border bg-background text-sm font-medium text-foreground transition-colors hover:bg-muted/60 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {draftSaving && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
               {draftSaving ? t("savingDraft") : t("saveDraft")}
@@ -544,7 +545,7 @@ export default function ExamPage({
                 type="button"
                 onClick={goNext}
                 disabled={submitting}
-                className="inline-flex items-center gap-1 px-5 py-2 rounded-md bg-primary text-primary-foreground text-sm font-medium transition-colors hover:bg-primary/90 disabled:opacity-50"
+                className="inline-flex items-center gap-1 pointer-coarse:min-h-11 px-5 py-2 rounded-md bg-primary text-primary-foreground text-sm font-medium transition-colors hover:bg-primary/90 disabled:opacity-50"
               >
                 {t("next")}
                 <ChevronRight className="h-4 w-4 rtl:-scale-x-100" />
@@ -555,7 +556,7 @@ export default function ExamPage({
                 onClick={handleSubmitClick}
                 disabled={submitting || expired}
                 aria-busy={submitting}
-                className="inline-flex items-center gap-2 px-5 py-2 rounded-md bg-primary text-primary-foreground text-sm font-medium transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex items-center gap-2 pointer-coarse:min-h-11 px-5 py-2 rounded-md bg-primary text-primary-foreground text-sm font-medium transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {submitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
                 {submitting ? t("submitting") : editing ? tp("saveChanges") : t("submit")}
@@ -589,6 +590,7 @@ function FormFields({
   /** Questions answered on earlier pages of the path, for numbering. */
   startNumber?: number;
 }) {
+  const dir = useContentDirection();
   const sections = orderedSections(form.sections ?? []);
   const hasSections = sections.length > 0;
 
@@ -635,11 +637,11 @@ function FormFields({
         return (
           <div key={section.id} className="flex flex-col gap-4">
             <div className="rounded-lg bg-card text-card-foreground border border-border border-s-4 border-s-primary shadow-sm p-5">
-              <h2 className="text-base font-semibold text-foreground">
+              <h2 dir={dir} className="text-base font-semibold text-foreground">
                 {section.title}
               </h2>
               {section.description && (
-                <p className="text-sm text-muted-foreground mt-1">
+                <p dir={dir} className="text-sm text-muted-foreground mt-1">
                   {section.description}
                 </p>
               )}

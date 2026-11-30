@@ -162,6 +162,8 @@ export interface FormBehaviour {
   shuffle_questions?: boolean;
   shuffle_options?: boolean;
   show_progress?: boolean;
+  // the public page's language and direction (T2.8.1); auto: the respondent's own
+  language?: "auto" | import("@/i18n/locales").Locale;
   edit_window_minutes?: number | null;
 }
 

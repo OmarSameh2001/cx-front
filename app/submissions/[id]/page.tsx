@@ -121,7 +121,7 @@ export default function SubmissionDetailPage({
               <h1 className="text-xl font-semibold text-foreground">
                 {t("heading", { id: detail.id })}
               </h1>
-              {detail.form_name && <p className="text-sm text-muted-foreground break-words">{detail.form_name}</p>}
+              {detail.form_name && <p dir="auto" className="text-sm text-muted-foreground break-words">{detail.form_name}</p>}
             </div>
             <span
               className={[
@@ -255,11 +255,11 @@ function BlockReveal({ field }: { field: SubmissionDetailField }) {
   return (
     <div className="px-1">
       {field.question && (
-        <p className={field.type === "heading" ? "text-base font-semibold text-foreground" : "text-sm font-medium text-foreground"}>
+        <p dir="auto" className={field.type === "heading" ? "text-base font-semibold text-foreground" : "text-sm font-medium text-foreground"}>
           {field.question}
         </p>
       )}
-      {field.help_text && <p className="text-xs text-muted-foreground whitespace-pre-line">{field.help_text}</p>}
+      {field.help_text && <p dir="auto" className="text-xs text-muted-foreground whitespace-pre-line">{field.help_text}</p>}
     </div>
   );
 }
@@ -362,7 +362,7 @@ function FieldReveal({
   if (field.skipped) {
     return (
       <div className="rounded-lg bg-muted/40 text-card-foreground border border-dashed border-border p-5 flex flex-col gap-2">
-        <p className="text-sm font-medium text-muted-foreground">
+        <p dir="auto" className="text-sm font-medium text-muted-foreground">
           {idx + 1}. {field.question ?? t("question", { number: idx + 1 })}
         </p>
         <p className="text-xs text-muted-foreground italic">
@@ -374,7 +374,7 @@ function FieldReveal({
   const correct = isCorrect(field, answer);
   return (
     <div className="rounded-lg bg-card text-card-foreground border border-border shadow-sm p-5 flex flex-col gap-2">
-      <p className="text-sm font-medium text-foreground">
+      <p dir="auto" className="text-sm font-medium text-foreground">
         {idx + 1}. {field.question ?? t("question", { number: idx + 1 })}
       </p>
       {field.type === "file" && isFileAnswer(answer) ? (
@@ -388,7 +388,7 @@ function FieldReveal({
       {field.right_answer != null && (
         <p className="text-xs text-muted-foreground">
           {field.type === "text" ? t("referenceAnswer") : t("correctAnswer")}:{" "}
-          <span className="text-foreground">{field.right_answer}</span>
+          <bdi className="text-foreground">{field.right_answer}</bdi>
         </p>
       )}
       {correct != null && (
@@ -413,7 +413,7 @@ function FieldReveal({
       {comment && !editor && (
         <p className="text-xs text-foreground whitespace-pre-line border-s-2 border-primary/40 ps-2">
           <span className="text-muted-foreground">{ts("graderComment")} </span>
-          {comment}
+          <bdi>{comment}</bdi>
         </p>
       )}
       {editor}

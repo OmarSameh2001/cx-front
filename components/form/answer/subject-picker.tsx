@@ -163,7 +163,7 @@ function OptionPicker({
             onClick={() => onPick(null)}
             aria-label={t("clear")}
             title={t("clear")}
-            className="p-2 rounded-md border border-border text-muted-foreground hover:bg-accent hover:text-destructive disabled:opacity-50"
+            className="p-2 rounded-md border border-border text-muted-foreground hover:bg-accent hover:text-destructive disabled:opacity-50 pointer-coarse:p-3"
           >
             <X className="h-4 w-4" />
           </button>
@@ -180,7 +180,7 @@ function OptionPicker({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder={t("search")}
-                className="w-full px-2 py-1.5 rounded border border-border bg-background text-sm text-foreground"
+                className="w-full px-2 py-1.5 rounded border border-border bg-background text-sm text-foreground pointer-coarse:min-h-11 pointer-coarse:text-base"
               />
             </div>
             <ul className="max-h-60 overflow-y-auto py-1 text-sm">

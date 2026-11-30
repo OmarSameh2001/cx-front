@@ -50,18 +50,20 @@ export default function EndingScreen({
 
   const title = ending?.title ?? fallbackTitle;
   const body = ending ? ending.message : fallbackBody;
+  // the author's words run their own way; ours run the page's
+  const dir = ending ? "auto" : undefined;
 
   return (
     <div className="flex-1 min-h-screen bg-muted/40 flex items-center justify-center px-4">
       <div className="max-w-md w-full rounded-lg bg-card text-card-foreground border border-border p-10 text-center flex flex-col items-center gap-3">
         <CheckCircle2 className="h-10 w-10 text-primary" />
-        <h1 className="text-lg font-semibold text-foreground break-words">{title}</h1>
-        {body && <p className="text-sm text-muted-foreground whitespace-pre-line break-words">{body}</p>}
+        <h1 dir={dir} className="text-lg font-semibold text-foreground break-words">{title}</h1>
+        {body && <p dir={dir} className="text-sm text-muted-foreground whitespace-pre-line break-words">{body}</p>}
         {redirect && (
           <a
             href={redirect}
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-primary text-primary-foreground text-sm font-medium transition-colors hover:bg-primary/90"
+            className="inline-flex items-center gap-1.5 px-4 py-2 pointer-coarse:min-h-11 rounded-md bg-primary text-primary-foreground text-sm font-medium transition-colors hover:bg-primary/90"
           >
             <ExternalLink className="h-4 w-4" />
             {t("continueIn", { seconds: left })}

@@ -5,6 +5,7 @@ import { ChevronDown, Plus, SlidersHorizontal, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import { EmployeesMultiSelect } from "@/components/employees-multi-select";
+import { LOCALES } from "@/i18n/locales";
 import type {
   EndingScreen,
   FormBehaviour,
@@ -218,6 +219,22 @@ export default function SettingsEditor({
           </Group>
 
           <Group title={t("display")}>
+            <label className="flex flex-col gap-1 max-w-xs">
+              <span className="text-sm text-foreground">{t("language")}</span>
+              <span className="text-xs text-muted-foreground">{t("languageHint")}</span>
+              <select
+                value={value.language ?? "auto"}
+                onChange={(e) => set({ language: e.target.value as FormBehaviour["language"] })}
+                className={inputClass}
+              >
+                <option value="auto">{t("languageAuto")}</option>
+                {LOCALES.map((l) => (
+                  <option key={l.code} value={l.code} lang={l.code}>
+                    {l.name}
+                  </option>
+                ))}
+              </select>
+            </label>
             <Toggle
               label={t("shuffleQuestions")}
               hint={t("shuffleQuestionsHint")}

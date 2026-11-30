@@ -32,6 +32,8 @@ export interface PublicForm {
   anonymous?: boolean;
   allow_resume?: boolean;
   show_progress?: boolean;
+  // the language to show the page in; auto: the respondent's own (T2.8.1)
+  language?: string;
   edit_window_minutes?: number | null;
   // show this widget and send its answer as captcha_token
   captcha?: CaptchaWidget | null;

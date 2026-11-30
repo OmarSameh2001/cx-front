@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import type { Messages } from "@/i18n/messages";
 import { AuthService } from "@/services/auth/auth";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useAuth } from "@/app/_providers/auth-provider";
 import { useNavigationGuard } from "@/app/_providers/navigation-guard-provider";
 import { useState } from "react";
@@ -60,6 +61,7 @@ export default function SideBar() {
     const t = useTranslations("navigation");
     const { permissions, isAdmin, user, loading, clearAuth } = useAuth();
     const { isGuarded } = useNavigationGuard();
+    const pathname = usePathname();
 
     const hasPermission = (permission: string) =>
         isAdmin || Object.keys(permissions).some(k => k.startsWith(permission + ':'));
@@ -91,6 +93,9 @@ export default function SideBar() {
         });
     }
 
+
+    // respondents of a public form get the form alone
+    if (pathname.startsWith("/public/")) return null;
 
     return (
         // z-40: sticky makes the sidebar its own stacking layer, so the bell's

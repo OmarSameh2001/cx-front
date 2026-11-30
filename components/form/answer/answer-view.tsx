@@ -40,8 +40,8 @@ export default function AnswerView({ type, config, options, answer }: Props) {
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
         {rows.map((row) => (
           <div key={row} className="contents">
-            <dt className="text-muted-foreground">{row}</dt>
-            <dd className="text-foreground">{list(answers[row]).join(", ") || "—"}</dd>
+            <dt dir="auto" className="text-muted-foreground">{row}</dt>
+            <dd dir="auto" className="text-foreground">{list(answers[row]).join(", ") || "—"}</dd>
           </div>
         ))}
       </dl>
@@ -120,10 +120,14 @@ export default function AnswerView({ type, config, options, answer }: Props) {
   }
 
   if (type === "long_text") {
-    return <span className="text-foreground whitespace-pre-line">{String(answer)}</span>;
+    return <span dir="auto" className="text-foreground whitespace-pre-line">{String(answer)}</span>;
   }
 
-  if (isFileAnswer(answer)) return <span className="text-foreground">{answer.name}</span>;
-  if (Array.isArray(answer)) return <span className="text-foreground">{answer.join(", ")}</span>;
-  return <span className="text-foreground">{String(answer)}</span>;
+  // phone numbers and addresses read left to right in any page
+  if (type === "phone_number" || type === "email") {
+    return <span dir="ltr" className="text-foreground">{String(answer)}</span>;
+  }
+  if (isFileAnswer(answer)) return <span dir="auto" className="text-foreground">{answer.name}</span>;
+  if (Array.isArray(answer)) return <span dir="auto" className="text-foreground">{answer.join(", ")}</span>;
+  return <span dir="auto" className="text-foreground">{String(answer)}</span>;
 }

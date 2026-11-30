@@ -1,13 +1,14 @@
 "use client";
 
-import { use, useCallback, useEffect, useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, Copy, Loader2, Save } from "lucide-react";
+import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight, Copy, Home, Loader2, Save } from "lucide-react";
 import QuestionCard, { questionNumbers } from "@/components/form/answer/question-card";
 import { CoverImage, ThemedPage } from "@/components/form/answer/form-theme";
 import { MediaScope } from "@/components/form/media/media-context";
 import { UploadScope } from "@/components/form/answer/upload-context";
 import ProgressBar from "@/components/form/answer/progress-bar";
 import EndingScreen from "@/components/form/answer/ending-screen";
+import { FormLanguageProvider, useContentDirection, useFormLanguage } from "@/components/form/answer/form-language";
 import CaptchaWidget from "@/components/form/answer/captcha-widget";
 import type { FormFieldRead } from "@/dto/form/form";
 import type { PublicForm, PublicFormField, PublicSubmitResponse } from "@/dto/public/public";
@@ -27,9 +28,12 @@ import {
   writePublicProgress,
 } from "@/utils/form/progress-storage";
 import { progressOf } from "@/utils/form/progress";
+import { plainDigits } from "@/utils/form/digits";
+import { formatLocale } from "@/i18n/dynamic";
 import { linkParam, respondentId } from "@/utils/form/respondent-id";
 import { AuthValidator } from "@/utils/validator/auth";
 import { useLocale, useTranslations } from "next-intl";
+import Link from "next/link";
 import { LanguageSwitch } from "@/components/language-switch/language-switch";
 import { LoadingLabel } from "@/components/loading/loading-label";
 
@@ -75,10 +79,26 @@ export default function PublicFormPage({
   params: Promise<{ token: string }>;
 }) {
   const { token } = use(params);
+  return (
+    <FormLanguageProvider>
+      <PublicFormView token={token} />
+    </FormLanguageProvider>
+  );
+}
+
+function PublicFormView({ token }: { token: string }) {
   const t = useTranslations("publicForm");
   const tv = useTranslations("validation");
   const tc = useTranslations("common");
   const locale = useLocale();
+  const { fixed: formLanguage, use: showLanguage, choose: chooseLanguage } = useFormLanguage();
+  const dir = useContentDirection();
+  // read when a load fails, so a change of language doesn't load the form
+  // again and undo what was typed
+  const loadFailed = useRef("");
+  useEffect(() => {
+    loadFailed.current = t("loadFailed");
+  }, [t]);
 
   // read on the first render in the browser; the server only renders "loading"
   const [intent] = useState<LinkIntent>(() => ({
@@ -136,6 +156,8 @@ export default function PublicFormPage({
         if (intent.edit) {
           const res = await publicService.getResponse(token, intent.edit);
           if (cancelled) return;
+          await showLanguage(res.form.language);
+          if (cancelled) return;
           setMode("edit");
           setForm(res.form);
           setAnswers(res.answers);
@@ -143,6 +165,8 @@ export default function PublicFormPage({
         }
         if (intent.resume) {
           const draft = await publicService.getDraft(token, intent.resume);
+          if (cancelled) return;
+          await showLanguage(draft.form.language);
           if (cancelled) return;
           setResumeToken(intent.resume);
           setForm(draft.form);
@@ -157,6 +181,8 @@ export default function PublicFormPage({
         const saved = readPublicProgress(progressKey);
         const f = await publicService.getForm(token, { attempt: saved?.attempt, prefill: intent.prefill, invite: intent.invite });
         if (cancelled) return;
+        await showLanguage(f.language);
+        if (cancelled) return;
         setForm(saved?.started ? { ...f, started: saved.started } : f);
         if (saved) {
           setEmail(saved.email);
@@ -169,7 +195,7 @@ export default function PublicFormPage({
           setAnswers(f.prefill_answers);
         }
       } catch (e) {
-        if (!cancelled) setLoadError(e instanceof Error ? e.message : t("loadFailed"));
+        if (!cancelled) setLoadError(e instanceof Error ? e.message : loadFailed.current);
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -177,7 +203,7 @@ export default function PublicFormPage({
     return () => {
       cancelled = true;
     };
-  }, [intent, token, progressKey, restorePath, t]);
+  }, [intent, token, progressKey, restorePath, showLanguage]);
 
   // keep unsent progress through a refresh; cleared once submitted. A
   // resumed draft and an edit reload from the server instead.
@@ -368,7 +394,7 @@ export default function PublicFormPage({
   }
 
   const formatDate = (iso: string | null | undefined) =>
-    iso ? new Date(iso).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" }) : "";
+    iso ? new Date(iso).toLocaleString(formatLocale(locale), { dateStyle: "medium", timeStyle: "short" }) : "";
 
   if (loading) {
     return (
@@ -390,10 +416,11 @@ export default function PublicFormPage({
     return (
       <div className="flex-1 min-h-screen bg-muted/40 flex items-center justify-center px-4">
         <div className="max-w-md rounded-lg bg-card text-card-foreground border border-border p-8 text-center">
-          <h1 className="text-lg font-semibold text-foreground">
+          <h1 dir="auto" className="text-lg font-semibold text-foreground">
             {form && !loadError ? form.name : t("unavailableTitle")}
           </h1>
-          <p className="text-sm text-muted-foreground mt-2 whitespace-pre-line">{body}</p>
+          <p dir="auto" className="text-sm text-muted-foreground mt-2 whitespace-pre-line">{body}</p>
+          <HomeLink />
         </div>
       </div>
     );
@@ -414,6 +441,7 @@ export default function PublicFormPage({
             onCopy={() => void copy(editUrl)}
           />
         )}
+        <HomeLink />
       </EndingScreen>
     );
   }
@@ -428,11 +456,11 @@ export default function PublicFormPage({
         <CoverImage theme={form.theme} />
         <header className="rounded-lg bg-card text-card-foreground border border-border border-t-8 border-t-primary shadow-sm p-6 flex flex-col gap-3">
           <div className="flex items-start justify-between gap-3">
-            <h1 className="min-w-0 break-words text-2xl font-semibold text-foreground">{form.name}</h1>
-            <LanguageSwitch compact />
+            <h1 dir={dir} className="min-w-0 flex-1 break-words text-2xl font-semibold text-foreground">{form.name}</h1>
+            <LanguageSwitch compact onChoose={formLanguage ? chooseLanguage : undefined} />
           </div>
           {form.description && (
-            <p className="text-sm text-muted-foreground">
+            <p dir={dir} className="text-sm text-muted-foreground">
               {form.description}
             </p>
           )}
@@ -473,6 +501,7 @@ export default function PublicFormPage({
               <LabeledInput
                 label={t("email")}
                 type="email"
+                dir="ltr"
                 value={email}
                 onChange={setEmail}
                 required
@@ -481,8 +510,9 @@ export default function PublicFormPage({
               <LabeledInput
                 label={t("phone")}
                 type="tel"
+                dir="ltr"
                 value={phone}
-                onChange={setPhone}
+                onChange={(v) => setPhone(plainDigits(v))}
                 disabled={busy}
               />
               <LabeledInput
@@ -528,7 +558,7 @@ export default function PublicFormPage({
               type="button"
               onClick={goBack}
               disabled={busy}
-              className="inline-flex items-center gap-1 px-4 py-2 rounded-md border border-border bg-background text-sm font-medium text-foreground hover:bg-muted/60 disabled:opacity-50"
+              className="inline-flex items-center gap-1 pointer-coarse:min-h-11 px-4 py-2 rounded-md border border-border bg-background text-sm font-medium text-foreground hover:bg-muted/60 disabled:opacity-50"
             >
               <ChevronLeft className="h-4 w-4 rtl:-scale-x-100" />
               {t("previous")}
@@ -541,7 +571,7 @@ export default function PublicFormPage({
                 onClick={() => void saveForLater()}
                 disabled={busy}
                 aria-busy={savingDraft}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-md border border-border bg-background text-sm font-medium text-foreground transition-colors hover:bg-muted/60 disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex items-center gap-2 pointer-coarse:min-h-11 px-4 py-2 rounded-md border border-border bg-background text-sm font-medium text-foreground transition-colors hover:bg-muted/60 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {savingDraft ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Save className="h-4 w-4" />}
                 {savingDraft ? t("savingDraft") : t("saveForLater")}
@@ -552,7 +582,7 @@ export default function PublicFormPage({
                 type="button"
                 onClick={goNext}
                 disabled={busy}
-                className="inline-flex items-center gap-1 px-5 py-2 rounded-md bg-primary text-primary-foreground text-sm font-medium transition-colors hover:bg-primary/90 disabled:opacity-50"
+                className="inline-flex items-center gap-1 pointer-coarse:min-h-11 px-5 py-2 rounded-md bg-primary text-primary-foreground text-sm font-medium transition-colors hover:bg-primary/90 disabled:opacity-50"
               >
                 {t("next")}
                 <ChevronRight className="h-4 w-4 rtl:-scale-x-100" />
@@ -563,7 +593,7 @@ export default function PublicFormPage({
                 onClick={handleSubmit}
                 disabled={busy}
                 aria-busy={submitting}
-                className="inline-flex items-center gap-2 px-5 py-2 rounded-md bg-primary text-primary-foreground text-sm font-medium transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex items-center gap-2 pointer-coarse:min-h-11 px-5 py-2 rounded-md bg-primary text-primary-foreground text-sm font-medium transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {submitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
                 {submitting ? t("submitting") : mode === "edit" ? t("saveChanges") : t("submit")}
@@ -574,6 +604,21 @@ export default function PublicFormPage({
       </div>
     </ThemedPage>
     </MediaScope>
+  );
+}
+
+// Shown once there is nothing left to answer: on the form itself it would
+// lead people away halfway.
+function HomeLink() {
+  const t = useTranslations("publicForm");
+  return (
+    <Link
+      href="/"
+      className="mt-3 inline-flex items-center justify-center gap-1.5 rounded-md px-3 py-2 pointer-coarse:min-h-11 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+    >
+      <Home className="h-4 w-4" aria-hidden="true" />
+      {t("visitHomepage")}
+    </Link>
   );
 }
 
@@ -590,12 +635,12 @@ function LinkBox({ label, url, onCopy }: { label: string; url: string; onCopy: (
           dir="ltr"
           aria-label={t("yourLink")}
           onFocus={(e) => e.currentTarget.select()}
-          className="min-w-0 flex-1 px-3 py-2 rounded-md border border-border bg-background text-xs text-foreground font-mono"
+          className="min-w-0 flex-1 px-3 py-2 rounded-md border border-border bg-background text-xs text-foreground font-mono pointer-coarse:text-base"
         />
         <button
           type="button"
           onClick={onCopy}
-          className="shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-md border border-border bg-background text-xs font-medium text-foreground hover:bg-muted/60"
+          className="shrink-0 inline-flex items-center gap-1.5 px-3 py-2 pointer-coarse:min-h-11 rounded-md border border-border bg-background text-xs font-medium text-foreground hover:bg-muted/60"
         >
           <Copy className="h-3.5 w-3.5" />
           {t("copyLink")}
@@ -625,6 +670,7 @@ function PublicFormFields({
   /** Questions answered on earlier pages of the path, for numbering. */
   startNumber?: number;
 }) {
+  const dir = useContentDirection();
   const sections = orderedSections(form.sections ?? []);
   const hasSections = sections.length > 0;
 
@@ -668,11 +714,11 @@ function PublicFormFields({
         return (
           <div key={section.id} className="flex flex-col gap-4">
             <div className="rounded-lg bg-card text-card-foreground border border-border border-s-4 border-s-primary shadow-sm p-5">
-              <h2 className="text-base font-semibold text-foreground">
+              <h2 dir={dir} className="text-base font-semibold text-foreground">
                 {section.title}
               </h2>
               {section.description && (
-                <p className="text-sm text-muted-foreground mt-1">
+                <p dir={dir} className="text-sm text-muted-foreground mt-1">
                   {section.description}
                 </p>
               )}
@@ -690,6 +736,7 @@ function LabeledInput({
   value,
   onChange,
   type = "text",
+  dir,
   required = false,
   disabled = false,
 }: {
@@ -697,6 +744,8 @@ function LabeledInput({
   value: string;
   onChange: (v: string) => void;
   type?: string;
+  /** Fixed for what reads left to right everywhere; text finds its own. */
+  dir?: "ltr";
   required?: boolean;
   disabled?: boolean;
 }) {
@@ -708,10 +757,11 @@ function LabeledInput({
       </span>
       <input
         type={type}
+        dir={dir ?? (value.trim() ? "auto" : undefined)}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         disabled={disabled}
-        className="px-3 py-2 rounded-md border border-border bg-background text-sm text-foreground outline-none focus:border-primary disabled:opacity-60"
+        className="px-3 py-2 rounded-md border border-border bg-background text-sm text-foreground outline-none focus:border-primary disabled:opacity-60 pointer-coarse:min-h-11 pointer-coarse:text-base"
       />
     </label>
   );
