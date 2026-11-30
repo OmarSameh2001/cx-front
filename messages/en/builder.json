@@ -501,6 +501,55 @@
       "pending": "Waiting",
       "answered": "Answered",
       "overdue": "Overdue"
+    },
+    "email": {
+      "title": "Email invitations",
+      "hint": "Each customer gets an email with their own link. Nobody is emailed more than once a day.",
+      "message": "Your note (optional)",
+      "language": "Email language",
+      "english": "English",
+      "arabic": "Arabic",
+      "sendAll": "Email everyone who hasn't answered",
+      "send": "Send",
+      "sending": "Sending…",
+      "one": "Email",
+      "remind": "Remind",
+      "confirmTitle": "Send the emails?",
+      "confirmBody": "Every assigned customer who hasn't answered, and wasn't emailed in the last day, gets an email with their link.",
+      "queued": "{count, plural, one {# email is} other {# emails are}} on the way.",
+      "queuedMore": "{count} emails are on the way. More customers are waiting: send again for the rest.",
+      "nobody": "Nobody to email: they answered, or were emailed in the last day.",
+      "recent": "They answered, or were emailed in the last day.",
+      "failed": "Couldn't send the invitations",
+      "column": "Invitation",
+      "sentAt": "Sent {date}",
+      "openedAt": "Opened {date}",
+      "status": {
+        "queued": "Sending…",
+        "failed": "Email failed"
+      }
+    }
+  },
+  "viewResults": "Results",
+  "qr": {
+    "show": "QR code",
+    "hide": "Hide QR code",
+    "alt": "QR code of the link",
+    "hint": "Scanning it opens this link. Save it as a picture to print or share.",
+    "tooLong": "This link is too long for a QR code that phones can read. Use fewer or shorter values.",
+    "failed": "Couldn't save the QR code"
+  },
+  "tags": {
+    "title": "Tags",
+    "add": "Add a tag",
+    "remove": "Remove tag {tag}",
+    "bad": "A tag is up to 32 letters, digits, spaces, - or _, and a metric only fits some question types.",
+    "tooMany": "A question has at most {max} tags.",
+    "hint": "Tags group questions in the results; respondents don't see them. NPS, CSAT and CES add the question to that metric.",
+    "metric": {
+      "nps": "Net Promoter Score: 9–10 minus 0–6",
+      "csat": "Customer satisfaction: the share of top answers",
+      "ces": "Customer effort: how easy it was, higher is easier"
     }
   }
 }

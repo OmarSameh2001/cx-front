@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { ArrowLeft, ChartColumn } from "lucide-react";
 import Table from "@/components/table/table";
+import FilterBar from "@/components/results/filter-bar";
 import type { SortState } from "@/dto/table/table";
 import { FormService } from "@/services/form/form";
 import { SubmissionService } from "@/services/submission/submission";
@@ -15,13 +16,12 @@ import { HttpError } from "@/services/http";
 import { useAuth } from "@/app/_providers/auth-provider";
 import { AccessDenied } from "@/components/auth/access-denied";
 import { canReviewForm } from "@/utils/form/access";
+import { fromQuery, rangeProblem, toListParams, toQueryString, type FilterState } from "@/utils/results/filters";
 import { useLocale, useTranslations } from "next-intl";
 import { formatLocale } from "@/i18n/dynamic";
 
 const formService = new FormService();
 const submissionService = new SubmissionService();
-
-const STATUSES = ["in_progress", "submitted", "late", "expired"] as const;
 
 const SORT_KEY_MAP: Record<string, string> = {
   status: "status",
@@ -40,10 +40,12 @@ export default function FormSubmissionsPage({
   const t = useTranslations("submissions");
   const locale = useLocale();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { user, isAdmin, permissions, loading: authLoading } = useAuth();
   const COLUMNS = [
     { key: "id", name: "#", type: "text" },
     { key: "submitter_name", name: t("columns.submitter"), type: "text", sortable: false },
+    { key: "about_display", name: t("columns.about"), type: "text", sortable: false },
     { key: "status", name: t("columns.status"), type: "status" },
     { key: "attempt_number", name: t("columns.attempt"), type: "text" },
     { key: "score_display", name: t("columns.score"), type: "text" },
@@ -58,9 +60,12 @@ export default function FormSubmissionsPage({
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
 
-  const [statusFilter, setStatusFilter] = useState("");
+  // the results page's link carries its filters (T2.7.4)
+  const [filters, setFilters] = useState<FilterState>(() => fromQuery(searchParams));
   const [submitterSearch, setSubmitterSearch] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
+  // what is typed is applied once typing stops; a page number belongs to the
+  // search and filters it was reached with, so the two change together
+  const [applied, setApplied] = useState({ search: "", filters });
   const [sort, setSort] = useState<SortState>({ key: "started_at_display", dir: "desc" });
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(10);
@@ -76,17 +81,20 @@ export default function FormSubmissionsPage({
       });
   }, [id]);
 
-  // debounce search input
   useEffect(() => {
-    const timer = setTimeout(() => setDebouncedSearch(submitterSearch), 350);
+    if (submitterSearch === applied.search && filters === applied.filters) return;
+    const timer = setTimeout(() => {
+      setApplied({ search: submitterSearch, filters });
+      setCurrentPage(1);
+    }, 350);
     return () => clearTimeout(timer);
-  }, [submitterSearch]);
+  }, [submitterSearch, filters, applied]);
 
   const fetchPage = useCallback(
     async (params: {
       page: number;
       limit: number;
-      status: string;
+      filters: FilterState;
       search: string;
       sortKey: string;
       sortDir: string;
@@ -97,7 +105,7 @@ export default function FormSubmissionsPage({
         const apiSortKey = SORT_KEY_MAP[params.sortKey] ?? "started_at";
         const res = await submissionService.list({
           form_id: Number(id),
-          status_in: params.status || undefined,
+          ...toListParams(params.filters),
           submitter_search: params.search || undefined,
           sort_by: apiSortKey,
           sort_dir: params.sortDir,
@@ -107,32 +115,32 @@ export default function FormSubmissionsPage({
         if (thisReq !== reqId.current) return;
         setItems(res.items);
         setTotal(res.total);
+        // responses went away since: show the last page there still is
+        if (res.items.length === 0 && res.total > 0 && params.page > 1) {
+          setCurrentPage(Math.ceil(res.total / params.limit));
+        }
       } catch (e) {
         if (thisReq !== reqId.current) return;
         showErrorToast(e instanceof Error ? e.message : t("loadFailed"));
       } finally {
-        if (thisReq !== reqId.current) return;
-        setLoading(false);
+        if (thisReq === reqId.current) setLoading(false);
       }
     },
     [id, t]
   );
 
   useEffect(() => {
+    // the bar says what's wrong with a range; the list stays as it is
+    if (rangeProblem(applied.filters)) return;
     fetchPage({
       page: currentPage,
       limit: itemsPerPage,
-      status: statusFilter,
-      search: debouncedSearch,
+      filters: applied.filters,
+      search: applied.search,
       sortKey: sort.key,
       sortDir: sort.dir,
     });
-  }, [fetchPage, currentPage, itemsPerPage, statusFilter, debouncedSearch, sort]);
-
-  function applyStatus(s: string) {
-    setStatusFilter(s);
-    setCurrentPage(1);
-  }
+  }, [fetchPage, currentPage, itemsPerPage, applied, sort]);
 
   function handleSort(columnKey: string) {
     setSort((prev) =>
@@ -151,11 +159,13 @@ export default function FormSubmissionsPage({
       items.map((sub) => ({
         ...sub,
         submitter_name: sub.anonymous ? t("anonymous") : sub.submitter_name ?? "—",
-        score_display: sub.score == null ? "—" : `${Math.round(sub.score)}/100`,
+        about_display: [sub.subject_employee_name, sub.subject_unit_name].filter(Boolean).join(" · ") || "—",
+        // an unscored questionnaire has no score, not 0
+        score_display: sub.score == null || !sub.scored ? "—" : `${Math.round(sub.score)}/100`,
         started_at_display: formatDate(sub.started_at, locale),
         submitted_at_display: sub.submitted_at ? formatDate(sub.submitted_at, locale) : "—",
       })),
-    [items, locale]
+    [items, locale, t]
   );
 
   // only the form's reviewers see its submissions; anyone else would just get
@@ -167,39 +177,37 @@ export default function FormSubmissionsPage({
 
   return (
     <div className="flex-1 min-w-0 min-h-screen p-6 flex flex-col gap-6">
-      <Link
-        href={`/form/${id}`}
-        className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
-      >
-        <ArrowLeft className="h-4 w-4 rtl:-scale-x-100" />
-        {t("backToForm")}
-      </Link>
-
-      <div className="flex flex-wrap items-center gap-3">
-        <input
-          type="text"
-          placeholder={t("searchSubmitter")}
-          aria-label={t("searchSubmitter")}
-          value={submitterSearch}
-          onChange={(e) => {
-            setSubmitterSearch(e.target.value);
-            setCurrentPage(1);
-          }}
-          className="px-3 py-1.5 text-sm rounded border border-border bg-card text-foreground focus:outline-none focus:ring-1 focus:ring-primary min-w-[180px]"
-        />
-        <select
-          value={statusFilter}
-          onChange={(e) => applyStatus(e.target.value)}
-          className="px-3 py-1.5 text-sm rounded border border-border bg-card text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Link
+          href={`/form/${id}`}
+          className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
         >
-          <option value="">{t("allStatuses")}</option>
-          {STATUSES.map((s) => (
-            <option key={s} value={s}>
-              {t(`status.${s}`)}
-            </option>
-          ))}
-        </select>
+          <ArrowLeft className="h-4 w-4 rtl:-scale-x-100" />
+          {t("backToForm")}
+        </Link>
+        <Link
+          href={`/form/${id}/results${toQueryString(filters)}`}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs border border-border bg-card hover:bg-accent text-foreground"
+        >
+          <ChartColumn className="h-3.5 w-3.5" aria-hidden="true" />
+          {t("viewResults")}
+        </Link>
       </div>
+
+      <FilterBar formId={Number(id)} value={filters} onChange={setFilters}>
+        <label className="flex flex-col gap-1">
+          <span className="text-xs text-muted-foreground">{t("columns.submitter")}</span>
+          <input
+            type="text"
+            placeholder={t("searchSubmitter")}
+            aria-label={t("searchSubmitter")}
+            value={submitterSearch}
+            maxLength={100}
+            onChange={(e) => setSubmitterSearch(e.target.value)}
+            className="w-full px-3 py-1.5 text-sm rounded border border-border bg-card text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+          />
+        </label>
+      </FilterBar>
 
       <Table
         name={form ? t("formTitle", { form: form.name }) : t("title")}
@@ -225,6 +233,7 @@ export default function FormSubmissionsPage({
           },
         }}
       />
+      <p className="text-xs text-muted-foreground">{t("total", { count: total })}</p>
     </div>
   );
 }

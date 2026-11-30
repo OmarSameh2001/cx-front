@@ -19,6 +19,8 @@ import { isFileAnswer } from "@/dto/file/file";
 import { isDisplayType } from "@/dto/form/form-field";
 import { useLocale, useTranslations } from "next-intl";
 import { formatLocale, translated } from "@/i18n/dynamic";
+import { useAuth } from "@/app/_providers/auth-provider";
+import { durationParts } from "@/utils/results/format";
 import { LoadingLabel } from "@/components/loading/loading-label";
 
 const submissionService = new SubmissionService();
@@ -39,7 +41,9 @@ export default function SubmissionDetailPage({
   const t = useTranslations("submissions");
   const tt = useTranslations("table");
   const tc = useTranslations("common");
+  const tr = useTranslations("results");
   const locale = useLocale();
+  const { user, isAdmin, permissions } = useAuth();
 
   const [detail, setDetail] = useState<SubmissionDetail | null>(null);
   // what a reviewer is entering by hand (T2.4.6), saved by GradingForm
@@ -91,6 +95,10 @@ export default function SubmissionDetailPage({
   const earned = new Map((scores?.questions ?? []).map((q) => [q.field_id, q]));
   const pending = new Set(scores?.pending ?? []);
   const canGrade = !!detail.can_grade;
+  // a reviewer reading someone else's response came from the form's list
+  const reviewing = !!detail.can_review && (detail.user_id == null || detail.user_id !== user?.id);
+  const time = detail.duration_seconds != null ? durationParts(detail.duration_seconds) : null;
+  const contact = detail.contact;
   const hidden = Object.entries(detail.hidden_fields ?? {});
   // display blocks aren't questions: no number, no answer
   const numbers = questionNumbers(detail.fields);
@@ -100,18 +108,21 @@ export default function SubmissionDetailPage({
     <div className="flex-1 min-h-screen bg-muted/40">
       <div className="max-w-3xl mx-auto px-4 py-8 flex flex-col gap-4">
         <Link
-          href="/submissions/mine"
+          href={reviewing ? `/form/${detail.form_id}/submissions` : "/submissions/mine"}
           className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="h-4 w-4 rtl:-scale-x-100" />
-          {t("backToMine")}
+          {reviewing ? t("backToSubmissions") : t("backToMine")}
         </Link>
 
         <header className="rounded-lg bg-card text-card-foreground border border-border shadow-sm p-6 flex flex-col gap-2">
           <div className="flex items-center justify-between gap-2 flex-wrap">
-            <h1 className="text-xl font-semibold text-foreground">
-              {t("heading", { id: detail.id })}
-            </h1>
+            <div className="flex flex-col gap-0.5 min-w-0">
+              <h1 className="text-xl font-semibold text-foreground">
+                {t("heading", { id: detail.id })}
+              </h1>
+              {detail.form_name && <p className="text-sm text-muted-foreground break-words">{detail.form_name}</p>}
+            </div>
             <span
               className={[
                 "text-xs px-2 py-0.5 rounded-full border",
@@ -127,7 +138,10 @@ export default function SubmissionDetailPage({
             {detail.submitted_at && (
               <span>{t("submittedAt", { date: formatDate(detail.submitted_at, locale) })}</span>
             )}
-            <span>{t("scoreLine", { score: detail.score == null ? "—" : detail.score })}</span>
+            {time && <span>{t("timeTaken", { time: tr(`duration.${time.key}`, time.values) })}</span>}
+            {(detail.scored || detail.score == null) && (
+              <span>{t("scoreLine", { score: detail.score == null ? "—" : formatScore(detail.score) })}</span>
+            )}
             {detail.anonymous && <span>{t("anonymous")}</span>}
             {(detail.subject_employee_name || detail.subject_unit_name) && (
               <span>
@@ -138,6 +152,20 @@ export default function SubmissionDetailPage({
             )}
             {detail.edited_at && <span>{t("editedAt", { date: formatDate(detail.edited_at, locale) })}</span>}
           </div>
+          {reviewing && !detail.anonymous && (detail.submitter_name || contact) && (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-foreground">
+              <span>{t("respondent", { name: detail.submitter_name ?? "—" })}</span>
+              {contact?.email && (
+                <a href={`mailto:${contact.email}`} dir="ltr" className="text-primary hover:underline">{contact.email}</a>
+              )}
+              {contact?.phone && (
+                <a href={`tel:${contact.phone}`} dir="ltr" className="text-primary hover:underline">{contact.phone}</a>
+              )}
+              {detail.customer_id != null && (isAdmin || !!permissions["customers:read"]) && (
+                <Link href={`/customers/${detail.customer_id}`} className="text-primary hover:underline">{t("customerRecord")}</Link>
+              )}
+            </div>
+          )}
           {canEdit && (
             <div className="flex flex-wrap items-center gap-3 pt-1">
               <Link
@@ -184,6 +212,7 @@ export default function SubmissionDetailPage({
                   answer={detail.answers?.[String(field.id)]}
                   points={earned.get(field.id)}
                   pending={pending.has(field.id)}
+                  reviewing={reviewing}
                   comment={detail.grading?.questions?.[String(field.id)]?.comment ?? null}
                   editor={
                     canGrade && field.grading && !field.skipped ? (
@@ -311,6 +340,7 @@ function FieldReveal({
   pending,
   comment,
   editor,
+  reviewing,
 }: {
   idx: number;
   field: SubmissionDetailField;
@@ -323,6 +353,8 @@ function FieldReveal({
   comment?: string | null;
   // a reviewer's points and comment inputs
   editor?: ReactNode;
+  // someone else's answer
+  reviewing?: boolean;
 }) {
   const t = useTranslations("submissions");
   const ts = useTranslations("submissions.scoring");
@@ -349,7 +381,7 @@ function FieldReveal({
         <FileAnswerView answer={answer} />
       ) : (
         <div className="text-xs text-muted-foreground flex flex-wrap items-start gap-x-1 gap-y-2">
-          <span>{t("yourAnswer")}</span>
+          <span>{reviewing ? t("theirAnswer") : t("yourAnswer")}</span>
           <AnswerView type={field.type} config={field.config} options={field.options} answer={answer} />
         </div>
       )}

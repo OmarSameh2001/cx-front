@@ -58,6 +58,7 @@ import ScoringEditor, { cleanScoring, scoringOf } from "@/components/form/scorin
 import ThemeEditor from "@/components/form/theme-editor";
 import { MediaScope } from "@/components/form/media/media-context";
 import { useTranslations } from "next-intl";
+import { fittingTags } from "@/utils/form/tags";
 import { useBranchLabels } from "@/utils/form/use-branch-labels";
 
 const formService = new FormService();
@@ -83,6 +84,7 @@ function toFieldPayload(f: FormField): FormFieldCreatePayload {
     visible_if: f.visible_if ?? null,
     config: f.config ?? null,
     scoring: f.scoring ?? null,
+    tags: fittingTags(f),
   };
 }
 

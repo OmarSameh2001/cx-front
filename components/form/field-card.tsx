@@ -57,6 +57,7 @@ import GridField from "./fields/grid/grid";
 import { ImageBlockField, QuestionPicture, TextBlockField, VideoBlockField } from "./fields/blocks/blocks";
 import VisibilityEditor from "./logic/visibility-editor";
 import PointsEditor from "./points-editor";
+import TagsEditor from "./tags-editor";
 import { POINT_TYPES, hasAnswerKey, isGradable, isGradedByHand } from "@/utils/form/grading";
 import type { OptionRename } from "@/utils/form/branching";
 
@@ -562,6 +563,9 @@ export default function FieldCard({
               </div>
             </div>
         )}
+
+        {/* Labels for the results: editable on a form with responses too */}
+        <TagsEditor field={field} isActive={isActive} onChange={onChange} />
 
         {/* Footer */}
         <div className="flex items-center justify-end gap-1 pt-3 border-t border-border">

@@ -35,6 +35,14 @@ export class SubmissionService extends HttpService {
     mine_only?: boolean;
     status_in?: string;
     submitter_search?: string;
+    // the results filters (T2.7.4)
+    unit_id?: number;
+    branch_id?: number;
+    subject_employee_id?: number;
+    submitted_from?: string;
+    submitted_to?: string;
+    min_score?: number;
+    max_score?: number;
     sort_by?: string;
     sort_dir?: string;
     limit?: number;

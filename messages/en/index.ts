@@ -21,6 +21,7 @@ import files from "./files.json";
 import table from "./table.json";
 import customers from "./customers.json";
 import imports from "./imports.json";
+import results from "./results.json";
 
 const messages = {
   common,
@@ -44,6 +45,7 @@ const messages = {
   table,
   customers,
   imports,
+  results,
 };
 
 export default messages;

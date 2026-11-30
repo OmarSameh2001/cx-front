@@ -1,6 +1,7 @@
 import type { QuestionScoring, SectionTarget } from "./form";
 import type { QuestionConfig } from "./question-config";
 import type { Rule } from "@/utils/rules/engine";
+import { fittingTags } from "@/utils/form/tags";
 
 export type FieldType =
   | "single_choice"
@@ -68,6 +69,8 @@ export interface FormField {
   config?: QuestionConfig | null;
   // points per answer for scale, rating, NPS and Likert (E2.4)
   scoring?: QuestionScoring | null;
+  // labels for reading results; "nps", "csat" and "ces" feed that metric (T2.7.3)
+  tags?: string[] | null;
 }
 
 // The type menu's groups, in order. Labels are builder.fieldType.<type>.
@@ -247,8 +250,16 @@ export function withDefaultsForType(field: FormField, type: FieldType, defaults:
     right_answer: validRightAnswer(type, options, field.right_answer),
     // points are per answer of one type
     scoring: type === field.type ? field.scoring : null,
+    tags: display ? null : tagsForType(field, type, config),
     ...(display ? { is_required: false, score_weight: 0, branching: undefined } : {}),
   };
+}
+
+// Tags that still fit; an NPS question measures NPS unless its tag is removed.
+function tagsForType(field: FormField, type: FieldType, config: QuestionConfig | null | undefined): string[] | null {
+  const tags = fittingTags({ type, config, tags: field.tags }) ?? [];
+  if (type === "nps" && field.type !== "nps" && !tags.includes("nps")) tags.unshift("nps");
+  return tags.length > 0 ? tags : null;
 }
 
 export type IncompleteReason =

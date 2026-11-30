@@ -15,6 +15,8 @@ export interface PublicFormProgress {
   path: number[];
   // the attempt token, so a reload keeps the shuffled order (T2.2.9)
   attempt?: string | null;
+  // when the form was first opened, so a reload doesn't restart the time (T2.7.1)
+  started?: string | null;
 }
 
 export function publicProgressKey(token: string): string {
@@ -40,6 +42,7 @@ export function readPublicProgress(key: string): PublicFormProgress | null {
           : {},
       path: Array.isArray(v.path) ? v.path.filter(Number.isInteger) : [],
       attempt: typeof v.attempt === "string" ? v.attempt : null,
+      started: typeof v.started === "string" ? v.started : null,
     };
   } catch {
     return null;

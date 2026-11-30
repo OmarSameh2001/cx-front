@@ -157,7 +157,7 @@ export default function PublicFormPage({
         const saved = readPublicProgress(progressKey);
         const f = await publicService.getForm(token, { attempt: saved?.attempt, prefill: intent.prefill, invite: intent.invite });
         if (cancelled) return;
-        setForm(f);
+        setForm(saved?.started ? { ...f, started: saved.started } : f);
         if (saved) {
           setEmail(saved.email);
           setFirstName(saved.firstName);
@@ -192,6 +192,7 @@ export default function PublicFormPage({
       answers,
       path: pathKey ? pathKey.split(",").map(Number) : [],
       attempt: form.attempt ?? null,
+      started: form.started ?? null,
     });
   }, [form, done, mode, resumeToken, progressKey, email, firstName, lastName, phone, answers, pathKey]);
 
@@ -290,6 +291,7 @@ export default function PublicFormPage({
             prefill: intent?.prefill,
             invite: invited ? intent?.invite : null,
             attempt: form.attempt,
+            started: form.started,
             device_id: anonymous ? respondentId() : null,
             captcha_token: captchaToken,
           });
@@ -336,6 +338,7 @@ export default function PublicFormPage({
               prefill: intent?.prefill,
               invite: invited ? intent?.invite : null,
               attempt: form.attempt,
+              started: form.started,
               device_id: anonymous ? respondentId() : null,
               captcha_token: needsCaptcha ? captchaToken : null,
               resume_token: resumeToken,

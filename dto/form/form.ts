@@ -57,6 +57,8 @@ export interface FormFieldCreatePayload {
   // points per answer for scale, rating, NPS and Likert (E2.4); an existing
   // question sent without it keeps its own
   scoring?: QuestionScoring | null;
+  // labels for reading results (T2.7.3); an existing question sent without them keeps its own
+  tags?: string[] | null;
 }
 
 // A scale, rating, NPS or Likert question's points (E2.4, T2.4.2). An answer

@@ -43,6 +43,27 @@ export interface CustomerAssignment {
   // the personal link is /public/form/<public_token>?invite=<invite_token>
   invite_token: string | null;
   public_token: string | null;
+  // the emailed invitation (T2.6.2): its last email, and when the customer
+  // first opened their personal link
+  email_status: "queued" | "sent" | "failed" | null;
+  email_sent_at: string | null;
+  email_count: number;
+  opened_at: string | null;
+}
+
+export interface InvitationsPayload {
+  // left out: everyone assigned who hasn't answered
+  assignment_ids?: number[];
+  message?: string | null;
+  locale?: "en" | "ar" | null;
+}
+
+export interface InvitationsResult {
+  queued: number;
+  already_answered: number;
+  recently_emailed: number;
+  // more are waiting than one call sends
+  more: boolean;
 }
 
 export interface CustomerAssignmentResult {

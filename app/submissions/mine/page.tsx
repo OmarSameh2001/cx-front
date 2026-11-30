@@ -69,7 +69,8 @@ export default function MySubmissionsPage() {
         ...s,
         started_at_display: formatDate(s.started_at, locale),
         submitted_at_display: s.submitted_at ? formatDate(s.submitted_at, locale) : "—",
-        score_display: s.score == null ? "—" : `${Math.round(s.score)}/100`,
+        // an unscored questionnaire has no score, not 0
+        score_display: s.score == null || !s.scored ? "—" : `${Math.round(s.score)}/100`,
       })),
     [items, locale]
   );

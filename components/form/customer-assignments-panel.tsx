@@ -1,17 +1,19 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useTranslations } from "next-intl";
-import { ChevronDown, Copy, Loader2, Trash2, UserStar } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
+import { ChevronDown, Copy, Loader2, Mail, Trash2, UserStar } from "lucide-react";
 
 import type { FormRead } from "@/dto/form/form";
 import type { CustomerAssignment, CustomerSummary } from "@/dto/customer/customer";
 import { CustomerService, inviteLink } from "@/services/customer/customer";
 import { HttpError } from "@/services/http";
+import { formatLocale } from "@/i18n/dynamic";
 import { LoadingLabel } from "@/components/loading/loading-label";
 import {
   showConfirmToast,
   showErrorToast,
+  showInfoToast,
   showLoadingError,
   showLoadingSuccess,
   showLoadingToast,
@@ -30,12 +32,17 @@ const inputClass =
 export default function CustomerAssignmentsPanel({ form }: { form: FormRead }) {
   const t = useTranslations("builder.customers");
   const tc = useTranslations("common");
+  const locale = useLocale();
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [found, setFound] = useState<CustomerSummary[]>([]);
   const [picked, setPicked] = useState<Record<number, string>>({});
   const [due, setDue] = useState("");
   const [busy, setBusy] = useState(false);
+  // emailing the personal links (T2.6.2): everyone, or one assignment's id
+  const [message, setMessage] = useState("");
+  const [emailLocale, setEmailLocale] = useState<"en" | "ar">(locale === "ar" ? "ar" : "en");
+  const [emailing, setEmailing] = useState<"all" | number | null>(null);
   const [status, setStatus] = useState<"" | "pending" | "answered" | "overdue">("");
   // bumped after a change, to load the list again
   const [reload, setReload] = useState(0);
@@ -102,6 +109,44 @@ export default function CustomerAssignmentsPanel({ form }: { form: FormRead }) {
     } finally {
       setBusy(false);
     }
+  }
+
+  async function sendEmails(to: "all" | number) {
+    setEmailing(to);
+    try {
+      const res = await customerService.invite(form.id, {
+        ...(to === "all" ? {} : { assignment_ids: [to] }),
+        message: message.trim() || null,
+        locale: emailLocale,
+      });
+      if (res.queued > 0) showSuccessToast(res.more ? t("email.queuedMore", { count: res.queued }) : t("email.queued", { count: res.queued }));
+      else showInfoToast(to === "all" ? t("email.nobody") : t("email.recent"));
+      load();
+    } catch (err) {
+      showErrorToast(err instanceof HttpError ? err.message : t("email.failed"));
+    } finally {
+      setEmailing(null);
+    }
+  }
+
+  function emailEveryone() {
+    showConfirmToast({
+      title: t("email.confirmTitle"),
+      message: t("email.confirmBody"),
+      confirmText: t("email.send"),
+      cancelText: tc("cancel"),
+      onConfirm: () => sendEmails("all"),
+    });
+  }
+
+  // how far an invitation got, as one line
+  function invitation(a: CustomerAssignment): string {
+    const at = (iso: string | null) => (iso ? new Date(iso).toLocaleString(formatLocale(locale), { dateStyle: "short", timeStyle: "short" }) : "");
+    const parts: string[] = [];
+    if (a.email_status === "sent") parts.push(t("email.sentAt", { date: at(a.email_sent_at) }));
+    else if (a.email_status) parts.push(t(`email.status.${a.email_status}`));
+    if (a.opened_at) parts.push(t("email.openedAt", { date: at(a.opened_at) }));
+    return parts.join(" · ") || "—";
   }
 
   async function copy(a: CustomerAssignment) {
@@ -197,6 +242,47 @@ export default function CustomerAssignmentsPanel({ form }: { form: FormRead }) {
             </>
           )}
 
+          {form.public_token && rows !== null && rows.some((a) => a.status !== "answered") && (
+            <fieldset className="flex flex-col gap-3 rounded-md border border-border p-3">
+              <legend className="px-1 text-sm font-medium">{t("email.title")}</legend>
+              <p className="text-xs text-muted-foreground">{t("email.hint")}</p>
+              <label className="flex flex-col gap-1">
+                <span className="text-xs text-muted-foreground">{t("email.message")}</span>
+                <textarea
+                  value={message}
+                  maxLength={1000}
+                  rows={2}
+                  dir="auto"
+                  onChange={(e) => setMessage(e.target.value)}
+                  className={[inputClass, "resize-y"].join(" ")}
+                />
+              </label>
+              <div className="flex flex-wrap items-end gap-3">
+                <label className="flex flex-col gap-1">
+                  <span className="text-xs text-muted-foreground">{t("email.language")}</span>
+                  <select value={emailLocale} onChange={(e) => setEmailLocale(e.target.value as "en" | "ar")} className={inputClass}>
+                    <option value="en">{t("email.english")}</option>
+                    <option value="ar">{t("email.arabic")}</option>
+                  </select>
+                </label>
+                <button
+                  type="button"
+                  onClick={emailEveryone}
+                  disabled={emailing !== null}
+                  aria-busy={emailing === "all"}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {emailing === "all" ? (
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Mail className="h-4 w-4" aria-hidden="true" />
+                  )}
+                  {emailing === "all" ? t("email.sending") : t("email.sendAll")}
+                </button>
+              </div>
+            </fieldset>
+          )}
+
           <div className="flex items-center gap-2">
             <span className="text-sm font-medium">{t("list")}</span>
             <select
@@ -222,6 +308,7 @@ export default function CustomerAssignmentsPanel({ form }: { form: FormRead }) {
                   <tr>
                     <th className="p-2 text-start">{t("customer")}</th>
                     <th className="p-2 text-start whitespace-nowrap">{t("status")}</th>
+                    <th className="p-2 text-start whitespace-nowrap">{t("email.column")}</th>
                     <th className="p-2 text-start whitespace-nowrap">{t("due")}</th>
                     <th className="p-2" />
                   </tr>
@@ -234,9 +321,28 @@ export default function CustomerAssignmentsPanel({ form }: { form: FormRead }) {
                         <div className="text-xs text-muted-foreground" dir="ltr">{a.customer_email}</div>
                       </td>
                       <td className="p-2 whitespace-nowrap">{t(`statuses.${a.status}`)}</td>
+                      <td className={["p-2 text-xs", a.email_status === "failed" ? "text-destructive" : "text-muted-foreground"].join(" ")}>
+                        {invitation(a)}
+                      </td>
                       <td className="p-2 whitespace-nowrap">{a.due_at ? new Date(a.due_at).toLocaleString() : "—"}</td>
                       <td className="p-2 whitespace-nowrap text-end">
                         <div className="inline-flex gap-1">
+                          {a.invite_token && a.status !== "answered" && (
+                            <button
+                              type="button"
+                              onClick={() => void sendEmails(a.id)}
+                              disabled={emailing !== null}
+                              aria-busy={emailing === a.id}
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-border text-xs hover:bg-muted/60 disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                              {emailing === a.id ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                              ) : (
+                                <Mail className="h-3.5 w-3.5" aria-hidden="true" />
+                              )}
+                              {a.email_count > 0 ? t("email.remind") : t("email.one")}
+                            </button>
+                          )}
                           {a.invite_token && a.status !== "answered" && (
                             <button
                               type="button"

@@ -37,6 +37,8 @@ export interface PublicForm {
   captcha?: CaptchaWidget | null;
   // send back with the response, so it keeps the order shown
   attempt?: string | null;
+  // send back with the response, so answering it is timed (T2.7.1)
+  started?: string | null;
   // a prefilled link's starting answers
   prefill_answers?: Record<string, unknown>;
   // its hidden values that the form's rules read (E2.3)
@@ -60,6 +62,7 @@ export interface PublicRespondentExtras {
   // an assigned customer's personal link (T2.5.7)
   invite?: string | null;
   attempt?: string | null;
+  started?: string | null;
   device_id?: string | null;
   captcha_token?: string | null;
 }

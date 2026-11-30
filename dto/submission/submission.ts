@@ -88,6 +88,8 @@ export interface SubmissionRead {
   subject_source?: "link" | "picked" | null;
   subject_employee_name?: string | null;
   subject_unit_name?: string | null;
+  // the score means something; an unscored questionnaire's is 0
+  scored?: boolean;
 }
 
 export interface SubmissionDetailField {
@@ -153,6 +155,12 @@ export interface SubmissionDetail extends SubmissionRead {
   hidden_fields?: Record<string, string> | null;
   scores?: SubmissionScores | null;
   grading?: SubmissionGrading | null;
+  // the details a public respondent gave (reviewers only)
+  contact?: { email: string; first_name: string; last_name: string; phone: string | null } | null;
+  // the caller reviews the form's responses
+  can_review?: boolean;
+  // from starting to submitting; null when it wasn't timed
+  duration_seconds?: number | null;
   // the caller may grade it by hand
   can_grade?: boolean;
   fields: SubmissionDetailField[];

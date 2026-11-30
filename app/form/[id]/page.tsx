@@ -21,6 +21,7 @@ import {
 import {
   AlertCircle,
   ArrowLeft,
+  ChartColumn,
   ClipboardList,
   Copy,
   LayoutList,
@@ -44,6 +45,7 @@ import {
 import type { FormTheme } from "@/dto/form/question-config";
 import ThemeEditor from "@/components/form/theme-editor";
 import SettingsEditor, { behaviourOf, cleanBehaviour } from "@/components/form/settings-editor";
+import QrCode from "@/components/qr-code";
 import PrefillLinkPanel from "@/components/form/prefill-link-panel";
 import CustomerAssignmentsPanel from "@/components/form/customer-assignments-panel";
 import ScoringEditor, { RegradePanel, cleanScoring, scoringOf } from "@/components/form/scoring-editor";
@@ -82,6 +84,7 @@ import { AccessDenied } from "@/components/auth/access-denied";
 import { RecordHistory } from "@/components/audit/record-history";
 import { canManageForm, canReviewForm } from "@/utils/form/access";
 import { useTranslations } from "next-intl";
+import { fittingTags } from "@/utils/form/tags";
 import { useBranchLabels } from "@/utils/form/use-branch-labels";
 import { LoadingLabel } from "@/components/loading/loading-label";
 
@@ -108,6 +111,7 @@ function toEditorField(fld: FormFieldRead, editorId?: string): FormField {
     visible_if: fld.visible_if ?? null,
     config: fld.config ?? null,
     scoring: fld.scoring ?? null,
+    tags: fld.tags ?? null,
   };
 }
 
@@ -136,6 +140,7 @@ function toFieldPayload(f: FormField): FormFieldCreatePayload {
     visible_if: f.visible_if ?? null,
     config: f.config ?? null,
     scoring: f.scoring ?? null,
+    tags: fittingTags(f),
   };
 }
 
@@ -201,6 +206,8 @@ function lockedFields(saved: FormRead, fields: FormField[]): FormFieldRead[] {
       visible_if: sf.visible_if ?? null,
       config: sf.config ?? null,
       scoring: (lf ? lf.scoring : sf.scoring) ?? null,
+      // labels for the results: they change nothing about the answers
+      tags: (lf ? fittingTags({ ...lf, type: sf.type, config: sf.config }) : sf.tags) ?? null,
     };
   });
 }
@@ -768,6 +775,16 @@ export default function FormEditPage({
             <ArrowLeft className="h-4 w-4 rtl:-scale-x-100" />
             {t("backToForms")}
           </Link>
+          <div className="flex items-center gap-2 flex-wrap">
+          {form && canReviewForm(form, { userId: user?.id, isAdmin, permissions }) && (
+            <Link
+              href={`/form/${id}/results`}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs border border-border bg-card hover:bg-muted/60 text-foreground"
+            >
+              <ChartColumn className="h-3.5 w-3.5" aria-hidden="true" />
+              {t("viewResults")}
+            </Link>
+          )}
           {form && canReviewForm(form, { userId: user?.id, isAdmin, permissions }) && (
             <Link
               href={`/form/${id}/submissions`}
@@ -777,6 +794,7 @@ export default function FormEditPage({
               {t("viewSubmissions")}
             </Link>
           )}
+          </div>
         </div>
 
         {loading ? (
@@ -1217,6 +1235,7 @@ export default function FormEditPage({
                       {t("revoke")}
                     </button>
                   </div>
+                  <QrCode value={publicUrl} fileName={`form-${form.id}-qr`} />
                 </div>
               ) : (
                 <div className="flex items-center justify-between gap-2 flex-wrap">

@@ -128,7 +128,9 @@
       "public_link_revoked": "إيقاف الرابط العام",
       "results_revealed": "إظهار النتائج للمجيبين",
       "customers_assigned": "أُسند نموذج إلى عملاء",
-      "customer_assignment_removed": "أُزيل إسناد نموذج لعميل"
+      "customer_assignment_removed": "أُزيل إسناد نموذج لعميل",
+      "invitations_sent": "أُرسلت الدعوات بالبريد",
+      "results_exported": "صُدّرت الردود"
     },
     "submission": {
       "score_changed": "تغيّر الدرجة بإعادة التصحيح",

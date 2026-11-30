@@ -144,8 +144,15 @@ test.describe("organisation admin", () => {
   test("picks a manager on the employee form and sees the reporting line", async ({ page }) => {
     await page.goto("/employees");
     const row = page.getByRole("row", { name: new RegExp(`sara ${run}`) });
-    // the list is sorted by last name and the seeded organisation is small: Sara is on the first page
-    await expect(row).toBeVisible();
+    // earlier curl runs leave deactivated employees behind, so she may not be on the first ten
+    const showAll = async () => {
+      // loaded: the rows have their actions
+      await expect(page.getByRole("button", { name: "Edit" }).first()).toBeVisible();
+      const size = page.locator("select#items-per-page:visible");
+      if (await size.isVisible()) await size.selectOption("100");
+      await expect(row).toBeVisible();
+    };
+    await showAll();
     await row.getByRole("button", { name: "Edit" }).click();
     await page.locator("#emp-manager").click();
     await page.getByPlaceholder("Search by name or email").fill(`boss ${run}`);
@@ -153,6 +160,7 @@ test.describe("organisation admin", () => {
     await page.getByRole("button", { name: "Save" }).click();
     await expect.poll(async () => (await ok(await api.get(`/employees/${sara}/chain`)))[0]?.id).toBe(boss);
     await page.reload();
+    await showAll();
     await row.getByRole("button", { name: "Edit" }).click();
     await expect(page.getByText(`Reports to: E2E boss ${run}`)).toBeVisible();
   });

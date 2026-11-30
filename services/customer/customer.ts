@@ -7,6 +7,8 @@ import type {
   CustomerRead,
   CustomerSummary,
   CustomerUpdate,
+  InvitationsPayload,
+  InvitationsResult,
 } from "@/dto/customer/customer";
 import type { SubmissionRead } from "@/dto/submission/submission";
 
@@ -56,6 +58,11 @@ export class CustomerService extends HttpService {
       customer_ids: customerIds,
       due_at: dueAt || null,
     });
+  }
+
+  // email assigned customers their personal links (T2.6.2)
+  async invite(formId: number, payload: InvitationsPayload) {
+    return this.post<InvitationsResult>(`/forms/${formId}/customer-assignments/invitations`, payload);
   }
 
   async unassign(formId: number, assignmentId: number) {

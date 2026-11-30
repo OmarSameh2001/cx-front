@@ -128,7 +128,9 @@
       "public_link_revoked": "Public link turned off",
       "results_revealed": "Results revealed to respondents",
       "customers_assigned": "Form assigned to customers",
-      "customer_assignment_removed": "Customer's form assignment removed"
+      "customer_assignment_removed": "Customer's form assignment removed",
+      "invitations_sent": "Invitations emailed",
+      "results_exported": "Responses exported"
     },
     "submission": {
       "score_changed": "Score changed by a regrade",

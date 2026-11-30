@@ -8,6 +8,7 @@ import type { FormRead } from "@/dto/form/form";
 import type { UnitLookupResult } from "@/dto/lookup/lookup";
 import { FormService } from "@/services/form/form";
 import { LookupService } from "@/services/lookup/lookup";
+import QrCode from "@/components/qr-code";
 import { EmployeePicker, type PickedEmployee } from "@/components/employee-picker";
 import { showErrorToast, showSuccessToast } from "@/utils/toaster/toaster";
 
@@ -155,6 +156,7 @@ export default function PrefillLinkPanel({ form }: { form: FormRead }) {
             {busy ? t("creating") : t("create")}
           </button>
           {link && (
+            <div className="flex flex-col gap-3">
             <div className="flex items-center gap-2">
               <input
                 readOnly
@@ -172,6 +174,8 @@ export default function PrefillLinkPanel({ form }: { form: FormRead }) {
                 <Copy className="h-3.5 w-3.5" />
                 {t("copy")}
               </button>
+            </div>
+            <QrCode value={link} fileName={`form-${form.id}-link-qr`} />
             </div>
           )}
         </div>

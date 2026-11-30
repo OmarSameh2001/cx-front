@@ -9,7 +9,8 @@
     "score": "الدرجة",
     "started": "البدء",
     "submitted": "الإرسال",
-    "formNumber": "رقم النموذج"
+    "formNumber": "رقم النموذج",
+    "about": "عن"
   },
   "allStatuses": "كل الحالات",
   "status": {
@@ -82,5 +83,12 @@
     "overrideRange": "يجب أن تكون الدرجة المعدّلة من 0 إلى 100",
     "reasonRequired": "اذكر سببًا لتعديل الدرجة"
   },
-  "about": "بخصوص: {about}"
+  "about": "بخصوص: {about}",
+  "viewResults": "النتائج",
+  "total": "{count, plural, one {رد واحد} other {# ردود}}",
+  "backToSubmissions": "العودة إلى ردود النموذج",
+  "timeTaken": "المدة: {time}",
+  "respondent": "المجيب: {name}",
+  "customerRecord": "سجل العميل",
+  "theirAnswer": "الإجابة:"
 }
