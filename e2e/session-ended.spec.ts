@@ -13,6 +13,10 @@ test.describe("a session that ended on the server", () => {
     await page.goto("/");
     await expect(page.getByRole("button", { name: "Logout" })).toBeVisible();
 
+    // the home page's own requests are done: they'd be refused too, and send
+    // the browser away from here instead
+    await page.waitForLoadState("networkidle");
+
     // what the API sees once the session is gone: no access or refresh token
     await context.clearCookies();
     const refused = page.waitForResponse((r) => r.url().endsWith("/auth/refresh"));

@@ -17,7 +17,7 @@ export default function MySubmissionsPage() {
   const locale = useLocale();
   const COLUMNS = [
     { key: "id", name: "#", type: "text" },
-    { key: "form_id", name: t("columns.formNumber"), type: "text" },
+    { key: "form_display", name: t("columns.form"), type: "text" },
     { key: "attempt_number", name: t("columns.attempt"), type: "text" },
     { key: "status", name: t("columns.status"), type: "status" },
     { key: "started_at_display", name: t("columns.started"), type: "text" },
@@ -67,6 +67,7 @@ export default function MySubmissionsPage() {
     () =>
       items.map((s) => ({
         ...s,
+        form_display: s.form_name ?? `#${s.form_id}`,
         started_at_display: formatDate(s.started_at, locale),
         submitted_at_display: s.submitted_at ? formatDate(s.submitted_at, locale) : "—",
         // an unscored questionnaire has no score, not 0

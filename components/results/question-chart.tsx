@@ -20,7 +20,7 @@ export default function QuestionChart({ number, question }: { number: number; qu
       className="rounded-lg bg-card text-card-foreground border border-border shadow-sm p-5 flex flex-col gap-4"
     >
       <header className="flex flex-col gap-1">
-        <h3 className="text-sm font-medium text-foreground">
+        <h3 dir="auto" className="text-sm font-medium text-foreground">
           {number}. {q.question}
         </h3>
         <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">

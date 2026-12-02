@@ -92,7 +92,7 @@ export default function SingleChoice({
   };
 
   const addOption = () => {
-    onChange({ options: [...options, `Option ${options.length + 1}`] });
+    onChange({ options: [...options, t("option", { number: options.length + 1 })] });
   };
 
   return (
@@ -131,7 +131,7 @@ export default function SingleChoice({
             <button
               type="button"
               onClick={() => removeOption(i)}
-              className="opacity-0 group-hover:opacity-100 focus:opacity-100 text-muted-foreground hover:text-destructive transition"
+              className="opacity-0 group-hover:opacity-100 focus:opacity-100 pointer-coarse:opacity-100 text-muted-foreground hover:text-destructive transition"
               aria-label={t("removeOption")}
             >
               <X className="h-4 w-4" />

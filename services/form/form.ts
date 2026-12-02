@@ -9,6 +9,8 @@ import type {
   MyStatus,
   PrefillLinkPayload,
   PrefillLinkRead,
+  FormVersionDiff,
+  FormVersionSummary,
 } from "@/dto/form/form";
 
 function buildQuery(params?: Record<string, unknown>) {
@@ -66,7 +68,27 @@ export class FormService extends HttpService {
     return this.patch<FormRead>(`/forms/${id}`, payload);
   }
 
-  // an inactive copy with no responses, e.g. to change a locked structure
+  // the draft becomes the version respondents get (T1.5.3)
+  async publish(id: number) {
+    return this.post<FormRead>(`/forms/${id}/publish`, {});
+  }
+
+  async versions(id: number) {
+    return this.get<FormVersionSummary[]>(`/forms/${id}/versions`);
+  }
+
+  // what a version changed from the one before it, or, against the draft,
+  // what the draft changes on top of it
+  async versionDiff(id: number, number: number, against?: "draft") {
+    return this.get<FormVersionDiff>(`/forms/${id}/versions/${number}/diff${against ? `?against=${against}` : ""}`);
+  }
+
+  // the version's structure becomes the draft; respondents see nothing until it's published
+  async restoreVersion(id: number, number: number) {
+    return this.post<FormRead>(`/forms/${id}/versions/${number}/restore`, {});
+  }
+
+  // an inactive copy with no responses
   async duplicate(id: number) {
     return this.post<FormRead>(`/forms/${id}/duplicate`, {});
   }

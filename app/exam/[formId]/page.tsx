@@ -1,7 +1,7 @@
 "use client";
 
 import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, ChevronLeft, ChevronRight, Clock, Loader2 } from "lucide-react";
 import { SubmissionService } from "@/services/submission/submission";
 import type { FormFieldRead } from "@/dto/form/form";
@@ -21,7 +21,10 @@ import {
   showSuccessToast,
   showWarningToast,
 } from "@/utils/toaster/toaster";
-import { firstMissingRequired, isAnswerMissing } from "@/utils/form/branching";
+import { HttpError } from "@/services/http";
+import { isAnswerMissing } from "@/utils/form/branching";
+import { validAnswers, type AnswerProblem } from "@/utils/form/answer-check";
+import { useAnswerCheck } from "@/utils/form/use-answer-check";
 import { orderedSections, walk } from "@/utils/form/logic";
 import { useSectionPager } from "@/utils/form/use-section-pager";
 import { useNavigationGuard } from "@/app/_providers/navigation-guard-provider";
@@ -30,7 +33,6 @@ import { SubjectPicker } from "@/components/form/answer/subject-picker";
 import EndingScreen from "@/components/form/answer/ending-screen";
 import { useContentDirection } from "@/components/form/answer/form-language";
 import { progressOf } from "@/utils/form/progress";
-import { linkParam } from "@/utils/form/respondent-id";
 import type { EndingRead } from "@/dto/submission/submission";
 import { useTranslations } from "next-intl";
 import { translated } from "@/i18n/dynamic";
@@ -39,6 +41,10 @@ import { LoadingLabel } from "@/components/loading/loading-label";
 const submissionService = new SubmissionService();
 
 const AUTO_SAVE_MS = 15_000;
+// when sending a timed attempt fails as its time runs out, how soon to try again
+const AUTO_SUBMIT_RETRY_MS = 5_000;
+// the attempt is closed on the server: trying again can't help
+const ATTEMPT_OVER = new Set(["submissions.expired", "submissions.locked", "submissions.draft_expired"]);
 const NO_FIELDS: RespondentField[] = [];
 
 // AnswerField takes the editor's field shape; a respondent has no grading data
@@ -66,10 +72,13 @@ export default function ExamPage({
   const router = useRouter();
 
   // ?edit=<submission id>: change a submitted response (T2.2.11);
-  // ?prefill=<token>: a prefilled link (T2.2.7). Read once, in the browser.
+  // ?prefill=<token>: a prefilled link (T2.2.7). Read once, through the
+  // router: coming from another page of the app, the browser's own address
+  // is still that page's when this one first renders.
+  const searchParams = useSearchParams();
   const [link] = useState(() => {
-    const edit = Number(linkParam("edit"));
-    return { edit: Number.isInteger(edit) && edit > 0 ? edit : null, prefill: linkParam("prefill") };
+    const edit = Number(searchParams.get("edit"));
+    return { edit: Number.isInteger(edit) && edit > 0 ? edit : null, prefill: searchParams.get("prefill") };
   });
   const editing = link.edit != null;
   // after submitting: the ending earned (T2.2.2)
@@ -122,16 +131,8 @@ export default function ExamPage({
         if (cancelled) return;
         setForm(f);
         setSubmission(s);
-        // load existing draft answers via detail (owner sees its own answers
-        // when in progress; if not, will be null)
-        try {
-          const detail = await submissionService.getDetail(s.id);
-          if (!cancelled && detail.answers) {
-            setAnswers(detail.answers);
-          }
-        } catch {
-          // not fatal — start fresh
-        }
+        // what was saved so far, or the answers a prefilled link starts with
+        setAnswers(f.answers ?? {});
       } catch (e) {
         if (!cancelled)
           setError(e instanceof Error ? e.message : t("startFailed"));
@@ -264,7 +265,9 @@ export default function ExamPage({
 
   const updateAnswer = (fieldId: number, value: unknown) => {
     dirtyRef.current = true;
-    setAnswers((prev) => ({ ...prev, [String(fieldId)]: value }));
+    // a cleared answer is null, not missing: the server adds what it's sent to
+    // the saved draft, and would keep the old answer
+    setAnswers((prev) => ({ ...prev, [String(fieldId)]: value === undefined ? null : value }));
   };
 
   // --- auto-submit on expiry ---
@@ -274,25 +277,31 @@ export default function ExamPage({
   }, [submission?.expires_at, now]);
 
   const submittedRef = useRef(false);
+  const autoSubmit = useRef({ told: false, nextAt: 0 });
   useEffect(() => {
-    if (remainingMs == null) return;
-    if (remainingMs > 0) return;
-    if (submittedRef.current) return;
+    if (remainingMs == null || remainingMs > 0) return;
+    // sent, being sent, or waiting a moment before the next try
+    if (submittedRef.current || Date.now() < autoSubmit.current.nextAt) return;
     submittedRef.current = true;
-    showWarningToast(t("timeUp"));
+    autoSubmit.current.nextAt = Date.now() + AUTO_SUBMIT_RETRY_MS;
+    if (!autoSubmit.current.told) {
+      autoSubmit.current.told = true;
+      showWarningToast(t("timeUp"));
+    }
     doSubmit(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [remainingMs]);
 
-  const runSubmit = useCallback(async () => {
+  const runSubmit = useCallback(async (auto = false) => {
     const s = submissionRef.current;
     if (!s || s.status !== "in_progress") return;
     setSubmitting(true);
     try {
-      await saveDraft();
-      const final = await submissionService.submit(s.id, {
-        answers: answersRef.current,
-      });
+      if (!auto) await saveDraft();
+      // when time runs out, a half-typed answer is left out rather than
+      // losing the whole attempt to it
+      const sent = auto ? validAnswers(form?.fields ?? NO_FIELDS, answersRef.current) : answersRef.current;
+      const final = await submissionService.submit(s.id, { answers: sent });
       setSubmission(final);
       submittedRef.current = true;
       showSuccessToast(t("saved"));
@@ -300,11 +309,21 @@ export default function ExamPage({
       else router.replace(`/submissions/${final.id}`);
     } catch (e) {
       submittedRef.current = false;
-      showErrorToast(e instanceof Error ? e.message : t("submitFailed"));
+      if (e instanceof HttpError && e.code && ATTEMPT_OVER.has(e.code)) {
+        // over on the server: show how it ended
+        submittedRef.current = true;
+        setSubmission({ ...s, status: "expired" });
+        showErrorToast(e.message);
+        router.replace(`/submissions/${s.id}`);
+        return;
+      }
+      // while time-up tries repeat, the notice on the page says so
+      if (auto) setSaveFailed(true);
+      else showErrorToast(e instanceof Error ? e.message : t("submitFailed"));
     } finally {
       setSubmitting(false);
     }
-  }, [router, saveDraft, t]);
+  }, [form, router, saveDraft, t]);
 
   async function saveEdit() {
     const s = submissionRef.current;
@@ -329,7 +348,7 @@ export default function ExamPage({
     const s = submissionRef.current;
     if (!s || s.status !== "in_progress") return;
     if (auto) {
-      void runSubmit();
+      void runSubmit(true);
       return;
     }
     // exam questions aren't required, so warn about blanks instead of blocking
@@ -344,7 +363,10 @@ export default function ExamPage({
         : 0;
     showConfirmToast({
       title: unanswered > 0 ? t("confirmUnansweredTitle") : t("confirmTitle"),
-      message: unanswered > 0 ? t("confirmUnansweredBody", { count: unanswered }) : t("confirmBody"),
+      message:
+        unanswered > 0
+          ? t("confirmUnansweredBody", { count: unanswered })
+          : t(form?.edit_window_minutes ? "confirmBodyEditable" : "confirmBody"),
       confirmText: unanswered > 0 ? t("submitAnyway") : t("submit"),
       cancelText: tc("cancel"),
       onConfirm: () => void runSubmit(),
@@ -360,26 +382,26 @@ export default function ExamPage({
     form?.fields ?? NO_FIELDS
   );
 
-  // required answers are checked page by page; only questions shown count
-  function missingOn(sectionIds: number[] | null) {
-    if (!form) return null;
-    const ids = sectionIds && new Set(sectionIds);
-    return firstMissingRequired(
-      [...form.fields]
-        .filter((f) => logicPath.shown.has(f.id))
-        .filter((f) => !ids || (f.section_id != null && ids.has(f.section_id)))
-        .sort((a, b) => a.order - b.order),
-      answers
+  const { check, problemOf } = useAnswerCheck<RespondentField>();
+
+  // answers are checked page by page; only questions shown count. Without
+  // pages, sections follow each other in their order.
+  function answersOk(sectionIds: number[] | null) {
+    if (!form) return false;
+    const order = sectionIds ?? orderedSections(form.sections ?? []).map((s) => s.id);
+    const page = (f: RespondentField) => (f.section_id != null ? order.indexOf(f.section_id) : 0);
+    return check(
+      form.fields
+        .filter((f) => logicPath.shown.has(f.id) && (!sectionIds || (f.section_id != null && page(f) >= 0)))
+        .sort((a, b) => page(a) - page(b) || a.order - b.order),
+      answers,
+      sectionIds ? pager.goTo : undefined
     );
   }
 
   function goNext() {
     if (!pager.current) return;
-    const missing = missingOn([pager.current.id]);
-    if (missing) {
-      showErrorToast(t("pleaseAnswer", { question: missing.question }));
-      return;
-    }
+    if (!answersOk([pager.current.id])) return;
     void saveDraft();
     pager.goNext();
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -391,26 +413,20 @@ export default function ExamPage({
   }
 
   function handleSubmitClick() {
-    if (paged) {
-      const missing = missingOn(pager.path);
-      if (missing) {
-        showErrorToast(t("pleaseAnswer", { question: missing.question }));
-        return;
-      }
-    }
+    if (!answersOk(paged ? pager.path : null)) return;
     doSubmit(false);
   }
 
   if (loading) {
     return (
-      <div className="flex-1 min-h-screen bg-muted/40 flex items-center justify-center text-sm text-muted-foreground">
+      <div className="flex-1 min-w-0 min-h-screen bg-muted/40 flex items-center justify-center text-sm text-muted-foreground">
         <LoadingLabel label={tc("loading")} />
       </div>
     );
   }
   if (error || !form || !submission) {
     return (
-      <div className="flex-1 min-h-screen bg-muted/40 flex flex-col items-center justify-center gap-4">
+      <div className="flex-1 min-w-0 min-h-screen bg-muted/40 flex flex-col items-center justify-center gap-4">
         <p className="text-sm text-destructive">{error ?? t("loadFailed")}</p>
         <button
           type="button"
@@ -469,7 +485,7 @@ export default function ExamPage({
 
         <CoverImage theme={form.theme} />
         <header className="rounded-lg bg-card text-card-foreground border border-border border-t-8 border-t-primary shadow-sm p-6">
-          <h1 dir="auto" className="text-2xl font-semibold text-foreground">{form.name}</h1>
+          <h1 dir="auto" className="break-words text-2xl font-semibold text-foreground">{form.name}</h1>
           {form.description && (
             <p dir="auto" className="text-sm text-muted-foreground mt-2">
               {form.description}
@@ -502,6 +518,7 @@ export default function ExamPage({
               answers={answers}
               disabled={expired || submitting}
               onAnswer={updateAnswer}
+              problemOf={problemOf}
               shown={logicPath.shown}
               onlySectionId={paged ? pager.current?.id : undefined}
               startNumber={pager.questionsBefore}
@@ -575,6 +592,7 @@ function FormFields({
   answers,
   disabled,
   onAnswer,
+  problemOf,
   shown,
   onlySectionId,
   startNumber = 0,
@@ -583,6 +601,8 @@ function FormFields({
   answers: Record<string, unknown>;
   disabled: boolean;
   onAnswer: (fieldId: number, value: unknown) => void;
+  /** What's wrong with an answer, once it has been checked. */
+  problemOf: (field: RespondentField, value: unknown) => AnswerProblem | null;
   /** The questions the form's logic shows; the rest aren't rendered. */
   shown: Set<number>;
   /** Render just this section (paged questionnaires). */
@@ -619,6 +639,7 @@ function FormFields({
             answers={answers}
             disabled={disabled}
             onAnswer={onAnswer}
+            problem={problemOf(field, answers[String(field.id)])}
           />
         ))}
       </>
@@ -654,6 +675,7 @@ function FormFields({
                 answers={answers}
                 disabled={disabled}
                 onAnswer={onAnswer}
+                problem={problemOf(field, answers[String(field.id)])}
               />
             ))}
           </div>
@@ -669,12 +691,14 @@ function FieldAnswerCard({
   answers,
   disabled,
   onAnswer,
+  problem,
 }: {
   field: RespondentField;
   num?: number;
   answers: Record<string, unknown>;
   disabled: boolean;
   onAnswer: (fieldId: number, value: unknown) => void;
+  problem: AnswerProblem | null;
 }) {
   return (
     <QuestionCard
@@ -683,6 +707,7 @@ function FieldAnswerCard({
       value={answers[String(field.id)]}
       onChange={(v) => onAnswer(field.id, v)}
       disabled={disabled}
+      problem={problem}
     />
   );
 }

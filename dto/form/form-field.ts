@@ -91,7 +91,7 @@ export function newFieldKey(): string {
   return crypto.randomUUID().replace(/-/g, "");
 }
 
-export function createField(order: number, type: FieldType = "single_choice"): FormField {
+export function createField(order: number, type: FieldType = "single_choice", defaults?: TypeDefaults): FormField {
   const base: FormField = {
     id: crypto.randomUUID(),
     key: newFieldKey(),
@@ -101,7 +101,7 @@ export function createField(order: number, type: FieldType = "single_choice"): F
     is_required: false,
     score_weight: 0,
   };
-  return withDefaultsForType(base, type);
+  return withDefaultsForType(base, type, defaults);
 }
 
 // The backend rejects choice questions with fewer than two options.
@@ -116,14 +116,41 @@ export function hasTooFewOptions(field: Pick<FormField, "type" | "options">): bo
   return isChoiceType(field.type) && (field.options?.length ?? 0) < MIN_CHOICE_OPTIONS;
 }
 
-function withMinOptions(options: string[] | undefined): string[] {
+function withMinOptions(options: string[] | undefined, name: (n: number) => string): string[] {
   const next = [...(options ?? [])];
-  while (next.length < MIN_CHOICE_OPTIONS) next.push(`Option ${next.length + 1}`);
+  while (next.length < MIN_CHOICE_OPTIONS) next.push(name(next.length + 1));
   return next;
 }
 
-function answerParts(value: string): string[] {
-  return value.split(",").map((s) => s.trim()).filter(Boolean);
+/**
+ * The choices a comma-separated text names (how several correct answers are
+ * stored), as the API reads it (split_choices in cx-api modules/forms/dto.py).
+ * Options may hold commas themselves ("Yes, always"), so the longest run that
+ * is an option is taken first; a part that is none is returned as it is.
+ */
+export function splitChoices(value: string, options: string[] | null | undefined): string[] {
+  const known = new Set((options ?? []).map((o) => o.trim()));
+  const parts = value.split(",");
+  const out: string[] = [];
+  let i = 0;
+  while (i < parts.length) {
+    let next = 0;
+    for (let j = parts.length; j > i; j--) {
+      const run = parts.slice(i, j).join(",").trim();
+      if (run && known.has(run)) {
+        out.push(run);
+        next = j;
+        break;
+      }
+    }
+    if (!next) {
+      const part = parts[i].trim();
+      if (part) out.push(part);
+      next = i + 1;
+    }
+    i = next;
+  }
+  return out;
 }
 
 /**
@@ -144,7 +171,8 @@ export function validRightAnswer(
     case "dropdown":
       return opts.includes(value) ? value : undefined;
     case "multi_choice": {
-      const kept = Array.from(new Set(answerParts(value).filter((p) => opts.includes(p))));
+      const trimmed = opts.map((o) => o.trim());
+      const kept = Array.from(new Set(splitChoices(value, opts).filter((p) => trimmed.includes(p))));
       return kept.length > 0 ? kept.join(",") : undefined;
     }
     case "boolean":
@@ -168,7 +196,7 @@ export function renameInRightAnswer(
   if (!value || nextOptions.includes(from)) return validRightAnswer(field.type, nextOptions, value);
   const renamed =
     field.type === "multi_choice"
-      ? answerParts(value)
+      ? splitChoices(value, [...nextOptions, from])
           .map((p) => (p === from.trim() ? to.trim() : p))
           .filter(Boolean)
           .join(",")
@@ -180,12 +208,14 @@ export function renameInRightAnswer(
 
 // Text a new question of a type starts with, in the builder's language.
 export interface TypeDefaults {
+  option: (n: number) => string;
   likertColumns: string[];
   row: (n: number) => string;
   column: (n: number) => string;
 }
 
 const ENGLISH_DEFAULTS: TypeDefaults = {
+  option: (n) => `Option ${n}`,
   likertColumns: ["Strongly disagree", "Disagree", "Neutral", "Agree", "Strongly agree"],
   row: (n) => `Row ${n}`,
   column: (n) => `Column ${n}`,
@@ -228,7 +258,7 @@ export function withDefaultsForType(field: FormField, type: FieldType, defaults:
     case "multi_choice":
     case "dropdown":
     case "image_choice":
-      options = withMinOptions(field.options);
+      options = withMinOptions(field.options, defaults.option);
       break;
     case "scale":
       options = field.options && field.options.length === 2 ? field.options : ["", ""];

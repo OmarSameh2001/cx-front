@@ -84,7 +84,7 @@ test.describe("organisation admin", () => {
 
   test("rewords a question in the builder and activating publishes version 2", async ({ page }) => {
     await page.goto(`/form/${form.id}`);
-    await expect(page.getByText("Deactivate the form before editing.")).toBeVisible();
+    await expect(page.getByText("This form is on: respondents get version 1.")).toBeVisible();
     const deactivated = page.waitForResponse((r) => r.url().endsWith(`/forms/${form.id}/deactivate`));
     await page.getByRole("button", { name: "Deactivate", exact: true }).click();
     expect((await deactivated).status()).toBe(200);

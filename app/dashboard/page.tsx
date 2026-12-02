@@ -6,7 +6,8 @@ import { Clock, FileText, RotateCw } from "lucide-react";
 import { FormService } from "@/services/form/form";
 import type { AssignedFormSummary, MyStatus } from "@/dto/form/form";
 import { showErrorToast } from "@/utils/toaster/toaster";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { formatLocale } from "@/i18n/dynamic";
 import { LoadingLabel } from "@/components/loading/loading-label";
 
 const formService = new FormService();
@@ -116,29 +117,32 @@ function FormCard({
 }) {
   const t = useTranslations("dashboard");
   const tc = useTranslations("common");
-  const isExam = form.type === "exam";
-  const href =
-    tab === "open"
-      ? isExam
-        ? `/exam/${form.id}`
-        : `/exam/${form.id}`
-      : `/submissions/mine?form_id=${form.id}`;
-  const ctaLabel =
-    tab === "open"
-      ? form.my_status === "in_progress"
-        ? t("resume")
-        : t("start")
-      : t("view");
+  const locale = useLocale();
+  const start = form.can_start !== false;
+  const links: { href: string; label: string }[] = [];
+  if (tab === "open") {
+    if (start) links.push({ href: `/exam/${form.id}`, label: form.my_status === "in_progress" ? t("resume") : t("start") });
+  } else {
+    links.push({ href: `/submissions/mine?form_id=${form.id}`, label: t("view") });
+    if (start) links.push({ href: `/exam/${form.id}`, label: form.type === "exam" ? t("tryAgain") : t("answerAgain") });
+  }
+  const date = (iso: string) =>
+    new Date(iso).toLocaleString(formatLocale(locale), { dateStyle: "medium", timeStyle: "short" });
+  const when =
+    form.availability === "not_yet_open" && form.opens_at
+      ? t("opensOn", { date: date(form.opens_at) })
+      : form.availability === "closed" && form.closes_at
+        ? t("closedOn", { date: date(form.closes_at) })
+        : form.closes_at
+          ? t("closesOn", { date: date(form.closes_at) })
+          : null;
 
   return (
-    <Link
-      href={href}
-      className="rounded-lg bg-card text-card-foreground border border-border shadow-sm p-5 flex flex-col gap-3 hover:shadow-md transition"
-    >
+    <div className="rounded-lg bg-card text-card-foreground border border-border shadow-sm p-5 flex flex-col gap-3 hover:shadow-md transition">
       <div className="flex items-start justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <FileText className="h-4 w-4 text-muted-foreground" />
-          <h2 className="text-base font-semibold text-foreground line-clamp-1">
+        <div className="flex items-center gap-2 min-w-0">
+          <FileText className="h-4 w-4 shrink-0 text-muted-foreground" />
+          <h2 dir="auto" className="text-base font-semibold text-foreground line-clamp-1">
             {form.name}
           </h2>
         </div>
@@ -164,13 +168,24 @@ function FormCard({
         {form.max_attempts != null && (
           <span className="flex items-center gap-1">
             <RotateCw className="h-3 w-3" />
-            {form.attempts_used}/{form.max_attempts}
+            <span dir="ltr">{form.attempts_used}/{form.max_attempts}</span>
           </span>
         )}
+        {when && <span>{when}</span>}
       </div>
-      <div className="pt-2 border-t border-border text-sm font-medium text-primary">
-        {ctaLabel} <span className="rtl:hidden">→</span><span className="ltr:hidden">←</span>
+      <div className="mt-auto pt-2 border-t border-border flex flex-wrap gap-x-4 gap-y-1 text-sm font-medium">
+        {links.map((l) => (
+          <Link
+            key={l.href}
+            href={l.href}
+            className="inline-flex items-center gap-1 rounded-md px-1 py-1 pointer-coarse:min-h-11 text-primary transition-colors hover:bg-accent"
+          >
+            {l.label} <span aria-hidden="true" className="rtl:hidden">→</span>
+            <span aria-hidden="true" className="ltr:hidden">←</span>
+          </Link>
+        ))}
+        {links.length === 0 && <span className="px-1 py-1 text-muted-foreground font-normal">{t("notOpen")}</span>}
       </div>
-    </Link>
+    </div>
   );
 }

@@ -40,6 +40,18 @@ const SSO_MOCK_ENV = {
   SSO_LINKS_PER_HOUR_PER_EMPLOYEE: "1000",
 };
 
+// The specs answer public forms again and again from this one machine, two
+// at a time; the limits themselves are tested in cx-api/tests.
+const PUBLIC_LIMITS_ENV = {
+  PUBLIC_FORM_LOADS_PER_MINUTE_PER_IP: "5000",
+  PUBLIC_SUBMITS_PER_MINUTE_PER_IP: "1000",
+  PUBLIC_SUBMITS_PER_HOUR_PER_RESPONDENT: "100",
+  PUBLIC_DRAFT_SAVES_PER_MINUTE_PER_IP: "1000",
+  // the specs share each user's saved session, and a refresh token works
+  // once: the access token outlives the run instead
+  ACCESS_TOKEN_EXPIRE_MINUTES: "120",
+};
+
 export default defineConfig({
   testDir: "./e2e",
   fullyParallel: true,
@@ -77,6 +89,7 @@ export default defineConfig({
         EMAIL_PROVIDERS: process.env.EMAIL_PROVIDERS ?? "log",
         EMAIL_FROM: process.env.EMAIL_FROM ?? "CX <no-reply@cx.test>",
         ...SSO_MOCK_ENV,
+        ...PUBLIC_LIMITS_ENV,
       },
     },
     {

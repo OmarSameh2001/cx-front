@@ -23,14 +23,15 @@ function runFixture(args: string[]): string {
   });
 }
 
-export function createIsolationFixture(): IsoFixture {
-  const out = runFixture([]);
+/** `tag`: a pair of its own, so specs in two workers don't share one. */
+export function createIsolationFixture(tag?: string): IsoFixture {
+  const out = runFixture(tag ? ["--tag", tag] : []);
   const line = out.trim().split(/\r?\n/).pop() ?? "";
   return JSON.parse(line) as IsoFixture;
 }
 
-export function removeIsolationFixture(): void {
-  runFixture(["--remove"]);
+export function removeIsolationFixture(tag?: string): void {
+  runFixture(["--remove", ...(tag ? ["--tag", tag] : [])]);
 }
 
 /** An API client signed in as `email` (cookies kept on the context). */

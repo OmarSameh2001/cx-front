@@ -50,7 +50,7 @@ export interface PublicForm {
   // the form needs a branch or employee this link doesn't give
   subject_missing?: boolean;
   // a personal link's customer (T2.5.7): no details are asked for
-  invite?: { first_name: string; answered: boolean } | null;
+  invite?: { first_name: string; answered: boolean; can_answer?: boolean } | null;
 }
 
 export interface CaptchaWidget {

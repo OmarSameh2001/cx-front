@@ -205,6 +205,38 @@ export interface FormCreatePayload {
   sections?: FormSection[] | null;
 }
 
+// A published version, as the list shows it (T1.5.4)
+export interface FormVersionSummary {
+  id: number;
+  number: number;
+  published_at: string;
+  published_by: number | null;
+  question_count: number;
+  submission_count: number;
+}
+
+export interface DiffItem {
+  // a question's key or a section's id
+  ref: string | number;
+  label: string;
+  // the attributes that differ
+  changes: string[];
+}
+
+export interface DiffPart {
+  added: DiffItem[];
+  removed: DiffItem[];
+  changed: DiffItem[];
+}
+
+export interface FormVersionDiff {
+  from_number: number | null;
+  to: number | "draft";
+  questions: DiffPart;
+  sections: DiffPart;
+  scoring_changed: boolean;
+}
+
 export interface FormSummary {
   id: number;
   name: string;
@@ -223,6 +255,12 @@ export interface FormSummary {
 export interface AssignedFormSummary extends FormSummary {
   my_status: MyStatus;
   attempts_used: number;
+  // whether it takes responses now, by its dates
+  availability?: "open" | "not_yet_open" | "closed";
+  opens_at?: string | null;
+  closes_at?: string | null;
+  // the caller may start (or carry on with) an attempt now
+  can_start?: boolean;
 }
 
 export interface FormRead {
@@ -243,7 +281,7 @@ export interface FormRead {
   created_by: number | null;
   fields: FormFieldRead[];
   sections?: FormSection[] | null;
-  // a response has been submitted (drafts don't count): only wording can be changed
+  // a response has been submitted (drafts don't count); it keeps the version it answered
   has_submissions?: boolean;
   settings?: FormSettingsPayload;
   // the draft's scoring config, with its defaults (E2.4)

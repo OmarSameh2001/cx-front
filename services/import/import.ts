@@ -13,6 +13,8 @@ export class ImportService extends HttpService {
     body.append("file", file);
     body.append("commit", opts.commit ? "true" : "false");
     if (opts.password) body.append("password", opts.password);
-    return this.post<ImportResult>(`/${kind}/import`, body);
+    const result = await this.post<ImportResult>(`/${kind}/import`, body);
+    if (kind === "units" && opts.commit) await this.renewSession();
+    return result;
   }
 }

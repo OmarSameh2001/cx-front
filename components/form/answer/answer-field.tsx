@@ -2,6 +2,7 @@
 
 import { Star } from "lucide-react";
 import type { FormFieldRead } from "@/dto/form/form";
+import { splitChoices } from "@/dto/form/form-field";
 import { NOT_APPLICABLE, pointRange, type QuestionConfig } from "@/dto/form/question-config";
 import { useMedia } from "@/components/form/media/media-context";
 import { plainDigits } from "@/utils/form/digits";
@@ -13,6 +14,17 @@ interface Props {
   value: unknown;
   onChange: (value: unknown) => void;
   disabled?: boolean;
+  /** The element holding the question's text, which names its inputs. */
+  labelId?: string;
+  /** The element saying what's wrong with the answer, when something is. */
+  errorId?: string;
+}
+
+// What ties an input to its question for screen readers.
+interface Naming {
+  "aria-labelledby"?: string;
+  "aria-describedby"?: string;
+  "aria-invalid"?: boolean;
 }
 
 // A radio or checkbox laid invisibly over its whole box: clicking anywhere
@@ -31,9 +43,9 @@ const boxCls = "h-4 w-4 shrink-0 accent-primary pointer-coarse:h-5 pointer-coars
 // the question's.
 const typedDir = (value: unknown) => (typeof value === "string" && value.trim() ? "auto" : undefined);
 
-function asList(value: unknown): string[] {
+function asList(value: unknown, options?: string[] | null): string[] {
   if (Array.isArray(value)) return value.map(String);
-  if (typeof value === "string" && value) return value.split(",").map((s) => s.trim());
+  if (typeof value === "string" && value) return splitChoices(value, options);
   return [];
 }
 
@@ -52,6 +64,7 @@ function NumberInput({
   step,
   prefix,
   suffix,
+  naming,
 }: {
   value: unknown;
   onChange: (value: unknown) => void;
@@ -60,6 +73,7 @@ function NumberInput({
   step: number | "any";
   prefix?: string;
   suffix?: string | null;
+  naming?: Naming;
 }) {
   const current = asNumber(value);
   return (
@@ -76,6 +90,7 @@ function NumberInput({
         onChange={(e) => onChange(e.target.value === "" ? undefined : Number(e.target.value))}
         disabled={disabled}
         className={inputCls}
+        {...naming}
       />
       {suffix && <span className="text-sm text-muted-foreground">{suffix}</span>}
     </div>
@@ -90,6 +105,7 @@ function PointPicker({
   disabled,
   lowLabel,
   highLabel,
+  naming,
 }: {
   field: FormFieldRead;
   value: unknown;
@@ -97,6 +113,7 @@ function PointPicker({
   disabled?: boolean;
   lowLabel?: string | null;
   highLabel?: string | null;
+  naming?: Naming;
 }) {
   const t = useTranslations("forms");
   const [from, to] = pointRange(field.type, field.config);
@@ -104,7 +121,7 @@ function PointPicker({
   const points = Array.from({ length: Math.max(0, to - from + 1) }, (_, i) => from + i);
   return (
     <div className="flex flex-col gap-2">
-      <div role="radiogroup" className="flex items-center gap-1.5 flex-wrap">
+      <div role="radiogroup" className="flex items-center gap-1.5 flex-wrap" {...naming}>
         {points.map((n) => (
           <label
             key={n}
@@ -166,11 +183,13 @@ function Grid({
   value,
   onChange,
   disabled,
+  naming,
 }: {
   field: FormFieldRead;
   value: unknown;
   onChange: (value: unknown) => void;
   disabled?: boolean;
+  naming?: Naming;
 }) {
   const rows = field.config?.rows ?? [];
   const columns = field.config?.columns ?? [];
@@ -181,7 +200,7 @@ function Grid({
     if (disabled) return;
     const next = { ...answers };
     if (multiple) {
-      const had = asList(answers[row]);
+      const had = asList(answers[row], columns);
       const list = had.includes(column) ? had.filter((c) => c !== column) : [...had, column];
       if (list.length) next[row] = list;
       else delete next[row];
@@ -192,7 +211,7 @@ function Grid({
   };
 
   return (
-    <div className="overflow-x-auto -mx-1 px-1">
+    <div role="group" className="overflow-x-auto -mx-1 px-1" {...naming}>
       <table className="min-w-full text-sm border-separate border-spacing-y-1">
         <thead>
           <tr>
@@ -206,7 +225,7 @@ function Grid({
         </thead>
         <tbody>
           {rows.map((row) => {
-            const picked = multiple ? asList(answers[row]) : [String(answers[row] ?? "")];
+            const picked = multiple ? asList(answers[row], columns) : [String(answers[row] ?? "")];
             return (
               <tr key={row} className="bg-muted/30">
                 <th scope="row" className="sticky start-0 bg-card px-2 py-2 text-start font-normal text-foreground min-w-32">
@@ -236,12 +255,17 @@ function Grid({
   );
 }
 
-export default function AnswerField({ field, value, onChange, disabled }: Props) {
+export default function AnswerField({ field, value, onChange, disabled, labelId, errorId }: Props) {
   const tc = useTranslations("common");
   const t = useTranslations("forms");
   const media = useMedia();
   const config = field.config ?? {};
   const optionImage = (i: number) => media.url(config.option_images?.[i]?.file_id);
+  const naming: Naming = {
+    "aria-labelledby": labelId,
+    "aria-describedby": errorId,
+    "aria-invalid": errorId ? true : undefined,
+  };
 
   switch (field.type) {
     case "single_choice":
@@ -252,7 +276,7 @@ export default function AnswerField({ field, value, onChange, disabled }: Props)
         field.type === "boolean" ? { true: tc("yes"), false: tc("no") } : {};
       const selected = value == null ? "" : String(value);
       return (
-        <div className="flex flex-col gap-2">
+        <div role="radiogroup" className="flex flex-col gap-2" {...naming}>
           {options.map((opt, i) => (
             <label
               key={opt}
@@ -278,7 +302,7 @@ export default function AnswerField({ field, value, onChange, disabled }: Props)
     }
     case "multi_choice": {
       const options = field.options ?? [];
-      const selected = asList(value);
+      const selected = asList(value, options);
       const toggle = (opt: string) => {
         if (disabled) return;
         const has = selected.includes(opt);
@@ -288,7 +312,7 @@ export default function AnswerField({ field, value, onChange, disabled }: Props)
         onChange(next);
       };
       return (
-        <div className="flex flex-col gap-2">
+        <div role="group" className="flex flex-col gap-2" {...naming}>
           {options.map((opt, i) => (
             <label
               key={opt}
@@ -318,6 +342,7 @@ export default function AnswerField({ field, value, onChange, disabled }: Props)
           onChange={(e) => onChange(e.target.value || undefined)}
           disabled={disabled}
           className={`${inputCls} max-w-md`}
+          {...naming}
         >
           <option value="">{t("choose")}</option>
           {options.map((opt) => (
@@ -331,7 +356,7 @@ export default function AnswerField({ field, value, onChange, disabled }: Props)
     case "image_choice": {
       const options = field.options ?? [];
       const multiple = !!config.multiple;
-      const selected = multiple ? asList(value) : [typeof value === "string" ? value : ""];
+      const selected = multiple ? asList(value, options) : [typeof value === "string" ? value : ""];
       const pick = (opt: string) => {
         if (disabled) return;
         if (!multiple) return onChange(opt);
@@ -339,7 +364,11 @@ export default function AnswerField({ field, value, onChange, disabled }: Props)
         onChange(next);
       };
       return (
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+        <div
+          role={multiple ? "group" : "radiogroup"}
+          className="grid grid-cols-2 sm:grid-cols-3 gap-3"
+          {...naming}
+        >
           {options.map((opt, i) => {
             const on = selected.includes(opt);
             const src = optionImage(i);
@@ -384,6 +413,7 @@ export default function AnswerField({ field, value, onChange, disabled }: Props)
           onChange={(e) => onChange(e.target.value)}
           disabled={disabled}
           className={inputCls}
+          {...naming}
         />
       );
     case "long_text":
@@ -396,6 +426,7 @@ export default function AnswerField({ field, value, onChange, disabled }: Props)
           disabled={disabled}
           maxLength={config.max_length ?? 20000}
           className={`${inputCls} resize-y`}
+          {...naming}
         />
       );
     case "date":
@@ -406,6 +437,7 @@ export default function AnswerField({ field, value, onChange, disabled }: Props)
           onChange={(e) => onChange(e.target.value)}
           disabled={disabled}
           className={inputCls}
+          {...naming}
         />
       );
     case "time":
@@ -417,6 +449,7 @@ export default function AnswerField({ field, value, onChange, disabled }: Props)
           onChange={(e) => onChange(e.target.value || undefined)}
           disabled={disabled}
           className={`${inputCls} max-w-40`}
+          {...naming}
         />
       );
     case "email":
@@ -428,6 +461,7 @@ export default function AnswerField({ field, value, onChange, disabled }: Props)
           onChange={(e) => onChange(e.target.value)}
           disabled={disabled}
           className={inputCls}
+          {...naming}
         />
       );
     case "phone_number":
@@ -439,6 +473,7 @@ export default function AnswerField({ field, value, onChange, disabled }: Props)
           onChange={(e) => onChange(plainDigits(e.target.value))}
           disabled={disabled}
           className={inputCls}
+          {...naming}
         />
       );
     case "number":
@@ -450,6 +485,7 @@ export default function AnswerField({ field, value, onChange, disabled }: Props)
           config={config}
           step={config.integer_only ? 1 : "any"}
           suffix={config.unit}
+          naming={naming}
         />
       );
     case "currency":
@@ -461,6 +497,7 @@ export default function AnswerField({ field, value, onChange, disabled }: Props)
           config={{ ...config, min: config.min ?? 0 }}
           step={0.01}
           prefix={config.currency ?? "USD"}
+          naming={naming}
         />
       );
     case "slider": {
@@ -477,9 +514,18 @@ export default function AnswerField({ field, value, onChange, disabled }: Props)
               step={config.step ?? 1}
               value={current ?? min}
               onChange={(e) => onChange(Number(e.target.value))}
+              // an untouched slider rests at its minimum: picking that very
+              // point changes nothing for the browser, but it is an answer
+              onPointerUp={(e) => {
+                if (current == null) onChange(Number(e.currentTarget.value));
+              }}
+              onKeyUp={(e) => {
+                if (current == null && e.key !== "Tab") onChange(Number(e.currentTarget.value));
+              }}
               disabled={disabled}
               aria-valuetext={current == null ? t("notAnswered") : String(current)}
-              className="flex-1 accent-primary"
+              className="flex-1 accent-primary pointer-coarse:min-h-11"
+              {...naming}
             />
             <span className="w-14 text-end text-sm text-foreground tabular-nums">{current ?? "—"}</span>
           </div>
@@ -493,7 +539,15 @@ export default function AnswerField({ field, value, onChange, disabled }: Props)
     case "scale": {
       const labels = field.options ?? ["", ""];
       return (
-        <PointPicker field={field} value={value} onChange={onChange} disabled={disabled} lowLabel={labels[0]} highLabel={labels[1]} />
+        <PointPicker
+          field={field}
+          value={value}
+          onChange={onChange}
+          disabled={disabled}
+          lowLabel={labels[0]}
+          highLabel={labels[1]}
+          naming={naming}
+        />
       );
     }
     case "nps":
@@ -505,13 +559,14 @@ export default function AnswerField({ field, value, onChange, disabled }: Props)
           disabled={disabled}
           lowLabel={config.low_label || t("npsLow")}
           highLabel={config.high_label || t("npsHigh")}
+          naming={naming}
         />
       );
     case "rating": {
       const [, levels] = pointRange("rating", config);
       const current = asNumber(value) ?? 0;
       return (
-        <div role="radiogroup" className="flex items-center gap-1 flex-wrap">
+        <div role="radiogroup" className="flex items-center gap-1 flex-wrap" {...naming}>
           {Array.from({ length: levels }, (_, i) => i + 1).map((n) => (
             <label
               key={n}
@@ -544,7 +599,7 @@ export default function AnswerField({ field, value, onChange, disabled }: Props)
     case "likert":
     case "choice_grid":
     case "checkbox_grid":
-      return <Grid field={field} value={value} onChange={onChange} disabled={disabled} />;
+      return <Grid field={field} value={value} onChange={onChange} disabled={disabled} naming={naming} />;
     case "file":
       // uploads the file; the answer is {file_id, name, content_type, size}
       return <FileAnswerInput fieldId={field.id} value={value} onChange={onChange} disabled={disabled} />;
@@ -563,6 +618,7 @@ export default function AnswerField({ field, value, onChange, disabled }: Props)
           onChange={(e) => onChange(e.target.value)}
           disabled={disabled}
           className={inputCls}
+          {...naming}
         />
       );
   }

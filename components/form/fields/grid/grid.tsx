@@ -50,7 +50,7 @@ function LabelList({
               type="button"
               onClick={() => onChange(items.filter((_, j) => j !== i))}
               aria-label={t("removeItem", { item: placeholder(i + 1) })}
-              className="opacity-0 group-hover:opacity-100 focus:opacity-100 text-muted-foreground hover:text-destructive transition"
+              className="opacity-0 group-hover:opacity-100 focus:opacity-100 pointer-coarse:opacity-100 text-muted-foreground hover:text-destructive transition"
             >
               <X className="h-4 w-4" />
             </button>

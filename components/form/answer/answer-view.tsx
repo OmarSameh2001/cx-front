@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import FileAnswerView from "@/components/file/file-answer-view";
 import { useMedia } from "@/components/form/media/media-context";
 import { isFileAnswer } from "@/dto/file/file";
-import { isGridType } from "@/dto/form/form-field";
+import { isGridType, splitChoices } from "@/dto/form/form-field";
 import { NOT_APPLICABLE, npsGroup, pointRange, type QuestionConfig } from "@/dto/form/question-config";
 
 interface Props {
@@ -16,9 +16,9 @@ interface Props {
   answer: unknown;
 }
 
-function list(value: unknown): string[] {
+function list(value: unknown, options?: string[] | null): string[] {
   if (Array.isArray(value)) return value.map(String);
-  if (typeof value === "string" && value) return value.split(",").map((s) => s.trim());
+  if (typeof value === "string" && value) return splitChoices(value, options);
   return [];
 }
 
@@ -26,6 +26,7 @@ function list(value: unknown): string[] {
 // row, an NPS score with its group, stars as stars, pictures as pictures.
 export default function AnswerView({ type, config, options, answer }: Props) {
   const t = useTranslations("submissions");
+  const tc = useTranslations("common");
   const media = useMedia();
 
   if (answer == null || answer === "" || (Array.isArray(answer) && answer.length === 0)) {
@@ -41,11 +42,18 @@ export default function AnswerView({ type, config, options, answer }: Props) {
         {rows.map((row) => (
           <div key={row} className="contents">
             <dt dir="auto" className="text-muted-foreground">{row}</dt>
-            <dd dir="auto" className="text-foreground">{list(answers[row]).join(", ") || "—"}</dd>
+            <dd dir="auto" className="text-foreground">{list(answers[row], config?.columns).join(", ") || "—"}</dd>
           </div>
         ))}
       </dl>
     );
+  }
+
+  if (type === "boolean") {
+    const text = String(answer).trim().toLowerCase();
+    if (text === "true" || text === "false") {
+      return <span className="text-foreground">{text === "true" ? tc("yes") : tc("no")}</span>;
+    }
   }
 
   if (type === "scale" && answer === NOT_APPLICABLE) {
@@ -102,7 +110,8 @@ export default function AnswerView({ type, config, options, answer }: Props) {
   }
 
   if (type === "image_choice" || ((type === "single_choice" || type === "multi_choice") && config?.option_images)) {
-    const picked = list(answer);
+    // one picture: its text is the answer, commas and all
+    const picked = type === "image_choice" && typeof answer === "string" && !config?.multiple ? [answer] : list(answer, options);
     return (
       <span className="flex flex-wrap gap-2">
         {picked.map((choice) => {

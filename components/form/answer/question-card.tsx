@@ -6,6 +6,7 @@ import type { FormFieldRead } from "@/dto/form/form";
 import { isDisplayType } from "@/dto/form/form-field";
 import { videoEmbedUrl } from "@/dto/form/question-config";
 import { useMedia } from "@/components/form/media/media-context";
+import { questionElementId, type AnswerProblem } from "@/utils/form/answer-check";
 import AnswerField from "./answer-field";
 import { useContentDirection } from "./form-language";
 
@@ -16,12 +17,15 @@ interface Props {
   value: unknown;
   onChange: (value: unknown) => void;
   disabled?: boolean;
+  // what's wrong with the answer, once it has been checked
+  problem?: AnswerProblem | null;
 }
 
 // One question as respondents see it (with its picture), or a display
 // block: a heading, a paragraph, a picture or a video.
-export default function QuestionCard({ field, num, value, onChange, disabled }: Props) {
+export default function QuestionCard({ field, num, value, onChange, disabled, problem }: Props) {
   const t = useTranslations("forms");
+  const tv = useTranslations("validation.answer");
   const media = useMedia();
   // the whole card runs the way its question does, choices included
   const dir = useContentDirection();
@@ -67,10 +71,19 @@ export default function QuestionCard({ field, num, value, onChange, disabled }: 
 
   const imageRef = field.type === "file" ? config.image_ref : config.image;
   const picture = media.url(imageRef?.file_id);
+  const labelId = `${questionElementId(field.id)}-label`;
+  const errorId = `${questionElementId(field.id)}-error`;
   return (
-    <div dir={dir} className="rounded-lg bg-card text-card-foreground border border-border shadow-sm p-5 flex flex-col gap-3">
+    <div
+      id={questionElementId(field.id)}
+      dir={dir}
+      className={[
+        "rounded-lg bg-card text-card-foreground border shadow-sm p-5 flex flex-col gap-3 scroll-mt-4",
+        problem ? "border-destructive" : "border-border",
+      ].join(" ")}
+    >
       <div>
-        <p className="text-sm font-medium text-foreground">
+        <p id={labelId} className="text-sm font-medium text-foreground">
           {num != null && `${num}. `}
           {field.question}
           {field.is_required && <span className="text-destructive ms-1">*</span>}
@@ -80,7 +93,19 @@ export default function QuestionCard({ field, num, value, onChange, disabled }: 
       {picture && (
         <img src={picture} alt={imageRef?.alt ?? ""} className="w-full max-h-80 rounded-md object-contain" />
       )}
-      <AnswerField field={field} value={value} onChange={onChange} disabled={disabled} />
+      <AnswerField
+        field={field}
+        value={value}
+        onChange={onChange}
+        disabled={disabled}
+        labelId={labelId}
+        errorId={problem ? errorId : undefined}
+      />
+      {problem && (
+        <p id={errorId} role="alert" className="text-xs text-destructive">
+          {tv(problem.key, problem.values)}
+        </p>
+      )}
     </div>
   );
 }

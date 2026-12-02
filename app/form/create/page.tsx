@@ -60,6 +60,7 @@ import { MediaScope } from "@/components/form/media/media-context";
 import { useTranslations } from "next-intl";
 import { fittingTags } from "@/utils/form/tags";
 import { useBranchLabels } from "@/utils/form/use-branch-labels";
+import { useTypeDefaults } from "@/utils/form/use-type-defaults";
 
 const formService = new FormService();
 const lookupService = new LookupService();
@@ -100,6 +101,7 @@ function toSectionPayload(s: FormSection): FormSection {
 export default function FormCreatePage() {
   const t = useTranslations("builder");
   const branchLabels = useBranchLabels();
+  const typeDefaults = useTypeDefaults();
   const router = useRouter();
   const nextSectionId = useRef(1);
 
@@ -129,7 +131,7 @@ export default function FormCreatePage() {
     }
   }, [hasUnits]);
 
-  const [fields, setFields] = useState<FormField[]>(() => [createField(0)]);
+  const [fields, setFields] = useState<FormField[]>(() => [createField(0, "single_choice", typeDefaults())]);
   const [sections, setSections] = useState<FormSection[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [scoringMode, setScoringMode] = useState<"weight" | "percentage">("weight");
@@ -183,7 +185,7 @@ export default function FormCreatePage() {
 
   const addField = () => {
     setFields((prev) => {
-      const next = [...prev, createField(prev.length)];
+      const next = [...prev, createField(prev.length, "single_choice", typeDefaults())];
       setActiveId(next[next.length - 1].id);
       return next;
     });
@@ -263,7 +265,7 @@ export default function FormCreatePage() {
   const addFieldToSection = (sectionId: number) => {
     setFields((prev) => {
       const sectionFields = prev.filter((f) => f.section_id === sectionId);
-      const newField = createField(sectionFields.length);
+      const newField = createField(sectionFields.length, "single_choice", typeDefaults());
       newField.section_id = sectionId;
       setActiveId(newField.id);
       return [...prev, newField];
@@ -450,7 +452,7 @@ export default function FormCreatePage() {
       fields={fields}
       hiddenFields={behaviour.hidden_fields ?? []}
     >
-    <div className="flex-1 min-h-screen bg-muted/40">
+    <div className="flex-1 min-w-0 min-h-screen bg-muted/40">
       <div className="max-w-3xl mx-auto px-4 py-10 flex flex-col gap-4">
         <AiGeneratePanel onDraft={applyAiDraft} />
 

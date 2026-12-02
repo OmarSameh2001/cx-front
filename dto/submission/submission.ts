@@ -164,6 +164,8 @@ export interface SubmissionDetail extends SubmissionRead {
   // the caller may grade it by hand
   can_grade?: boolean;
   fields: SubmissionDetailField[];
+  // the form's sections in order, when the questions are shown
+  sections?: { id: number; title: string }[];
   media?: MediaLinks;
 }
 
@@ -212,4 +214,8 @@ export interface RespondentForm {
   hidden?: Record<string, unknown>;
   // who and which branch the response is about, when the form asks (T2.5.1)
   subject?: RespondentSubject | null;
+  // what was saved so far (or a prefilled link's starting answers)
+  answers?: Record<string, unknown>;
+  // how long a response can be changed after submitting, if at all
+  edit_window_minutes?: number | null;
 }

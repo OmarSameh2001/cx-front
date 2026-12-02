@@ -1,5 +1,5 @@
 {
-  "startFailed": "Could not start exam",
+  "startFailed": "Could not open this form",
   "nowStatus": "Submission is {status}",
   "leaveExam": "You cannot leave the exam while it is in progress.",
   "leaveForm": "You cannot leave this form while it is in progress.",
@@ -45,5 +45,6 @@
     "none": "Nothing found",
     "saving": "Saving",
     "saveFailed": "Couldn't save your choice"
-  }
+  },
+  "confirmBodyEditable": "You can change your answers for a while after sending them."
 }

@@ -38,6 +38,7 @@ import {
   FIELD_TYPE_GROUPS,
   isDisplayType,
   isGridType,
+  splitChoices,
   withDefaultsForType,
   type FieldType,
   type FormField,
@@ -60,6 +61,7 @@ import PointsEditor from "./points-editor";
 import TagsEditor from "./tags-editor";
 import { POINT_TYPES, hasAnswerKey, isGradable, isGradedByHand } from "@/utils/form/grading";
 import type { OptionRename } from "@/utils/form/branching";
+import { useTypeDefaults } from "@/utils/form/use-type-defaults";
 
 interface Props {
   field: FormField;
@@ -162,13 +164,15 @@ function RightAnswerInput({
     const options = field.options ?? [];
     const shown = (answer: string) =>
       renaming && answer === renaming.from.trim() ? renaming.to.trim() : answer;
+    // while an option is renamed the answer still stores its old text
+    const known = renaming ? [...options, renaming.from] : options;
     const selected = new Set(
-      (field.right_answer ?? "")
-        .split(",")
-        .map((s) => shown(s.trim()))
+      splitChoices(field.right_answer ?? "", known)
+        .map((s) => shown(s))
         .filter(Boolean)
     );
-    const toggle = (opt: string) => {
+    const toggle = (text: string) => {
+      const opt = text.trim();
       if (selected.has(opt)) selected.delete(opt);
       else selected.add(opt);
       const joined = Array.from(selected).join(",");
@@ -187,7 +191,7 @@ function RightAnswerInput({
               onClick={() => toggle(o)}
               className={[
                 "px-2 py-1 rounded-full text-xs border",
-                selected.has(o)
+                selected.has(o.trim())
                   ? "bg-primary text-primary-foreground border-primary"
                   : "bg-background text-foreground border-border hover:bg-muted/60",
               ].join(" ")}
@@ -337,6 +341,7 @@ export default function FieldCard({
 }: Props) {
   const t = useTranslations("builder");
   const tt = t;
+  const typeDefaults = useTypeDefaults();
   const [typeMenuOpen, setTypeMenuOpen] = useState(false);
   const [renaming, setRenaming] = useState<OptionRename | null>(null);
 
@@ -356,11 +361,7 @@ export default function FieldCard({
   };
 
   const handleTypeChange = (type: FieldType) => {
-    const next = withDefaultsForType(field, type, {
-      likertColumns: [t("likert.stronglyDisagree"), t("likert.disagree"), t("likert.neutral"), t("likert.agree"), t("likert.stronglyAgree")],
-      row: (n) => (type === "likert" ? t("statement", { number: n }) : t("row", { number: n })),
-      column: (n) => t("column", { number: n }),
-    });
+    const next = withDefaultsForType(field, type, typeDefaults(type));
     // rules are keyed by the old type's answers, so they can't carry over
     if (type !== field.type) next.branching = undefined;
     // a chosen option isn't a reference answer, nor the other way round
@@ -399,10 +400,10 @@ export default function FieldCard({
         <GripVertical className="h-4 w-4 rotate-90" />
       </button>
 
-      <div className="p-6 pt-7 flex flex-col gap-4">
+      <div className="p-4 pt-7 sm:p-6 sm:pt-7 flex flex-col gap-4">
         {/* Header: question + type selector */}
         <div className="flex items-start gap-3 flex-col md:flex-row">
-          <div className="flex-1 flex flex-col gap-2">
+          <div className="w-full min-w-0 flex-1 flex flex-col gap-2">
             <input
               type="text"
               value={field.question}
@@ -438,7 +439,7 @@ export default function FieldCard({
           </div>
 
           {/* Type selector */}
-          <div className="relative">
+          <div className="relative w-full md:w-auto">
             <button
               type="button"
               disabled={locked}
@@ -446,7 +447,7 @@ export default function FieldCard({
                 e.stopPropagation();
                 setTypeMenuOpen((v) => !v);
               }}
-              className="flex items-center gap-2 px-3 py-2 rounded-md border border-border bg-background hover:bg-muted/60 text-sm text-foreground min-w-[180px] disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:bg-background"
+              className="flex items-center gap-2 px-3 py-2 rounded-md border border-border bg-background hover:bg-muted/60 text-sm text-foreground w-full md:w-auto md:min-w-[180px] disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:bg-background"
             >
               <TypeIcon className="h-4 w-4 text-muted-foreground" />
               <span className="flex-1 text-start">
@@ -459,7 +460,7 @@ export default function FieldCard({
                   className="fixed inset-0 z-10"
                   onClick={() => setTypeMenuOpen(false)}
                 />
-                <ul className="absolute end-0 top-full mt-1 z-20 w-60 max-h-[60vh] overflow-y-auto rounded-md border border-border bg-popover text-popover-foreground shadow-lg">
+                <ul className="absolute end-0 top-full mt-1 z-20 w-60 max-w-full md:max-w-none max-h-[60vh] overflow-y-auto rounded-md border border-border bg-popover text-popover-foreground shadow-lg">
                   {FIELD_TYPE_GROUPS.map((group) => (
                     <li key={group.key} className="border-b border-border last:border-b-0">
                       <span className="block px-3 pt-2 pb-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">

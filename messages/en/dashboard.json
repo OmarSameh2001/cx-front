@@ -9,5 +9,11 @@
   "statusLine": "Status: {status}",
   "resume": "Resume",
   "start": "Start",
-  "view": "View"
+  "view": "View",
+  "answerAgain": "Answer again",
+  "tryAgain": "Start another attempt",
+  "opensOn": "Opens {date}",
+  "closedOn": "Closed {date}",
+  "closesOn": "Closes {date}",
+  "notOpen": "Can't be answered now"
 }

@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { NextIntlClientProvider, useLocale, useMessages } from "next-intl";
 import { directionOf, isLocale, type Direction, type Locale } from "@/i18n/locales";
 import { loadMessages, type Messages } from "@/i18n/messages";
+import { HttpMessages } from "@/components/http-messages";
 
 interface FormLanguageValue {
   // the language the form is set to; null: the respondent's own
@@ -86,6 +87,7 @@ export function FormLanguageProvider({ children }: { children: ReactNode }) {
   return (
     <FormLanguageContext.Provider value={value}>
       <NextIntlClientProvider locale={locale} messages={shown?.messages ?? appMessages}>
+        <HttpMessages />
         <div
           className={`contents ${
             locale === "ar" ? "[font-family:var(--font-plex-arabic),Arial,Helvetica,sans-serif]" : ""

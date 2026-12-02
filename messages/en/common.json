@@ -76,5 +76,6 @@
     "loading": "Loading…",
     "failed": "Couldn't load people",
     "none": "Nobody found"
-  }
+  },
+  "networkError": "Can't reach the server. Check your connection and try again."
 }

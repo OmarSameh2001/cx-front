@@ -26,6 +26,7 @@ import {
   Copy,
   LayoutList,
   Link2,
+  Loader2,
   Lock,
   Plus,
   RefreshCw,
@@ -47,6 +48,7 @@ import ThemeEditor from "@/components/form/theme-editor";
 import SettingsEditor, { behaviourOf, cleanBehaviour } from "@/components/form/settings-editor";
 import QrCode from "@/components/qr-code";
 import PrefillLinkPanel from "@/components/form/prefill-link-panel";
+import VersionsPanel from "@/components/form/versions-panel";
 import CustomerAssignmentsPanel from "@/components/form/customer-assignments-panel";
 import ScoringEditor, { RegradePanel, cleanScoring, scoringOf } from "@/components/form/scoring-editor";
 import { MediaScope } from "@/components/form/media/media-context";
@@ -70,7 +72,6 @@ import {
   showErrorToast,
   showInfoToast,
   showSuccessToast,
-  showWarningToast,
   showLoadingToast,
   showLoadingSuccess,
   showLoadingError,
@@ -86,6 +87,7 @@ import { canManageForm, canReviewForm } from "@/utils/form/access";
 import { useTranslations } from "next-intl";
 import { fittingTags } from "@/utils/form/tags";
 import { useBranchLabels } from "@/utils/form/use-branch-labels";
+import { useTypeDefaults } from "@/utils/form/use-type-defaults";
 import { LoadingLabel } from "@/components/loading/loading-label";
 
 const formService = new FormService();
@@ -162,69 +164,6 @@ function editorIdsAfterSave(sent: FormField[], saved: FormRead): Map<number, str
   return ids;
 }
 
-// When the form has responses the backend only accepts wording changes, so
-// every structural attribute is taken from the saved form and only the
-// question, help text, required flag and order come from the editor, with
-// the answer key (correct answers, weights and points): fixing it is how a
-// regrade starts (T2.4.7). Options stay as saved, so the answers still fit.
-function lockedFields(saved: FormRead, fields: FormField[]): FormFieldRead[] {
-  const edited = new Map(
-    fields.filter((f) => f.serverId != null).map((f) => [f.serverId!, f])
-  );
-  // Adding or deleting a question renumbers its neighbours, so where the
-  // editor's questions differ from the saved ones (edits being undone after a
-  // 409) the editor's order would shuffle the section: keep the saved order.
-  const sectionKey = (sectionId: number | null | undefined) => String(sectionId ?? "");
-  const questionsBySection = (pairs: [string, string][]) => {
-    const groups = new Map<string, string[]>();
-    for (const [key, id] of pairs) groups.set(key, [...(groups.get(key) ?? []), id]);
-    return new Map([...groups].map(([key, ids]) => [key, ids.sort().join()]));
-  };
-  const savedQuestions = questionsBySection(
-    saved.fields.map((f) => [sectionKey(f.section_id), String(f.id)])
-  );
-  const editedQuestions = questionsBySection(
-    fields.map((f) => [sectionKey(f.section_id), String(f.serverId ?? f.id)])
-  );
-  const sameQuestions = (sectionId: number | null | undefined) =>
-    savedQuestions.get(sectionKey(sectionId)) === editedQuestions.get(sectionKey(sectionId));
-  return saved.fields.map((sf) => {
-    const lf = edited.get(sf.id);
-    return {
-      id: sf.id,
-      question: lf?.question ?? sf.question,
-      type: sf.type,
-      options: sf.options ?? null,
-      right_answer: (lf ? lf.right_answer : sf.right_answer) ?? null,
-      order: lf && sameQuestions(sf.section_id) ? lf.order : sf.order,
-      help_text: (lf ? lf.help_text : sf.help_text) ?? null,
-      is_required: lf?.is_required ?? sf.is_required,
-      score_weight: lf?.score_weight ?? sf.score_weight,
-      section_id: sf.section_id ?? null,
-      branching: sf.branching ?? null,
-      key: sf.key,
-      visible_if: sf.visible_if ?? null,
-      config: sf.config ?? null,
-      scoring: (lf ? lf.scoring : sf.scoring) ?? null,
-      // labels for the results: they change nothing about the answers
-      tags: (lf ? fittingTags({ ...lf, type: sf.type, config: sf.config }) : sf.tags) ?? null,
-    };
-  });
-}
-
-function lockedSections(saved: FormRead, sections: FormSection[]): FormSection[] | null {
-  if (!saved.sections || saved.sections.length === 0) return null;
-  const edited = new Map(sections.map((s) => [s.id, s]));
-  return saved.sections.map((ss) => {
-    const ls = edited.get(ss.id);
-    return {
-      ...ss,
-      title: ls?.title ?? ss.title,
-      description: (ls ? ls.description : ss.description) ?? null,
-    };
-  });
-}
-
 export default function FormEditPage({
   params,
 }: {
@@ -234,6 +173,7 @@ export default function FormEditPage({
   const t = useTranslations("builder");
   const tc = useTranslations("common");
   const branchLabels = useBranchLabels();
+  const typeDefaults = useTypeDefaults();
   const router = useRouter();
   const { user, permissions, isAdmin } = useAuth();
   const nextSectionId = useRef(1);
@@ -262,9 +202,8 @@ export default function FormEditPage({
   const [sections, setSections] = useState<FormSection[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [scoringMode, setScoringMode] = useState<"weight" | "percentage">("weight");
-  // the form has responses: only wording can change
-  const [structureLocked, setStructureLocked] = useState(false);
-
+  // responses to a published form are of its type
+  const typeLocked = !!form?.current_version;
   const hasUnits = selectedUnits.length > 0;
   const scored = isScored(formType, scoring);
   const hasSections = sections.length > 0;
@@ -276,8 +215,7 @@ export default function FormEditPage({
   const totalSectionWeight = sections.reduce((s, sec) => s + sec.score_weight, 0);
 
   // Replaces the editor's sections and fields with a saved form's, so fields
-  // carry their server ids into the next save. The lock arrives in the same
-  // response, so the editor is never editable before it is known.
+  // carry their server ids into the next save.
   const loadStructure = useCallback((f: FormRead, editorIds?: Map<number, string>) => {
     // same order the backend uses, so section numbers and "later" match it
     // old branching on questions is edited as its sections' routes
@@ -292,7 +230,6 @@ export default function FormEditPage({
       nextSectionId.current = maxId + 1;
     }
     setFields(loaded.fields);
-    setStructureLocked(!!f.has_submissions);
   }, []);
 
   useEffect(() => {
@@ -390,7 +327,7 @@ export default function FormEditPage({
 
   const addField = () => {
     setFields((prev) => {
-      const next = [...prev, createField(prev.length)];
+      const next = [...prev, createField(prev.length, "single_choice", typeDefaults())];
       setActiveId(next[next.length - 1].id);
       return next;
     });
@@ -470,7 +407,7 @@ export default function FormEditPage({
   const addFieldToSection = (sectionId: number) => {
     setFields((prev) => {
       const sectionFields = prev.filter((f) => f.section_id === sectionId);
-      const newField = createField(sectionFields.length);
+      const newField = createField(sectionFields.length, "single_choice", typeDefaults());
       newField.section_id = sectionId;
       setActiveId(newField.id);
       return [...prev, newField];
@@ -500,7 +437,7 @@ export default function FormEditPage({
   // ── Misc ────────────────────────────────────────────────────────────────────
 
   const changeFormType = (next: FormType) => {
-    if (structureLocked) return;
+    if (typeLocked) return;
     setFormType(next);
     // exams can't branch; questionnaires are graded only with scoring on
     const cleaned =
@@ -540,10 +477,11 @@ export default function FormEditPage({
     return true;
   }, [name, submitterType, fields, sections, hasSections]);
 
-  async function handleSave() {
+  /** The saved form, or null when it couldn't be saved (and why was said). */
+  async function handleSave(quiet = false): Promise<FormRead | null> {
     if (!canSubmit) {
       showErrorToast(t("fillRequired"));
-      return;
+      return null;
     }
     // a grid without rows, a picture block without its picture...
     const incomplete = fields.find((f) => incompleteReason(f));
@@ -555,7 +493,7 @@ export default function FormEditPage({
         })
       );
       setActiveId(incomplete.id);
-      return;
+      return null;
     }
     const parsedTimeLimit = timeLimit.trim() === "" ? null : Number(timeLimit);
     const parsedMaxAttempts =
@@ -565,59 +503,43 @@ export default function FormEditPage({
       (!Number.isFinite(parsedTimeLimit) || parsedTimeLimit < 1)
     ) {
       showErrorToast(t("timeLimitPositive"));
-      return;
+      return null;
     }
     if (
       parsedMaxAttempts != null &&
       (!Number.isFinite(parsedMaxAttempts) || parsedMaxAttempts < 1)
     ) {
       showErrorToast(t("maxAttemptsPositive"));
-      return;
+      return null;
     }
 
-    let structure: Pick<FormCreatePayload, "type" | "fields" | "sections">;
-    // the editor's fields behind this save, so they keep their ids after it
-    let sentFields: FormField[];
-    if (structureLocked && form) {
-      structure = {
-        type: form.type,
-        // is_required is wording, so this is allowed on a locked form
-        fields: withExamRules(form.type, lockedFields(form, fields)),
-        sections: lockedSections(form, sections),
-      };
-      sentFields = fields;
-    } else {
-      // last guards: drop branching rules and correct answers the backend would
-      // reject (e.g. on emptied options); unscored questionnaires carry no grading
-      const branched = sanitizeLogic(formType, hasSections ? sections : [], fields, hiddenKeys);
-      const cleaned = cleanGrading(formType, scored, branched.sections, branched.fields);
-      if (branched.changed || cleaned.changed) {
-        setSections(cleaned.sections);
-        setFields(cleaned.fields);
-      }
-      if (branched.changed) {
-        showInfoToast(
-          t("logic.invalidRemoved")
-        );
-      }
-      if (cleaned.changed) showInfoToast(t(gradingClearedMessage(formType)));
-      structure = {
-        type: formType,
-        fields: withExamRules(formType, cleaned.fields).map(toFieldPayload),
-        sections: hasSections ? cleaned.sections.map(toSectionPayload) : null,
-      };
-      sentFields = cleaned.fields;
+    // last guards: drop branching rules and correct answers the backend would
+    // reject (e.g. on emptied options); unscored questionnaires carry no grading
+    const branched = sanitizeLogic(formType, hasSections ? sections : [], fields, hiddenKeys);
+    const cleaned = cleanGrading(formType, scored, branched.sections, branched.fields);
+    if (branched.changed || cleaned.changed) {
+      setSections(cleaned.sections);
+      setFields(cleaned.fields);
     }
+    if (branched.changed) showInfoToast(t("logic.invalidRemoved"));
+    if (cleaned.changed) showInfoToast(t(gradingClearedMessage(formType)));
+    const structure: Pick<FormCreatePayload, "type" | "fields" | "sections"> = {
+      type: formType,
+      fields: withExamRules(formType, cleaned.fields).map(toFieldPayload),
+      sections: hasSections ? cleaned.sections.map(toSectionPayload) : null,
+    };
+    // the editor's fields behind this save, so they keep their ids after it
+    const sentFields = cleaned.fields;
 
     const settings = cleanBehaviour(behaviour);
     if (settings.problem) {
       showErrorToast(t(`behaviour.${settings.problem}`));
-      return;
+      return null;
     }
     const cleanedScoring = cleanScoring(scoring, hasSections ? sections : []);
     if (cleanedScoring.problem) {
       showErrorToast(t(`scoringEditor.${cleanedScoring.problem}`));
-      return;
+      return null;
     }
     const payload: Partial<FormCreatePayload> = {
       name: name.trim(),
@@ -639,43 +561,47 @@ export default function FormEditPage({
       setScoring(scoringOf(updated.scoring));
       // new fields now have ids; the next save must send them
       loadStructure(updated, editorIdsAfterSave(sentFields, updated));
-      showSuccessToast(t("saved"));
+      if (!quiet) showSuccessToast(t("saved"));
+      return updated;
     } catch (e) {
-      if (e instanceof HttpError && e.code === "form_has_submissions") {
-        await lockAfterConflict();
-      } else {
-        showErrorToast(e instanceof Error ? e.message : t("saveFailed"));
-      }
+      showErrorToast(e instanceof Error ? e.message : t("saveFailed"));
+      return null;
     } finally {
       setBusy(false);
     }
   }
 
-  // The form got responses after this page loaded it: lock the editor and undo
-  // the structural edits, keeping the wording ones so a second save goes through.
-  async function lockAfterConflict() {
+  // Both take what is on the page, saved or not: turning a form on or
+  // publishing it without the last edits is never what was meant.
+  async function saveAnd(next: (saved: FormRead) => Promise<FormRead>, done: string) {
+    const saved = await handleSave(true);
+    if (!saved) return;
+    setBusy(true);
     try {
-      const saved = await formService.getById(Number(id));
-      setForm(saved);
-      setFormType(saved.type);
-      loadStructure({
-        ...saved,
-        fields: lockedFields(saved, fields),
-        sections: lockedSections(saved, sections),
-      });
-    } catch {
-      // keep the editor as is; the banner below still explains the lock
+      setForm(await next(saved));
+      showSuccessToast(done);
+    } catch (e) {
+      showErrorToast(e instanceof Error ? e.message : t("failed"));
+    } finally {
+      setBusy(false);
     }
-    setStructureLocked(true);
-    showWarningToast(
-      t("lockedAfterConflict"),
-      7000
-    );
   }
 
-  // the backend allows the creator or a forms:manage holder to duplicate
-  const canDuplicate =
-    !!form && (form.created_by === user?.id || !!permissions["forms:manage"]);
+  const publish = () =>
+    saveAnd(
+      // the last edits may have put back what respondents already have
+      async (saved) => (saved.has_unpublished_changes ? formService.publish(saved.id) : saved),
+      t("publish.done")
+    );
+
+  function afterRestore(restored: FormRead) {
+    setForm(restored);
+    setScoring(scoringOf(restored.scoring));
+    loadStructure(restored);
+  }
+
+  const canManage = !!form && canManageForm(form, { userId: user?.id, isAdmin, permissions });
+  const isCreator = !!form && form.created_by === user?.id;
 
   async function duplicate() {
     if (!form) return;
@@ -691,13 +617,7 @@ export default function FormEditPage({
     }
   }
 
-  const lockReason = !form
-    ? null
-    : form.is_active
-    ? t("deactivateFirst")
-    : form.created_by !== null && user?.id !== form.created_by
-    ? t("creatorOnly")
-    : null;
+  const lockReason = form && form.created_by !== null && !isCreator ? t("creatorOnly") : null;
 
   const allowsPublic =
     form?.type === "questionnaire" &&
@@ -716,6 +636,17 @@ export default function FormEditPage({
     } catch {
       showErrorToast(t("copyFailed"));
     }
+  }
+
+  // a new link ends the old one, with every QR code and email that carries it
+  function askToRotate() {
+    showConfirmToast({
+      title: t("rotateTitle"),
+      message: t("rotateBody"),
+      confirmText: t("rotate"),
+      cancelText: t("cancel"),
+      onConfirm: () => void rotate(),
+    });
   }
 
   async function rotate() {
@@ -765,7 +696,7 @@ export default function FormEditPage({
       fields={fields}
       hiddenFields={behaviour.hidden_fields ?? []}
     >
-    <div className="flex-1 min-h-screen bg-muted/40">
+    <div className="flex-1 min-w-0 min-h-screen bg-muted/40">
       <div className="max-w-3xl mx-auto px-4 py-10 flex flex-col gap-4">
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <Link
@@ -794,6 +725,17 @@ export default function FormEditPage({
               {t("viewSubmissions")}
             </Link>
           )}
+          {canManage && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void duplicate()}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs border border-border bg-card hover:bg-muted/60 text-foreground disabled:opacity-50"
+            >
+              <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+              {t("duplicateForm")}
+            </button>
+          )}
           </div>
         </div>
 
@@ -810,64 +752,57 @@ export default function FormEditPage({
         ) : (
           <>
             {lockReason && (
-              <div className="flex items-center justify-between gap-3 rounded-lg border border-yellow-500/40 bg-yellow-500/10 px-4 py-3 text-sm text-yellow-700 dark:text-yellow-300">
-                <div className="flex items-center gap-2">
-                  <Lock className="h-4 w-4 shrink-0" />
-                  <span>
-                    <span className="font-medium">{t("readOnly")}</span> {lockReason}
+              <p className="flex items-center gap-2 rounded-lg border border-warning/40 bg-warning/10 px-4 py-3 text-sm text-foreground">
+                <Lock className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>
+                  <span className="font-medium">{t("readOnly")}</span> {lockReason}
+                </span>
+              </p>
+            )}
+
+            {/* a live form: what respondents get, and publishing the draft */}
+            {form.is_active && isCreator && (
+              <div className="flex flex-col sm:flex-row sm:items-center gap-3 rounded-lg border border-primary/30 bg-primary/5 px-4 py-3 text-sm text-foreground">
+                <div className="flex-1 min-w-0 flex flex-col gap-0.5">
+                  <span className="font-medium">
+                    {form.has_unpublished_changes
+                      ? t("publish.pending")
+                      : t("publish.live", { number: form.current_version?.number ?? 1 })}
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    {t("publish.hint")}
+                    {form.has_submissions && ` ${t("publish.responsesKeep")}`}
                   </span>
                 </div>
-                {form.is_active && form.created_by === user?.id && (
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void publish()}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+                  >
+                    {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
+                    {t("publish.button")}
+                  </button>
                   <button
                     type="button"
                     disabled={busy}
                     onClick={async () => {
                       setBusy(true);
                       try {
-                        const updated = await formService.deactivate(form.id);
-                        setForm(updated);
-                        // responses may have come in while it was active
-                        setStructureLocked(!!updated.has_submissions);
+                        setForm(await formService.deactivate(form.id));
                         showSuccessToast(t("deactivated"));
-                      } catch (e) {
-                        showErrorToast(e instanceof Error ? e.message : t("failed"));
+                      } catch (err) {
+                        showErrorToast(err instanceof Error ? err.message : t("failed"));
                       } finally {
                         setBusy(false);
                       }
                     }}
-                    className="shrink-0 px-3 py-1.5 rounded-md text-xs border border-yellow-500/60 hover:bg-yellow-500/20 disabled:opacity-50 font-medium"
+                    className="px-3 py-1.5 rounded-md text-xs font-medium border border-border bg-background text-foreground hover:bg-accent disabled:opacity-50"
                   >
                     {t("deactivate")}
                   </button>
-                )}
-              </div>
-            )}
-
-            {structureLocked && (
-              <div className="flex flex-col sm:flex-row sm:items-start gap-3 rounded-lg border border-primary/30 bg-primary/5 px-4 py-3 text-sm text-foreground">
-                <div className="flex items-start gap-2 flex-1 min-w-0">
-                  <Lock className="h-4 w-4 shrink-0 mt-0.5 text-primary" />
-                  <span>
-                    <span className="font-medium">
-                      {t("hasResponses")}
-                    </span>{" "}
-                    <span className="text-muted-foreground">
-                      {t("hasResponsesHint")}
-                      {canDuplicate && ` ${t("duplicateHint")}`}
-                    </span>
-                  </span>
                 </div>
-                {canDuplicate && (
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={duplicate}
-                    className="self-start shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs border border-primary/40 bg-background text-foreground hover:bg-primary/10 disabled:opacity-50 font-medium"
-                  >
-                    <Copy className="h-3.5 w-3.5" />
-                    {t("duplicateForm")}
-                  </button>
-                )}
               </div>
             )}
 
@@ -945,13 +880,13 @@ export default function FormEditPage({
                         key={opt}
                         type="button"
                         onClick={() => changeFormType(opt)}
-                        disabled={structureLocked}
+                        disabled={typeLocked}
                         className={[
                           "px-3 py-1.5 rounded-full text-sm border transition-colors capitalize",
                           active
                             ? "bg-primary text-primary-foreground border-primary"
                             : "bg-background text-foreground border-border hover:bg-muted/60",
-                          structureLocked ? "opacity-60 cursor-not-allowed" : "",
+                          typeLocked ? "opacity-60 cursor-not-allowed" : "",
                         ].join(" ")}
                       >
                         {t(`formTypeOption.${opt}`)}
@@ -959,7 +894,7 @@ export default function FormEditPage({
                     );
                   })}
                 </div>
-                {structureLocked && (
+                {typeLocked && (
                   <span className="text-xs text-muted-foreground">
                     {t("typeLocked")}
                   </span>
@@ -1012,6 +947,7 @@ export default function FormEditPage({
             <ThemeEditor key={form?.id ?? "new"} theme={theme} onChange={setTheme} />
             <SettingsEditor value={behaviour} onChange={setBehaviour} formType={formType} sections={sections} />
             <ScoringEditor value={scoring} onChange={setScoring} formType={formType} sections={hasSections ? sections : []} />
+            <VersionsPanel form={form} canRestore={isCreator} onRestored={afterRestore} />
             {form.current_version && form.has_submissions && isScored(form.type, form.scoring) &&
               canManageForm(form, { userId: user?.id, isAdmin, permissions }) && (
                 <RegradePanel formId={form.id} unpublishedChanges={!!form.has_unpublished_changes} />
@@ -1066,7 +1002,7 @@ export default function FormEditPage({
                     )}
                   </div>
                 )}
-                {hasSections && !structureLocked && (
+                {hasSections && (
                   <button
                     type="button"
                     onClick={removeSections}
@@ -1075,16 +1011,14 @@ export default function FormEditPage({
                     {t("removeSections")}
                   </button>
                 )}
-                {!structureLocked && (
-                  <button
-                    type="button"
-                    onClick={addSection}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-border bg-background text-sm text-foreground hover:bg-muted/60"
-                  >
-                    <LayoutList className="h-4 w-4" />
-                    {hasSections ? t("addSection") : t("addSections")}
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={addSection}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-border bg-background text-sm text-foreground hover:bg-muted/60"
+                >
+                  <LayoutList className="h-4 w-4" />
+                  {hasSections ? t("addSection") : t("addSections")}
+                </button>
               </div>
             </div>
 
@@ -1118,7 +1052,6 @@ export default function FormEditPage({
                             ? sectionBranchTargets(sections, section.id, branchLabels)
                             : undefined
                         }
-                        locked={structureLocked}
                         activeFieldId={activeId}
                         onUpdateSection={(patch) =>
                           updateSection(section.id, patch)
@@ -1163,23 +1096,20 @@ export default function FormEditPage({
                           onChange={(patch) => updateField(field.id, patch)}
                           onDelete={() => deleteField(field.id)}
                           onDuplicate={() => duplicateField(field.id)}
-                          locked={structureLocked}
                         />
                       ))}
                     </div>
                   </SortableContext>
                 </DndContext>
 
-                {!structureLocked && (
-                  <button
-                    type="button"
-                    onClick={addField}
-                    className="self-center mt-2 flex items-center gap-2 px-5 py-2.5 rounded-md bg-primary text-primary-foreground hover:opacity-90 shadow-sm text-sm font-medium"
-                  >
-                    <Plus className="h-4 w-4" />
-                    {t("addQuestion")}
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={addField}
+                  className="self-center mt-2 flex items-center gap-2 px-5 py-2.5 rounded-md bg-primary text-primary-foreground hover:opacity-90 shadow-sm text-sm font-medium"
+                >
+                  <Plus className="h-4 w-4" />
+                  {t("addQuestion")}
+                </button>
               </>
             )}
 
@@ -1204,12 +1134,12 @@ export default function FormEditPage({
                       dir="ltr"
                       aria-label={t("publicUrl")}
                       value={publicUrl}
-                      className="flex-1 bg-transparent outline-none text-sm text-foreground"
+                      className="min-w-0 flex-1 bg-transparent outline-none text-sm text-foreground"
                     />
                     <button
                       type="button"
                       onClick={copyLink}
-                      className="inline-flex items-center gap-1 px-2 py-1 rounded text-xs border border-border hover:bg-muted/60"
+                      className="shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded text-xs border border-border hover:bg-muted/60"
                     >
                       <Copy className="h-3 w-3" />
                       {t("copy")}
@@ -1218,7 +1148,7 @@ export default function FormEditPage({
                   <div className="flex gap-2 flex-wrap">
                     <button
                       type="button"
-                      onClick={rotate}
+                      onClick={askToRotate}
                       disabled={busy}
                       className="inline-flex items-center gap-1 px-3 py-1.5 rounded-md text-xs border border-border hover:bg-muted/60 disabled:opacity-50"
                     >
@@ -1261,18 +1191,7 @@ export default function FormEditPage({
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={async () => {
-                    setBusy(true);
-                    try {
-                      const updated = await formService.activate(form.id);
-                      setForm(updated);
-                      showSuccessToast(t("activated"));
-                    } catch (e) {
-                      showErrorToast(e instanceof Error ? e.message : t("failed"));
-                    } finally {
-                      setBusy(false);
-                    }
-                  }}
+                  onClick={() => void saveAnd((saved) => formService.activate(saved.id), t("activated"))}
                   className="px-4 py-2 rounded-md border border-border bg-background text-foreground text-sm font-medium hover:bg-muted/60 disabled:opacity-50"
                 >
                   {t("activate")}
@@ -1287,13 +1206,13 @@ export default function FormEditPage({
                 </Link>
                 <button
                   type="button"
-                  onClick={handleSave}
+                  onClick={() => void handleSave()}
                   disabled={!canSubmit || busy || !!lockReason}
                   title={lockReason ?? undefined}
                   className="inline-flex items-center gap-1.5 px-5 py-2 rounded-md bg-primary text-primary-foreground text-sm font-medium hover:opacity-90 disabled:opacity-50"
                 >
                   {lockReason && <AlertCircle className="h-3.5 w-3.5" />}
-                  {busy ? t("saving") : t("saveForm")}
+                  {busy ? t("saving") : form.is_active ? t("saveDraft") : t("saveForm")}
                 </button>
               </div>
             </div>

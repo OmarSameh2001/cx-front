@@ -10,7 +10,8 @@
     "started": "Started",
     "submitted": "Submitted",
     "formNumber": "Form #",
-    "about": "About"
+    "about": "About",
+    "form": "Form"
   },
   "allStatuses": "All statuses",
   "status": {

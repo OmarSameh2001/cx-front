@@ -4,6 +4,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getTranslations } from "next-intl/server";
 import "./globals.css";
 import SideBar from "@/components/navigation/sidebar/sidebar";
+import { HttpMessages } from "@/components/http-messages";
 import { directionOf } from "@/i18n/locales";
 import { AuthProvider } from "./_providers/auth-provider";
 import { CXThemeProvider } from "./_providers/theme-provider";
@@ -49,6 +50,7 @@ export default async function RootLayout({
       {/* Arabic text gets an Arabic font; Latin text keeps the app's font */}
       <body className={`min-h-full min-w-full flex ${locale === "ar" ? "[font-family:var(--font-plex-arabic),Arial,Helvetica,sans-serif]" : ""}`}>
         <NextIntlClientProvider>
+          <HttpMessages />
           <CXThemeProvider>
             <Toaster position={dir === "rtl" ? "top-left" : "top-right"} reverseOrder={false} />
             <NavigationGuardProvider>

@@ -10,7 +10,8 @@
     "started": "البدء",
     "submitted": "الإرسال",
     "formNumber": "رقم النموذج",
-    "about": "عن"
+    "about": "عن",
+    "form": "النموذج"
   },
   "allStatuses": "كل الحالات",
   "status": {

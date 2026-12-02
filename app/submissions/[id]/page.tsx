@@ -16,7 +16,7 @@ import AnswerView from "@/components/form/answer/answer-view";
 import { questionNumbers } from "@/components/form/answer/question-card";
 import { MediaScope } from "@/components/form/media/media-context";
 import { isFileAnswer } from "@/dto/file/file";
-import { isDisplayType } from "@/dto/form/form-field";
+import { isDisplayType, splitChoices } from "@/dto/form/form-field";
 import { useLocale, useTranslations } from "next-intl";
 import { formatLocale, translated } from "@/i18n/dynamic";
 import { useAuth } from "@/app/_providers/auth-provider";
@@ -77,14 +77,14 @@ export default function SubmissionDetailPage({
 
   if (loading) {
     return (
-      <div className="flex-1 min-h-screen bg-muted/40 flex items-center justify-center text-sm text-muted-foreground">
+      <div className="flex-1 min-w-0 min-h-screen bg-muted/40 flex items-center justify-center text-sm text-muted-foreground">
         <LoadingLabel label={tc("loading")} />
       </div>
     );
   }
   if (!detail) {
     return (
-      <div className="flex-1 min-h-screen bg-muted/40 flex items-center justify-center text-sm text-muted-foreground">
+      <div className="flex-1 min-w-0 min-h-screen bg-muted/40 flex items-center justify-center text-sm text-muted-foreground">
         {t("notFound")}
       </div>
     );
@@ -105,7 +105,7 @@ export default function SubmissionDetailPage({
 
   return (
     <MediaScope links={detail.media}>
-    <div className="flex-1 min-h-screen bg-muted/40">
+    <div className="flex-1 min-w-0 min-h-screen bg-muted/40">
       <div className="max-w-3xl mx-auto px-4 py-8 flex flex-col gap-4">
         <Link
           href={reviewing ? `/form/${detail.form_id}/submissions` : "/submissions/mine"}
@@ -268,6 +268,8 @@ function BlockReveal({ field }: { field: SubmissionDetailField }) {
 function ScoreSummary({ scores, detail }: { scores: SubmissionScores; detail: SubmissionDetail }) {
   const t = useTranslations("submissions.scoring");
   const waiting = (scores.pending ?? []).length;
+  // the breakdown holds only the sections with something to grade
+  const titles = new Map((detail.sections ?? []).map((s, i) => [s.id, { number: i + 1, title: s.title }]));
   const reason = detail.grading?.override?.reason;
   return (
     <section className="rounded-lg bg-card text-card-foreground border border-border shadow-sm p-6 flex flex-col gap-3">
@@ -310,7 +312,9 @@ function ScoreSummary({ scores, detail }: { scores: SubmissionScores; detail: Su
         <ul className="flex flex-col gap-1 pt-1">
           {scores.sections.map((s, i) => (
             <li key={s.id} className="flex items-center justify-between gap-3 text-sm">
-              <span className="text-foreground">{t("section", { number: i + 1 })}</span>
+              <span dir="auto" className="text-foreground">
+                {titles.get(s.id)?.title || t("section", { number: titles.get(s.id)?.number ?? i + 1 })}
+              </span>
               <span className="flex items-center gap-2 text-muted-foreground">
                 <span dir="ltr">{formatScore(s.score)}</span>
                 <span className="text-xs">{t("weight", { weight: s.weight })}</span>
@@ -357,6 +361,7 @@ function FieldReveal({
   reviewing?: boolean;
 }) {
   const t = useTranslations("submissions");
+  const tc = useTranslations("common");
   const ts = useTranslations("submissions.scoring");
   // set by the backend for finalized submissions only
   if (field.skipped) {
@@ -388,7 +393,13 @@ function FieldReveal({
       {field.right_answer != null && (
         <p className="text-xs text-muted-foreground">
           {field.type === "text" ? t("referenceAnswer") : t("correctAnswer")}:{" "}
-          <bdi className="text-foreground">{field.right_answer}</bdi>
+          <bdi className="text-foreground">
+            {field.type === "boolean"
+              ? tc(field.right_answer.trim().toLowerCase() === "true" ? "yes" : "no")
+              : field.type === "multi_choice"
+                ? splitChoices(field.right_answer, field.options).join(", ")
+                : field.right_answer}
+          </bdi>
         </p>
       )}
       {correct != null && (
@@ -430,19 +441,20 @@ function isCorrect(
   // right/wrong verdict from exact matching would mislead
   if (field.type === "text") return null;
   if (field.type === "multi_choice") {
-    const expected = new Set(
-      field.right_answer.split(",").map((s) => s.trim()).filter(Boolean)
-    );
+    const expected = new Set(splitChoices(field.right_answer, field.options));
     const got = new Set(
       Array.isArray(answer)
-        ? answer.map(String)
+        ? answer.map((a) => String(a).trim())
         : typeof answer === "string"
-        ? answer.split(",").map((s) => s.trim()).filter(Boolean)
+        ? splitChoices(answer, field.options)
         : []
     );
     if (expected.size !== got.size) return false;
     for (const v of expected) if (!got.has(v)) return false;
     return true;
+  }
+  if (field.type === "boolean") {
+    return String(answer ?? "").trim().toLowerCase() === field.right_answer.trim().toLowerCase();
   }
   return String(answer ?? "").trim() === field.right_answer.trim();
 }

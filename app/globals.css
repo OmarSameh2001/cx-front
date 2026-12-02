@@ -5,6 +5,15 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @layer base {
+  /* A browser gives form controls a width of their own (a select's longest
+     option): on a phone they take what their row has instead. */
+  input,
+  select,
+  textarea {
+    min-width: 0;
+    max-width: 100%;
+  }
+
   :root {
     /* ===== Surfaces ===== */
     --background: 0 0% 100%;

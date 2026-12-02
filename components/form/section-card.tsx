@@ -162,7 +162,7 @@ export default function SectionCard({
             </div>
 
             {scored && (
-              <div className="flex flex-col gap-1 min-w-[160px]">
+              <div className="w-full min-w-0 md:w-40 flex flex-col gap-1">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs text-muted-foreground">
                     {scoringMode === "percentage" ? t("sectionPercent") : t("sectionWeight")}
@@ -205,7 +205,7 @@ export default function SectionCard({
                         score_weight: Math.max(1, Number(e.target.value) || 1),
                       })
                     }
-                    className="px-3 py-2 rounded-md border border-border bg-background text-sm text-foreground outline-none focus:border-primary disabled:opacity-60 disabled:cursor-not-allowed"
+                    className="w-full min-w-0 px-3 py-2 rounded-md border border-border bg-background text-sm text-foreground outline-none focus:border-primary disabled:opacity-60 disabled:cursor-not-allowed"
                   />
                 )}
               </div>

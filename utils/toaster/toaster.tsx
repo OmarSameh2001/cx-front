@@ -139,6 +139,8 @@ interface ConfirmToastOptions {
   cancelText?: string;
 }
 
+const CONFIRM_TOAST_ID = "confirm";
+
 export const showConfirmToast = ({
   message,
   title,
@@ -150,6 +152,9 @@ export const showConfirmToast = ({
   const toastId = toast.custom(
     (t) => (
       <div
+        role="alertdialog"
+        aria-modal="false"
+        aria-label={title}
         className={`flex flex-col gap-3 px-4 py-3 rounded-lg shadow-lg bg-gray-200 dark:bg-[#000000] dark:text-white text-black min-w-[300px] max-w-[500px] ${
           t.visible ? "animate-enter" : "animate-leave"
         }`}
@@ -180,7 +185,8 @@ export const showConfirmToast = ({
         </div>
       </div>
     ),
-    { duration: 100000 }
+    // one question at a time: asking again replaces it
+    { duration: 100000, id: CONFIRM_TOAST_ID }
   );
   return toastId;
 };

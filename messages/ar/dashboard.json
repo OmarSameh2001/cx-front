@@ -9,5 +9,11 @@
   "statusLine": "الحالة: {status}",
   "resume": "متابعة",
   "start": "ابدأ",
-  "view": "عرض"
+  "view": "عرض",
+  "answerAgain": "أجب مرة أخرى",
+  "tryAgain": "ابدأ محاولة جديدة",
+  "opensOn": "يفتح في {date}",
+  "closedOn": "أُغلق في {date}",
+  "closesOn": "يُغلق في {date}",
+  "notOpen": "لا يمكن الإجابة عنه الآن"
 }

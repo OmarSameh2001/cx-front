@@ -16,9 +16,11 @@ import { PublicService } from "@/services/public/public";
 import {
   showErrorToast,
   showSuccessToast,
+  showWarningToast,
 } from "@/utils/toaster/toaster";
 import { HttpError } from "@/services/http";
-import { firstMissingRequired } from "@/utils/form/branching";
+import type { AnswerProblem } from "@/utils/form/answer-check";
+import { useAnswerCheck } from "@/utils/form/use-answer-check";
 import { orderedSections, walk } from "@/utils/form/logic";
 import { useSectionPager } from "@/utils/form/use-section-pager";
 import {
@@ -54,6 +56,19 @@ function toAnswerField(f: PublicFormField): FormFieldRead {
     score_weight: 0,
     config: f.config ?? null,
   };
+}
+
+// refusals that can mean the form isn't the one the page shows any more
+const STALE_FORM = new Set(["submissions.field_required", "submissions.answer_invalid"]);
+
+function sameQuestions(a: PublicFormField[], b: PublicFormField[]): boolean {
+  const text = (fields: PublicFormField[]) =>
+    JSON.stringify(
+      [...fields]
+        .sort((x, y) => x.id - y.id)
+        .map((f) => [f.id, f.type, f.question, [...(f.options ?? [])].sort(), f.is_required, f.visible_if ?? null, f.config ?? null])
+    );
+  return text(a) === text(b);
 }
 
 // fill: a new response (or a saved draft carried on); edit: changing a
@@ -141,6 +156,7 @@ function PublicFormView({ token }: { token: string }) {
     form?.fields ?? NO_FIELDS
   );
   const onFirstPage = !pager.canGoBack;
+  const { check, problemOf } = useAnswerCheck<PublicFormField>();
   const restorePath = pager.restore;
   const progressKey = publicProgressKey(token);
   const anonymous = !!form?.anonymous;
@@ -250,28 +266,24 @@ function PublicFormView({ token }: { token: string }) {
     return false;
   }
 
-  // required answers only count on the sections the respondent goes
-  // through, and only for the questions shown
-  function missingAnswer(sectionIds: number[] | null) {
-    if (!form) return null;
-    const ids = sectionIds && new Set(sectionIds);
-    return firstMissingRequired(
-      [...form.fields]
-        .filter((f) => logicPath.shown.has(f.id))
-        .filter((f) => !ids || (f.section_id != null && ids.has(f.section_id)))
-        .sort((a, b) => a.order - b.order),
-      answers
+  // answers only count on the sections the respondent goes through, and
+  // only for the questions shown
+  function answersOk(sectionIds: number[] | null) {
+    if (!form) return false;
+    const page = (f: PublicFormField) => (sectionIds && f.section_id != null ? sectionIds.indexOf(f.section_id) : 0);
+    return check(
+      form.fields
+        .filter((f) => logicPath.shown.has(f.id) && (!sectionIds || f.section_id != null) && page(f) >= 0)
+        .sort((a, b) => page(a) - page(b) || a.order - b.order),
+      answers,
+      sectionIds ? pager.goTo : undefined
     );
   }
 
   function goNext() {
     if (!pager.current) return;
     if (onFirstPage && detailsInvalid()) return;
-    const missing = missingAnswer([pager.current.id]);
-    if (missing) {
-      showErrorToast(t("pleaseAnswer", { question: missing.question }));
-      return;
-    }
+    if (!answersOk([pager.current.id])) return;
     pager.goNext();
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -334,17 +346,34 @@ function PublicFormView({ token }: { token: string }) {
     }
   }
 
+  // Answers the page was happy with and the API wasn't: the form may have
+  // been published again since it was opened. True when it was, and the new
+  // one is shown with the answers that still fit.
+  async function showNewVersion(): Promise<boolean> {
+    if (!form || mode !== "fill" || resumeToken) return false;
+    try {
+      // the same attempt: shuffled options (and their pictures) in the same order
+      const fresh = await publicService.getForm(token, {
+        attempt: form.attempt, prefill: intent.prefill, invite: intent.invite,
+      });
+      if (fresh.availability !== "open" || sameQuestions(form.fields, fresh.fields)) return false;
+      setForm({ ...fresh, started: form.started });
+      pager.reset();
+      showWarningToast(t("formUpdated"));
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   async function handleSubmit() {
     if (!form) return;
     if (detailsInvalid()) {
       if (!onFirstPage) backToDetails();
       return;
     }
-    const missing = missingAnswer(paged ? pager.path : null);
-    if (missing) {
-      showErrorToast(t("pleaseAnswer", { question: missing.question }));
-      return;
-    }
+    if (!answersOk(paged ? pager.path : null)) return;
     if (captchaMissing()) return;
     setSubmitting(true);
     try {
@@ -373,6 +402,7 @@ function PublicFormView({ token }: { token: string }) {
       clearPublicProgress(progressKey);
       setDone(result);
     } catch (e) {
+      if (e instanceof HttpError && STALE_FORM.has(e.code ?? "") && (await showNewVersion())) return;
       showErrorToast(e instanceof Error ? e.message : t("submitFailed"));
       const aboutDetails =
         e instanceof HttpError &&
@@ -398,7 +428,7 @@ function PublicFormView({ token }: { token: string }) {
 
   if (loading) {
     return (
-      <div className="flex-1 min-h-screen bg-muted/40 flex items-center justify-center text-sm text-muted-foreground">
+      <div className="flex-1 min-w-0 min-h-screen bg-muted/40 flex items-center justify-center text-sm text-muted-foreground">
         <LoadingLabel label={tc("loading")} />
       </div>
     );
@@ -414,7 +444,7 @@ function PublicFormView({ token }: { token: string }) {
             ? t("closedOn", { date: formatDate(form.closes_at) })
             : t("unavailableBody");
     return (
-      <div className="flex-1 min-h-screen bg-muted/40 flex items-center justify-center px-4">
+      <div className="flex-1 min-w-0 min-h-screen bg-muted/40 flex items-center justify-center px-4">
         <div className="max-w-md rounded-lg bg-card text-card-foreground border border-border p-8 text-center">
           <h1 dir="auto" className="text-lg font-semibold text-foreground">
             {form && !loadError ? form.name : t("unavailableTitle")}
@@ -423,6 +453,19 @@ function PublicFormView({ token }: { token: string }) {
           <HomeLink />
         </div>
       </div>
+    );
+  }
+
+  // a personal link whose customer has used every response the form takes
+  if (invited && form.invite && form.invite.answered && form.invite.can_answer === false && !done) {
+    return (
+      <EndingScreen
+        ending={null}
+        fallbackTitle={t("alreadyAnsweredTitle")}
+        fallbackBody={t("alreadyAnsweredBody", { name: form.invite.first_name })}
+      >
+        <HomeLink />
+      </EndingScreen>
     );
   }
 
@@ -541,6 +584,7 @@ function PublicFormView({ token }: { token: string }) {
               answers={answers}
               disabled={busy}
               onAnswer={updateAnswer}
+              problemOf={problemOf}
               shown={logicPath.shown}
               onlySectionId={paged ? pager.current?.id : undefined}
               startNumber={pager.questionsBefore}
@@ -655,6 +699,7 @@ function PublicFormFields({
   answers,
   disabled,
   onAnswer,
+  problemOf,
   shown,
   onlySectionId,
   startNumber = 0,
@@ -663,6 +708,8 @@ function PublicFormFields({
   answers: Record<string, unknown>;
   disabled: boolean;
   onAnswer: (id: number, v: unknown) => void;
+  /** What's wrong with an answer, once its page has been checked. */
+  problemOf: (field: PublicFormField, value: unknown) => AnswerProblem | null;
   /** The questions the form's logic shows; the rest aren't rendered. */
   shown: Set<number>;
   /** Render just this section (paged forms). */
@@ -695,6 +742,7 @@ function PublicFormFields({
       value={answers[String(field.id)]}
       onChange={(v) => onAnswer(field.id, v)}
       disabled={disabled}
+      problem={problemOf(field, answers[String(field.id)])}
     />
   );
 

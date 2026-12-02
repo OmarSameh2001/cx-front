@@ -2,5 +2,21 @@
   "emailRequired": "Email is required.",
   "emailInvalid": "Please enter a valid email address.",
   "passwordRequired": "Password is required.",
-  "passwordTooShort": "Password must be at least 8 characters."
+  "passwordTooShort": "Password must be at least 8 characters.",
+  "answer": {
+    "required": "Please answer this question.",
+    "everyRow": "Please answer every row.",
+    "number": "Enter a number.",
+    "whole": "Enter a whole number.",
+    "min": "Enter {min} or more.",
+    "max": "Enter {max} or less.",
+    "decimals": "Use at most 2 decimal places.",
+    "step": "Pick a step of {step}.",
+    "email": "Enter a valid email address.",
+    "phone": "Enter a valid phone number.",
+    "date": "Enter a valid date.",
+    "time": "Enter a valid time.",
+    "tooLong": "Use at most {max} characters.",
+    "checkAnswer": "Please check your answer to: {question}"
+  }
 }

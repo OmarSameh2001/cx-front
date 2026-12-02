@@ -1,5 +1,6 @@
 import { HTTP_ENV } from "@/utils/config/http-env";
 import { currentLocale } from "@/i18n/client";
+import { httpMessages } from "./http-messages";
 
 // Next.js extends RequestInit with `next` for server-side cache control.
 type RequestOptions = Omit<RequestInit, "body"> & {
@@ -138,6 +139,24 @@ export class HttpService {
     await refresh();
   }
 
+  /**
+   * A new access token now: the units it carries are read when it's issued,
+   * so a unit just added isn't in it yet. Never fails what it follows; the
+   * old token goes on working.
+   */
+  protected async renewSession(): Promise<void> {
+    if (!HttpService.refreshPromise) {
+      HttpService.refreshPromise = this.onUnauthorized().finally(() => {
+        HttpService.refreshPromise = null;
+      });
+    }
+    try {
+      await HttpService.refreshPromise;
+    } catch {
+      // the next request that needs a new token asks again
+    }
+  }
+
   protected async fetch<T>(
     path: string,
     options: RequestOptions = {},
@@ -167,7 +186,15 @@ export class HttpService {
     let lastError: Error | undefined;
 
     for (let attempt = 0; attempt < attempts; attempt++) {
-      const res = await fetch(url, init);
+      let res: Response;
+      try {
+        res = await fetch(url, init);
+      } catch (err) {
+        // stopped by the page itself: not a failure to explain
+        if (err instanceof DOMException && err.name === "AbortError") throw err;
+        // no answer at all: offline, or the server can't be reached
+        throw new HttpError(httpMessages().network, 0, "network");
+      }
 
       // On 401, attempt a token refresh exactly once, then replay the request.
       // If this call is already the post-refresh retry, skip to avoid an infinite loop.
@@ -183,7 +210,7 @@ export class HttpService {
           await HttpService.refreshPromise;
         } catch {
           endSession();
-          throw await toHttpError(res, `${res.status} ${res.statusText} — ${url}`);
+          throw await toHttpError(res, httpMessages().server);
         }
 
         // Replay the original request once with the new credentials.
@@ -191,7 +218,7 @@ export class HttpService {
       }
 
       if (!res.ok) {
-        lastError = await toHttpError(res, `${res.status} ${res.statusText} — ${url}`);
+        lastError = await toHttpError(res, httpMessages().server);
 
         if (!isRetryable(res.status, (init.method ?? "GET").toUpperCase())) {
           throw lastError;

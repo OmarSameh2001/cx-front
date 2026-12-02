@@ -79,6 +79,11 @@ export function useSectionPager<S extends PagerSection>(
     goBack: () => {
       if (path.length > 1) setHistory(path.slice(0, -1));
     },
+    /** Back to a page already visited, e.g. to fix an answer on it. */
+    goTo: (sectionId: number) => {
+      const at = path.indexOf(sectionId);
+      if (at >= 0) setHistory(path.slice(0, at + 1));
+    },
     /** Back to the first page (answers are kept). */
     reset: () => setHistory([]),
     restore,

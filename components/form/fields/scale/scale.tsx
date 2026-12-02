@@ -60,7 +60,7 @@ export default function ScaleField({ field, onChange }: Props) {
             placeholder={t("scaleLabel")}
             aria-label={t("scaleLowLabel")}
             maxLength={255}
-            className="flex-1 bg-transparent border-b border-border focus:border-primary outline-none py-1 text-sm text-foreground"
+            className="min-w-0 flex-1 bg-transparent border-b border-border focus:border-primary outline-none py-1 text-sm text-foreground"
           />
         </div>
         <div className="flex items-center gap-3">
@@ -72,7 +72,7 @@ export default function ScaleField({ field, onChange }: Props) {
             placeholder={t("scaleLabel")}
             aria-label={t("scaleHighLabel")}
             maxLength={255}
-            className="flex-1 bg-transparent border-b border-border focus:border-primary outline-none py-1 text-sm text-foreground"
+            className="min-w-0 flex-1 bg-transparent border-b border-border focus:border-primary outline-none py-1 text-sm text-foreground"
           />
         </div>
       </div>
