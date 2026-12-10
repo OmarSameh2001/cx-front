@@ -1,3 +1,4 @@
+import type { LookupOption } from "@/dto/form/question-config";
 import { HttpService } from "../http";
 import type {
   PublicDraft,
@@ -26,6 +27,19 @@ export class PublicService extends HttpService {
   // invite: an assigned customer's personal link (T2.5.7)
   async getForm(token: string, params?: { attempt?: string | null; prefill?: string | null; invite?: string | null }) {
     return this.get<PublicForm>(`/public/forms/${enc(token)}${query(params ?? {})}`, NO_COOKIES);
+  }
+
+  // what a picker question offers (T2.10.10)
+  // codes: instead of searching, the labels of answers already given
+  async lookupOptions(
+    token: string,
+    fieldId: number,
+    params: { search?: string; country?: string | null; codes?: string[] }
+  ) {
+    const q = query({ search: params.search || null, country: params.country ?? null });
+    const codes = (params.codes ?? []).map((c) => `codes=${encodeURIComponent(c)}`).join("&");
+    const qs = codes ? (q ? `${q}&${codes}` : `?${codes}`) : q;
+    return this.get<LookupOption[]>(`/public/forms/${enc(token)}/lookup-options/${fieldId}${qs}`, NO_COOKIES);
   }
 
   async submit(token: string, payload: PublicSubmitRequest) {

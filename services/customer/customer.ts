@@ -70,8 +70,9 @@ export class CustomerService extends HttpService {
   }
 }
 
-// The personal link of an assignment, on this site.
-export function inviteLink(a: CustomerAssignment): string | null {
+// The personal link of an assignment, on the given origin (the organisation's
+// own domain, see usePublicOrigin) or this site.
+export function inviteLink(a: CustomerAssignment, origin?: string | null): string | null {
   if (!a.public_token || !a.invite_token || typeof window === "undefined") return null;
-  return `${window.location.origin}/public/form/${a.public_token}?invite=${encodeURIComponent(a.invite_token)}`;
+  return `${origin ?? window.location.origin}/public/form/${a.public_token}?invite=${encodeURIComponent(a.invite_token)}`;
 }

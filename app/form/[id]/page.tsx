@@ -29,10 +29,13 @@ import {
   Loader2,
   Lock,
   Plus,
+  Redo2,
   RefreshCw,
   Trash2,
+  Undo2,
 } from "lucide-react";
 import FieldCard from "@/components/form/field-card";
+import AiReviewPanel from "@/components/form/ai-review-panel";
 import SectionCard from "@/components/form/section-card";
 import { UnitsMultiSelect } from "@/components/units-multi-select";
 import {
@@ -78,6 +81,8 @@ import {
 } from "@/utils/toaster/toaster";
 import { orderedSections, sectionBranchTargets } from "@/utils/form/branching";
 import { sanitizeLogic, withRoutes } from "@/utils/form/conditions";
+import { useBuilderHistory } from "@/utils/form/use-builder-history";
+import { editorKey, type EditorState } from "@/utils/form/editor-state";
 import { LogicScope } from "@/components/form/logic/logic-context";
 import { cleanGrading, gradingClearedMessage, isScored, withExamRules } from "@/utils/form/grading";
 import { useAuth } from "@/app/_providers/auth-provider";
@@ -88,6 +93,7 @@ import { useTranslations } from "next-intl";
 import { fittingTags } from "@/utils/form/tags";
 import { useBranchLabels } from "@/utils/form/use-branch-labels";
 import { useTypeDefaults } from "@/utils/form/use-type-defaults";
+import { usePublicOrigin } from "@/utils/form/use-public-origin";
 import { LoadingLabel } from "@/components/loading/loading-label";
 
 const formService = new FormService();
@@ -202,6 +208,14 @@ export default function FormEditPage({
   const [sections, setSections] = useState<FormSection[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [scoringMode, setScoringMode] = useState<"weight" | "percentage">("weight");
+  // saving by itself (T2.10.11): failed (retried with the next edit or by
+  // hand), or stopped by another tab's newer draft
+  const [autoState, setAutoState] = useState<"idle" | "failed" | "conflict">("idle");
+  // the undo history, for the handlers declared before it
+  const history = useRef<{ markLoaded: () => void; markSaved: (key?: string) => void }>({
+    markLoaded: () => {},
+    markSaved: () => {},
+  });
   // responses to a published form are of its type
   const typeLocked = !!form?.current_version;
   const hasUnits = selectedUnits.length > 0;
@@ -238,7 +252,18 @@ export default function FormEditPage({
     formService
       .getById(Number(id))
       .then(async (f) => {
+        let units: LookupResult[] = [];
+        if (f.assigned_to_units && f.assigned_to_units.length > 0) {
+          try {
+            const unitSet = new Set(f.assigned_to_units);
+            units = (await lookupService.units()).filter((u) => unitSet.has(u.id));
+          } catch {
+            // non-critical
+          }
+        }
         if (cancelled) return;
+        history.current.markLoaded();
+        setSelectedUnits(units);
         setForm(f);
         setName(f.name);
         setDescription(f.description ?? "");
@@ -251,18 +276,6 @@ export default function FormEditPage({
         setBehaviour(behaviourOf(f.settings));
         setScoring(scoringOf(f.scoring));
         loadStructure(f);
-
-        if (f.assigned_to_units && f.assigned_to_units.length > 0) {
-          try {
-            const allUnits = await lookupService.units();
-            if (!cancelled) {
-              const unitSet = new Set(f.assigned_to_units);
-              setSelectedUnits(allUnits.filter((u) => unitSet.has(u.id)));
-            }
-          } catch {
-            // non-critical
-          }
-        }
       })
       .catch((e) => {
         if (e instanceof HttpError && e.status === 403) {
@@ -421,6 +434,24 @@ export default function FormEditPage({
     });
   };
 
+  // the same moves as dragging, from buttons (WCAG 2.2 2.5.7)
+  const moveField = (index: number, by: number) => {
+    setFields((prev) => {
+      const to = index + by;
+      if (to < 0 || to >= prev.length) return prev;
+      return arrayMove(prev, index, to).map((f, i) => ({ ...f, order: i }));
+    });
+  };
+  const moveSection = (index: number, by: number) => {
+    const to = index + by;
+    if (to < 0 || to >= sections.length) return;
+    applySections(
+      arrayMove(sections, index, to).map((s, i) => ({ ...s, order: i })),
+      fields,
+      t("branchingClearedOrder")
+    );
+  };
+
   const handleSectionDragEnd = (event: DragEndEvent) => {
     const { active, over } = event;
     if (!over || active.id === over.id) return;
@@ -477,16 +508,22 @@ export default function FormEditPage({
     return true;
   }, [name, submitterType, fields, sections, hasSections]);
 
-  /** The saved form, or null when it couldn't be saved (and why was said). */
-  async function handleSave(quiet = false): Promise<FormRead | null> {
+  /**
+   * The saved form, or null when it couldn't be saved (and why was said).
+   * `auto`: saved by itself (T2.10.11): a form that can't be saved yet waits
+   * quietly, and what is on the page stays as it is (only new questions take
+   * their ids), so typing while it saves is never lost.
+   */
+  async function handleSave(quiet = false, auto = false): Promise<FormRead | null> {
     if (!canSubmit) {
-      showErrorToast(t("fillRequired"));
+      if (!auto) showErrorToast(t("fillRequired"));
       return null;
     }
     // a grid without rows, a picture block without its picture...
     const incomplete = fields.find((f) => incompleteReason(f));
     const reason = incomplete && incompleteReason(incomplete);
     if (incomplete && reason) {
+      if (auto) return null;
       showErrorToast(
         t(`incomplete.${reason}`, {
           question: incomplete.question.trim() || t(`fieldType.${incomplete.type}`),
@@ -502,14 +539,14 @@ export default function FormEditPage({
       parsedTimeLimit != null &&
       (!Number.isFinite(parsedTimeLimit) || parsedTimeLimit < 1)
     ) {
-      showErrorToast(t("timeLimitPositive"));
+      if (!auto) showErrorToast(t("timeLimitPositive"));
       return null;
     }
     if (
       parsedMaxAttempts != null &&
       (!Number.isFinite(parsedMaxAttempts) || parsedMaxAttempts < 1)
     ) {
-      showErrorToast(t("maxAttemptsPositive"));
+      if (!auto) showErrorToast(t("maxAttemptsPositive"));
       return null;
     }
 
@@ -533,14 +570,20 @@ export default function FormEditPage({
 
     const settings = cleanBehaviour(behaviour);
     if (settings.problem) {
-      showErrorToast(t(`behaviour.${settings.problem}`));
+      if (!auto) showErrorToast(t(`behaviour.${settings.problem}`));
       return null;
     }
     const cleanedScoring = cleanScoring(scoring, hasSections ? sections : []);
     if (cleanedScoring.problem) {
-      showErrorToast(t(`scoringEditor.${cleanedScoring.problem}`));
+      if (!auto) showErrorToast(t(`scoringEditor.${cleanedScoring.problem}`));
       return null;
     }
+    // what this save sends, as the page holds it
+    const sentKey = editorKey({
+      ...editorState,
+      fields: cleaned.fields,
+      sections: hasSections ? cleaned.sections : sections,
+    });
     const payload: Partial<FormCreatePayload> = {
       name: name.trim(),
       description: description.trim() || null,
@@ -556,15 +599,38 @@ export default function FormEditPage({
     };
     setBusy(true);
     try {
-      const updated = await formService.update(Number(id), payload);
+      // made over the draft this page last read: another tab's newer one is a 409
+      const updated = await formService.update(Number(id), payload, form?.draft_etag ?? undefined);
       setForm(updated);
-      setScoring(scoringOf(updated.scoring));
-      // new fields now have ids; the next save must send them
-      loadStructure(updated, editorIdsAfterSave(sentFields, updated));
+      setAutoState("idle");
+      if (auto) {
+        // new questions take their ids; the rest stays as it is on the page
+        const ids = editorIdsAfterSave(sentFields, updated);
+        const serverIds = new Map([...ids].map(([serverId, editorId]) => [editorId, serverId]));
+        setFields((now) => now.map((f) => (f.serverId || !serverIds.has(f.id) ? f : { ...f, serverId: serverIds.get(f.id) })));
+        history.current.markSaved(sentKey);
+      } else {
+        history.current.markSaved();
+        setScoring(scoringOf(updated.scoring));
+        // new fields now have ids; the next save must send them
+        loadStructure(updated, editorIdsAfterSave(sentFields, updated));
+      }
       if (!quiet) showSuccessToast(t("saved"));
       return updated;
     } catch (e) {
-      showErrorToast(e instanceof Error ? e.message : t("saveFailed"));
+      if (e instanceof HttpError && e.code === "forms.draft_changed") {
+        setAutoState("conflict");
+        showConfirmToast({
+          title: t("autosave.conflictTitle"),
+          message: e.message,
+          confirmText: t("autosave.reload"),
+          onConfirm: () => window.location.reload(),
+        });
+      } else if (auto) {
+        setAutoState("failed");
+      } else {
+        showErrorToast(e instanceof Error ? e.message : t("saveFailed"));
+      }
       return null;
     } finally {
       setBusy(false);
@@ -595,6 +661,7 @@ export default function FormEditPage({
     );
 
   function afterRestore(restored: FormRead) {
+    history.current.markLoaded();
     setForm(restored);
     setScoring(scoringOf(restored.scoring));
     loadStructure(restored);
@@ -619,14 +686,60 @@ export default function FormEditPage({
 
   const lockReason = form && form.created_by !== null && !isCreator ? t("creatorOnly") : null;
 
+  // ── undo, redo and saving by itself (T2.10.11) ─────────────────────────────
+  const editorState: EditorState = {
+    name, description, submitterType, formType, timeLimit, maxAttempts, resultsRevealed,
+    theme, behaviour, scoring, selectedUnits, fields, sections,
+  };
+  // the draft as last saved, for putBack: a callback that must stay the same
+  const savedForm = useRef<FormRead | null>(null);
+  useEffect(() => {
+    savedForm.current = form;
+  });
+  const putBack = useCallback((s: EditorState) => {
+    setName(s.name);
+    setDescription(s.description);
+    setSubmitterType(s.submitterType);
+    setFormType(s.formType);
+    setTimeLimit(s.timeLimit);
+    setMaxAttempts(s.maxAttempts);
+    setResultsRevealed(s.resultsRevealed);
+    setTheme(s.theme);
+    setBehaviour(s.behaviour);
+    setScoring(s.scoring);
+    setSelectedUnits(s.selectedUnits);
+    setSections(s.sections);
+    // a question saved since that step keeps the id it was given; one deleted
+    // and saved since loses its id, so the next save makes it again (an id
+    // the draft no longer has is refused, and every save after it would be)
+    const saved = new Set((savedForm.current?.fields ?? []).map((f) => f.id));
+    setFields((now) =>
+      s.fields.map((f) => {
+        const serverId = f.serverId ?? now.find((n) => n.key === f.key)?.serverId;
+        return { ...f, serverId: serverId != null && saved.has(serverId) ? serverId : undefined };
+      })
+    );
+  }, []);
+  const builder = useBuilderHistory({
+    snapshot: editorState,
+    keyOf: editorKey,
+    apply: putBack,
+    save: () => void handleSave(true, true),
+    // only the creator edits; a save on its way, or another tab's newer draft, waits
+    autosave: !!form && !lockReason && !busy && autoState !== "conflict",
+  });
+  useEffect(() => {
+    history.current = builder;
+  });
+
   const allowsPublic =
     form?.type === "questionnaire" &&
     (form?.submitter_type ?? []).includes("customer");
 
+  // on the organisation's own domain once one is verified (T2.10.17)
+  const publicOrigin = usePublicOrigin();
   const publicUrl =
-    typeof window !== "undefined" && form?.public_token
-      ? `${window.location.origin}/public/form/${form.public_token}`
-      : null;
+    publicOrigin && form?.public_token ? `${publicOrigin}/public/form/${form.public_token}` : null;
 
   async function copyLink() {
     if (!publicUrl) return;
@@ -1022,6 +1135,16 @@ export default function FormEditPage({
               </div>
             </div>
 
+            {/* AI review of the questions' wording (T2.10.14) */}
+            <AiReviewPanel
+              fields={fields}
+              formType={formType}
+              onGoTo={(fieldId) => {
+                setActiveId(fieldId);
+                document.getElementById(`field-card-${fieldId}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+              }}
+            />
+
             {/* ── questions / sections ── */}
             {hasSections ? (
               <DndContext
@@ -1064,6 +1187,7 @@ export default function FormEditPage({
                         onDeleteField={(fieldId) => deleteField(fieldId)}
                         onDuplicateField={(fieldId) => duplicateField(fieldId)}
                         onFocusField={(fid) => setActiveId(fid)}
+                        onMoveSection={(by) => moveSection(idx, by)}
                         onReorderFields={(reordered) =>
                           reorderFieldsInSection(section.id, reordered)
                         }
@@ -1084,8 +1208,11 @@ export default function FormEditPage({
                     strategy={verticalListSortingStrategy}
                   >
                     <div className="flex flex-col gap-4">
-                      {fields.map((field) => (
+                      {fields.map((field, index) => (
                         <FieldCard
+                          onMove={(by) => moveField(index, by)}
+                          canMoveUp={index > 0}
+                          canMoveDown={index < fields.length - 1}
                           key={field.id}
                           field={field}
                           isActive={activeId === field.id}
@@ -1197,7 +1324,54 @@ export default function FormEditPage({
                   {t("activate")}
                 </button>
               )}
-              <div className="flex gap-2 ms-auto">
+              <div className="flex gap-2 ms-auto items-center flex-wrap justify-end">
+                {!lockReason && (
+                  <>
+                    <span className="text-xs text-muted-foreground" role="status" aria-live="polite">
+                      {autoState === "conflict" ? (
+                        <span className="text-destructive">{t("autosave.conflict")}</span>
+                      ) : autoState === "failed" ? (
+                        <span className="inline-flex items-center gap-1">
+                          <span className="text-destructive">{t("autosave.failed")}</span>
+                          <button
+                            type="button"
+                            onClick={() => void handleSave(true)}
+                            disabled={busy}
+                            className="underline hover:text-foreground disabled:opacity-50"
+                          >
+                            {t("autosave.retry")}
+                          </button>
+                        </span>
+                      ) : busy ? (
+                        t("saving")
+                      ) : builder.dirty ? (
+                        t("autosave.unsaved")
+                      ) : (
+                        t("autosave.saved")
+                      )}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={builder.undo}
+                      disabled={!builder.canUndo || busy}
+                      aria-label={t("autosave.undo")}
+                      title={t("autosave.undo")}
+                      className="p-2 rounded-md border border-border bg-background text-foreground hover:bg-accent disabled:opacity-40 disabled:hover:bg-background"
+                    >
+                      <Undo2 className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={builder.redo}
+                      disabled={!builder.canRedo || busy}
+                      aria-label={t("autosave.redo")}
+                      title={t("autosave.redo")}
+                      className="p-2 rounded-md border border-border bg-background text-foreground hover:bg-accent disabled:opacity-40 disabled:hover:bg-background"
+                    >
+                      <Redo2 className="h-4 w-4" />
+                    </button>
+                  </>
+                )}
                 <Link
                   href="/form"
                   className="px-4 py-2 rounded-md border border-border bg-background text-foreground text-sm font-medium hover:bg-muted/60"

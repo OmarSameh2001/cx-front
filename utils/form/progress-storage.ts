@@ -17,6 +17,8 @@ export interface PublicFormProgress {
   attempt?: string | null;
   // when the form was first opened, so a reload doesn't restart the time (T2.7.1)
   started?: string | null;
+  // one question per screen: the screen they were on (T2.10.12)
+  step?: number | null;
 }
 
 export function publicProgressKey(token: string): string {
@@ -43,6 +45,7 @@ export function readPublicProgress(key: string): PublicFormProgress | null {
       path: Array.isArray(v.path) ? v.path.filter(Number.isInteger) : [],
       attempt: typeof v.attempt === "string" ? v.attempt : null,
       started: typeof v.started === "string" ? v.started : null,
+      step: Number.isInteger(v.step) ? v.step : null,
     };
   } catch {
     return null;

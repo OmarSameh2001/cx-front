@@ -163,6 +163,7 @@ export default function FormListPage() {
             />
           </div>
           <select
+            aria-label={t("filterByType")}
             value={formType}
             onChange={(e) => applyFilter({ formType: e.target.value })}
             className="px-3 py-1.5 text-sm rounded border border-border bg-card text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
@@ -172,6 +173,7 @@ export default function FormListPage() {
             <option value="exam">{t("exam")}</option>
           </select>
           <select
+            aria-label={t("filterBySubmitter")}
             value={submitterFilter}
             onChange={(e) => applyFilter({ submitterFilter: e.target.value })}
             className="px-3 py-1.5 text-sm rounded border border-border bg-card text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
@@ -181,6 +183,7 @@ export default function FormListPage() {
             <option value="customer">{t("customer")}</option>
           </select>
           <select
+            aria-label={t("filterByStatus")}
             value={statusFilter}
             onChange={(e) => applyFilter({ statusFilter: e.target.value as StatusFilter })}
             className="px-3 py-1.5 text-sm rounded border border-border bg-card text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
@@ -191,6 +194,7 @@ export default function FormListPage() {
             <option value="archived">{t("archived")}</option>
           </select>
           <select
+            aria-label={t("filterByScope")}
             value={scopeFilter}
             onChange={(e) => applyFilter({ scopeFilter: e.target.value as ScopeFilter })}
             className="px-3 py-1.5 text-sm rounded border border-border bg-card text-foreground focus:outline-none focus:ring-1 focus:ring-primary"

@@ -117,7 +117,8 @@ truthy "d.items.map(e=>e.action).join()==='role.permissions_changed,role.updated
 truthy "d.items[0].ip !== null" "auditors see the IP"
 truthy "d.names.employee['$ADMIN_ID']" "the actor's name comes with the page"
 call manager GET "/audit/records/role/$ROLE"; expect 403 "the manager can't open roles, so can't see their history"
-call admin GET "/audit/records/submission/1"; expect 404 "kinds of record without a history page"
+# responses have one since E2.10 (T2.10.13); e210-curl.sh checks it
+call admin GET "/audit/records/notification/1"; expect 404 "kinds of record without a history page"
 
 echo "forms: publishing and the answer key"
 call admin POST /forms "{\"name\":\"E2E audit exam $STAMP\",\"type\":\"exam\",\"submitter_type\":[\"employee\"],\"fields\":[

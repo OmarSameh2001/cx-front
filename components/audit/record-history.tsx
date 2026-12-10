@@ -13,7 +13,7 @@ import { LoadingLabel } from "@/components/loading/loading-label";
 
 const auditService = new AuditService();
 
-export type HistoryRecordType = "role" | "employee" | "unit" | "form" | "organisation";
+export type HistoryRecordType = "role" | "employee" | "unit" | "form" | "organisation" | "submission";
 
 // What a record's history entry says, with the record itself implied:
 // "Role changed" reads better as "Changed" under the role.

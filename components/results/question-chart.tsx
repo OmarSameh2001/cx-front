@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 
 import type { FieldType } from "@/dto/form/form-field";
-import { NOT_APPLICABLE } from "@/dto/form/question-config";
+import { NOT_APPLICABLE, OTHER } from "@/dto/form/question-config";
 import type { QuestionSummary } from "@/dto/results/results";
 import { formatNumber, percentOf } from "@/utils/results/format";
 
@@ -46,8 +46,12 @@ function Body({ question: q }: { question: QuestionSummary }) {
   const label = (value: string) => {
     if (q.type === "boolean") return value === "true" ? tc("yes") : tc("no");
     if (q.type === "scale" && value === NOT_APPLICABLE) return ts("notApplicable");
-    return value;
+    // every "Other" text counted together (T2.10.2)
+    if (value === OTHER) return t("other");
+    // a picker's codes, by name (T2.10.10)
+    return q.labels?.[value] ?? value;
   };
+  const choices = q.type === "single_choice" || q.type === "multi_choice";
   return (
     <>
       {q.nps && <NpsBar nps={q.nps} />}
@@ -60,9 +64,10 @@ function Body({ question: q }: { question: QuestionSummary }) {
       )}
       {q.distribution && <Bars rows={q.distribution.map((d) => ({ key: d.value, label: label(d.value), count: d.count }))} answered={q.answered} />}
       {q.grid && <GridTable grid={q.grid} />}
+      {q.ranking && <RankingTable ranking={q.ranking} answered={q.answered} />}
       {q.samples && q.samples.length > 0 && (
         <div className="flex flex-col gap-2">
-          <p className="text-xs text-muted-foreground">{t("latestAnswers")}</p>
+          <p className="text-xs text-muted-foreground">{choices ? t("otherAnswers") : t("latestAnswers")}</p>
           <ul className="flex flex-col gap-2">
             {q.samples.map((text, i) => (
               <li key={i} dir="auto" className="text-sm text-foreground whitespace-pre-line break-words border-s-2 border-border ps-3">
@@ -89,6 +94,36 @@ function Figure({ name, value }: { name: string; value: number }) {
 
 // One hue, longest = most answers; the share is of everyone who answered, so
 // multiple-choice shares can add up to more than 100%.
+// A ranking's options, best placed first (T2.10.9).
+function RankingTable({ ranking, answered }: { ranking: NonNullable<QuestionSummary["ranking"]>; answered: number }) {
+  const t = useTranslations("results");
+  const rows = [...ranking].sort((a, b) => (a.average ?? Infinity) - (b.average ?? Infinity));
+  return (
+    <div className="overflow-x-auto">
+      <table className="min-w-full text-sm">
+        <thead>
+          <tr className="text-xs text-muted-foreground">
+            <th scope="col" className="text-start font-normal pb-1 pe-4">{t("rankOption")}</th>
+            <th scope="col" className="text-end font-normal pb-1 pe-4">{t("rankAverage")}</th>
+            <th scope="col" className="text-end font-normal pb-1">{t("rankFirst")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.option} className="border-t border-border">
+              <td dir="auto" className="py-1.5 pe-4 text-foreground">{r.option}</td>
+              <td className="py-1.5 pe-4 text-end tabular-nums text-foreground">{r.average == null ? "—" : r.average}</td>
+              <td className="py-1.5 text-end tabular-nums text-foreground">
+                {r.first} <span className="text-muted-foreground">/ {answered}</span>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 function Bars({ rows, answered }: { rows: { key: string; label: string; count: number }[]; answered: number }) {
   const top = Math.max(1, ...rows.map((r) => r.count));
   // points need little room; words get their own line on a phone

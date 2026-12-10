@@ -140,14 +140,19 @@ export function NotificationBell() {
       <button
         onClick={toggle}
         className="relative inline-flex items-center gap-2 rounded-lg px-2 py-2 text-sm font-medium text-foreground hover:bg-accent"
-        aria-label={unread ? t("bellUnread", { count: unread }) : t("title")}
         aria-expanded={open}
         data-testid="notification-bell"
       >
-        <Bell />
-        <span className="hidden sm:inline">{t("title")}</span>
+        <Bell aria-hidden="true" />
+        {/* named by one text that starts with what is shown (WCAG 2.5.3): two
+            spans side by side were read with a stray space before the comma */}
+        <span aria-hidden="true" className="hidden sm:inline">{t("title")}</span>
+        <span className="sr-only">{unread > 0 ? t("bellUnread", { count: unread }) : t("title")}</span>
         {unread > 0 && (
-          <span className="absolute -top-0.5 start-6 min-w-5 rounded-full bg-destructive px-1.5 text-center text-[11px] font-semibold leading-5 text-destructive-foreground">
+          <span
+            aria-hidden="true"
+            className="absolute -top-0.5 start-6 min-w-5 rounded-full bg-destructive px-1.5 text-center text-[11px] font-semibold leading-5 text-destructive-foreground"
+          >
             {unread > 99 ? "99+" : unread}
           </span>
         )}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   DndContext,
@@ -17,9 +17,13 @@ import {
   sortableKeyboardCoordinates,
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
-import { LayoutList, Plus } from "lucide-react";
+import { LayoutList, Plus, Redo2, Undo2 } from "lucide-react";
+import { useAuth } from "@/app/_providers/auth-provider";
+import { useBuilderHistory } from "@/utils/form/use-builder-history";
+import { editorKey, newFormBackupKey, type EditorState } from "@/utils/form/editor-state";
 import { UnitsMultiSelect } from "@/components/units-multi-select";
 import FieldCard from "@/components/form/field-card";
+import AiReviewPanel from "@/components/form/ai-review-panel";
 import SectionCard from "@/components/form/section-card";
 import AiGeneratePanel from "@/components/form/ai-generate-panel";
 import {
@@ -42,6 +46,7 @@ import type { LookupResult } from "@/dto/lookup/lookup";
 import { FormService } from "@/services/form/form";
 import { LookupService } from "@/services/lookup/lookup";
 import {
+  showConfirmToast,
   showErrorToast,
   showInfoToast,
   showSuccessToast,
@@ -145,6 +150,76 @@ export default function FormCreatePage() {
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // ── undo, redo, and a copy kept in this browser (T2.10.11) ─────────────────
+  // A new form has nothing on the server to save into: until it is created,
+  // what is on the page is kept in localStorage and offered back next time.
+  const { user } = useAuth();
+  const backupKey = newFormBackupKey(user?.id);
+  const editorState: EditorState = {
+    name, description, submitterType, formType, timeLimit, maxAttempts, resultsRevealed,
+    theme, behaviour, scoring, selectedUnits, fields, sections,
+  };
+  const putBack = useCallback((s: EditorState) => {
+    setName(s.name);
+    setDescription(s.description);
+    setSubmitterType(s.submitterType);
+    setFormType(s.formType);
+    setTimeLimit(s.timeLimit);
+    setMaxAttempts(s.maxAttempts);
+    setResultsRevealed(s.resultsRevealed);
+    setTheme(s.theme);
+    setBehaviour(s.behaviour);
+    setScoring(s.scoring);
+    setSelectedUnits(s.selectedUnits);
+    setSections(s.sections);
+    setFields(s.fields);
+    nextSectionId.current = Math.max(0, ...s.sections.map((x) => x.id)) + 1;
+  }, []);
+  const builder = useBuilderHistory({ snapshot: editorState, keyOf: editorKey, apply: putBack, autosave: false });
+
+  // keep the form in the browser a second after each edit (not the blank one it opens with)
+  const stateKey = editorKey(editorState);
+  const openedWith = useRef<string | null>(null);
+  useEffect(() => {
+    if (openedWith.current === null) {
+      openedWith.current = stateKey;
+      return;
+    }
+    if (stateKey === openedWith.current) return;
+    const state = editorState;
+    const timer = setTimeout(() => {
+      try {
+        localStorage.setItem(backupKey, JSON.stringify(state));
+      } catch {
+        // full or blocked storage: the form is still on the page
+      }
+    }, 1000);
+    return () => clearTimeout(timer);
+    // the key says when the state changed
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stateKey, backupKey]);
+
+  // a form left unsaved last time is offered back
+  useEffect(() => {
+    let saved: EditorState | null = null;
+    try {
+      const raw = localStorage.getItem(backupKey);
+      saved = raw ? (JSON.parse(raw) as EditorState) : null;
+    } catch {
+      saved = null;
+    }
+    if (!saved || !Array.isArray(saved.fields)) return;
+    const found = saved;
+    showConfirmToast({
+      title: t("autosave.restoreTitle"),
+      message: t("autosave.restoreMessage"),
+      confirmText: t("autosave.restore"),
+      cancelText: t("autosave.discard"),
+      onConfirm: () => putBack(found),
+      onCancel: () => localStorage.removeItem(backupKey),
+    });
+  }, [backupKey, putBack, t]);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -277,6 +352,24 @@ export default function FormCreatePage() {
       const others = prev.filter((f) => f.section_id !== sectionId);
       return [...others, ...reordered];
     });
+  };
+
+  // the same moves as dragging, from buttons (WCAG 2.2 2.5.7)
+  const moveField = (index: number, by: number) => {
+    setFields((prev) => {
+      const to = index + by;
+      if (to < 0 || to >= prev.length) return prev;
+      return arrayMove(prev, index, to).map((f, i) => ({ ...f, order: i }));
+    });
+  };
+  const moveSection = (index: number, by: number) => {
+    const to = index + by;
+    if (to < 0 || to >= sections.length) return;
+    applySections(
+      arrayMove(sections, index, to).map((s, i) => ({ ...s, order: i })),
+      fields,
+      t("branchingClearedOrder")
+    );
   };
 
   const handleSectionDragEnd = (event: DragEndEvent) => {
@@ -434,6 +527,8 @@ export default function FormCreatePage() {
     setSubmitting(true);
     try {
       const created = await formService.create(payload);
+      // created: nothing left to offer back
+      localStorage.removeItem(backupKey);
       showSuccessToast(t("created"));
       router.push(`/form/${created.id}`);
     } catch (e) {
@@ -655,6 +750,16 @@ export default function FormCreatePage() {
         </div>
 
         {/* Fields / Sections area */}
+        {/* AI review of the questions' wording (T2.10.14) */}
+        <AiReviewPanel
+          fields={fields}
+          formType={formType}
+          onGoTo={(fieldId) => {
+            setActiveId(fieldId);
+            document.getElementById(`field-card-${fieldId}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+          }}
+        />
+
         {hasSections ? (
           <DndContext
             sensors={sensors}
@@ -692,6 +797,7 @@ export default function FormCreatePage() {
                     onDeleteField={(fieldId) => deleteField(fieldId)}
                     onDuplicateField={(fieldId) => duplicateField(fieldId)}
                     onFocusField={(id) => setActiveId(id)}
+                    onMoveSection={(by) => moveSection(idx, by)}
                     onReorderFields={(reordered) =>
                       reorderFieldsInSection(section.id, reordered)
                     }
@@ -712,8 +818,11 @@ export default function FormCreatePage() {
                 strategy={verticalListSortingStrategy}
               >
                 <div className="flex flex-col gap-4">
-                  {fields.map((field) => (
+                  {fields.map((field, index) => (
                     <FieldCard
+                      onMove={(by) => moveField(index, by)}
+                      canMoveUp={index > 0}
+                      canMoveDown={index < fields.length - 1}
                       key={field.id}
                       field={field}
                       isActive={activeId === field.id}
@@ -747,7 +856,27 @@ export default function FormCreatePage() {
           </div>
         )}
 
-        <div className="flex justify-end gap-2 pb-10">
+        <div className="flex justify-end gap-2 pb-10 flex-wrap">
+          <button
+            type="button"
+            onClick={builder.undo}
+            disabled={!builder.canUndo || submitting}
+            aria-label={t("autosave.undo")}
+            title={t("autosave.undo")}
+            className="p-2 rounded-md border border-border bg-background text-foreground hover:bg-accent disabled:opacity-40 disabled:hover:bg-background"
+          >
+            <Undo2 className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={builder.redo}
+            disabled={!builder.canRedo || submitting}
+            aria-label={t("autosave.redo")}
+            title={t("autosave.redo")}
+            className="p-2 rounded-md border border-border bg-background text-foreground hover:bg-accent disabled:opacity-40 disabled:hover:bg-background"
+          >
+            <Redo2 className="h-4 w-4" />
+          </button>
           <button
             type="button"
             onClick={() => router.push("/form")}

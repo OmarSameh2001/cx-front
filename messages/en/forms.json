@@ -31,5 +31,44 @@
   "npsHigh": "Extremely likely",
   "stars": "{count, plural, one {# star} other {# stars}}",
   "video": "Video",
-  "videoUnavailable": "This video can't be shown."
+  "videoUnavailable": "This video can't be shown.",
+  "ratingLevel": "{count} of {max}",
+  "pickExactly": "Choose {count}.",
+  "pickBetween": "Choose {min} to {max}.",
+  "pickAtLeast": "Choose at least {count}.",
+  "pickAtMost": "Choose up to {count}.",
+  "other": "Other:",
+  "otherPlaceholder": "Your answer",
+  "day": "Day",
+  "month": "Month",
+  "time": "Time",
+  "hours": "Hours",
+  "minutes": "Minutes",
+  "seconds": "Seconds",
+  "filesOf": "{count} of {max} files",
+  "ranking": {
+    "pickAll": "Put every option in order, best first.",
+    "pickTop": "Pick your top {count}, in order.",
+    "first": "Pick the first:",
+    "next": "Pick number {place}:",
+    "drag": "Drag {option}",
+    "up": "Move {option} up",
+    "down": "Move {option} down",
+    "remove": "Take {option} out"
+  },
+  "filterByType": "Type",
+  "filterBySubmitter": "Who answers",
+  "filterByStatus": "Status",
+  "filterByScope": "Whose forms",
+  "lookup": {
+    "change": "Change the answer",
+    "countryFirst": "Pick the country first.",
+    "none": "Nothing matches.",
+    "placeholder": {
+      "country": "Search for a country",
+      "city": "Search for a city",
+      "branch": "Search for a branch",
+      "list": "Search"
+    }
+  }
 }

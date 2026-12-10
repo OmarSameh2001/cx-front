@@ -47,5 +47,17 @@
   "subjectMissing": "This form needs a link that says which branch or employee it's about. Ask for the right link or QR code.",
   "alreadyAnsweredTitle": "You've answered this form",
   "alreadyAnsweredBody": "Thank you, {name}. We already have your response, and this form takes no more from you.",
-  "formUpdated": "This form was just updated. Please check the new questions."
+  "formUpdated": "This form was just updated. Please check the new questions.",
+  "kiosk": {
+    "pairTitle": "Set up this kiosk",
+    "pairHint": "Type the pairing code made on the Organisation page.",
+    "code": "Pairing code",
+    "pair": "Pair",
+    "pairing": "Pairing…",
+    "pairFailed": "Couldn't pair this tablet.",
+    "unpaired": "This tablet was unpaired. Ask for a new code.",
+    "offline": "Offline: answers are kept on this tablet",
+    "waiting": "{count, plural, one {# answer waiting to send} other {# answers waiting to send}}",
+    "dropped": "{count, plural, one {# answer couldn't be sent} other {# answers couldn't be sent}}"
+  }
 }

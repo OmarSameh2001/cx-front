@@ -74,6 +74,10 @@ export interface QuestionSummary {
   tags: string[];
   // the latest answers of a text question
   samples: string[] | null;
+  // a ranking's options as respondents placed them (T2.10.9)
+  ranking?: { option: string; ranked: number; average: number | null; first: number }[] | null;
+  // a picker's answers by code: what each shows (T2.10.10)
+  labels?: Record<string, string> | null;
 }
 
 export interface ResultsSummary {

@@ -31,5 +31,44 @@
   "npsHigh": "محتمل جدًا",
   "stars": "{count, plural, zero {# نجوم} one {نجمة واحدة} two {نجمتان} few {# نجوم} many {# نجمة} other {# نجمة}}",
   "video": "فيديو",
-  "videoUnavailable": "لا يمكن عرض هذا الفيديو."
+  "videoUnavailable": "لا يمكن عرض هذا الفيديو.",
+  "ratingLevel": "{count} من {max}",
+  "pickExactly": "اختر {count}.",
+  "pickBetween": "اختر من {min} إلى {max}.",
+  "pickAtLeast": "اختر {count} على الأقل.",
+  "pickAtMost": "اختر حتى {count}.",
+  "other": "أخرى:",
+  "otherPlaceholder": "إجابتك",
+  "day": "اليوم",
+  "month": "الشهر",
+  "time": "الوقت",
+  "hours": "الساعات",
+  "minutes": "الدقائق",
+  "seconds": "الثواني",
+  "filesOf": "{count} من {max} ملفات",
+  "ranking": {
+    "pickAll": "رتّب كل الخيارات، الأفضل أولًا.",
+    "pickTop": "اختر أفضل {count} بالترتيب.",
+    "first": "اختر الأول:",
+    "next": "اختر رقم {place}:",
+    "drag": "اسحب {option}",
+    "up": "انقل {option} لأعلى",
+    "down": "انقل {option} لأسفل",
+    "remove": "أخرج {option}"
+  },
+  "filterByType": "النوع",
+  "filterBySubmitter": "من يجيب",
+  "filterByStatus": "الحالة",
+  "filterByScope": "نماذج من",
+  "lookup": {
+    "change": "تغيير الإجابة",
+    "countryFirst": "اختر الدولة أولًا.",
+    "none": "لا توجد نتائج.",
+    "placeholder": {
+      "country": "ابحث عن دولة",
+      "city": "ابحث عن مدينة",
+      "branch": "ابحث عن فرع",
+      "list": "بحث"
+    }
+  }
 }

@@ -1,19 +1,40 @@
 "use client";
 
-import { Star } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 
 import FileAnswerView from "@/components/file/file-answer-view";
 import { useMedia } from "@/components/form/media/media-context";
 import { isFileAnswer } from "@/dto/file/file";
 import { isGridType, splitChoices } from "@/dto/form/form-field";
 import { NOT_APPLICABLE, npsGroup, pointRange, type QuestionConfig } from "@/dto/form/question-config";
+import { ratingIcon } from "@/components/form/rating-icon";
+import { formatLocale } from "@/i18n/dynamic";
 
 interface Props {
   type: string;
   config?: QuestionConfig | null;
   options?: string[] | null;
   answer: unknown;
+  /** a picker's answer: the name its code stands for (T2.10.10) */
+  label?: string | null;
+}
+
+// A day of the year (--MM-DD) or a date with its time, in the reader's language.
+function readableDate(value: string, locale: string): string | null {
+  const dayMonth = value.match(/^--(\d{2})-(\d{2})(?:T(\d{2}:\d{2}))?$/);
+  if (dayMonth) {
+    const day = new Date(Date.UTC(2000, Number(dayMonth[1]) - 1, Number(dayMonth[2])));
+    const text = new Intl.DateTimeFormat(formatLocale(locale), { day: "numeric", month: "long", timeZone: "UTC" }).format(day);
+    return dayMonth[3] ? `${text} ${dayMonth[3]}` : text;
+  }
+  const withTime = value.match(/^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})$/);
+  if (withTime) {
+    const at = new Date(`${withTime[1]}T00:00:00Z`);
+    if (Number.isNaN(at.getTime())) return null;
+    const text = new Intl.DateTimeFormat(formatLocale(locale), { dateStyle: "medium", timeZone: "UTC" }).format(at);
+    return `${text} ${withTime[2]}`;
+  }
+  return null;
 }
 
 function list(value: unknown, options?: string[] | null): string[] {
@@ -24,15 +45,59 @@ function list(value: unknown, options?: string[] | null): string[] {
 
 // A finished answer, read the way its question type means it: a grid row by
 // row, an NPS score with its group, stars as stars, pictures as pictures.
-export default function AnswerView({ type, config, options, answer }: Props) {
+export default function AnswerView({ type, config, options, answer, label }: Props) {
   const t = useTranslations("submissions");
   const tc = useTranslations("common");
   const media = useMedia();
+  const locale = useLocale();
 
   if (answer == null || answer === "" || (Array.isArray(answer) && answer.length === 0)) {
     return <span className="text-foreground">—</span>;
   }
   if (type === "file" && isFileAnswer(answer)) return <FileAnswerView answer={answer} />;
+  if (type === "file" && Array.isArray(answer)) {
+    // several files (T2.10.6)
+    return (
+      <span className="flex flex-col gap-2 w-full">
+        {answer.filter(isFileAnswer).map((file) => (
+          <FileAnswerView key={file.file_id} answer={file} />
+        ))}
+      </span>
+    );
+  }
+  if ((type === "single_choice" || type === "multi_choice") && config?.allow_other && !config.option_images) {
+    // an answer that isn't an option is the respondent's own "Other" text (T2.10.2)
+    const known = new Set(options ?? []);
+    const picked = type === "single_choice" && typeof answer === "string" ? [answer] : list(answer, options);
+    return (
+      <span dir="auto" className="text-foreground">
+        {picked.map((p) => (known.has(p) ? p : t("otherAnswer", { text: p }))).join(", ")}
+      </span>
+    );
+  }
+  if (type === "lookup" && typeof answer === "string") {
+    return <span dir="auto" className="text-foreground">{label ?? answer}</span>;
+  }
+  if (type === "ranking" && Array.isArray(answer)) {
+    // first to last (T2.10.9)
+    return (
+      <ol className="flex flex-col gap-0.5 text-sm text-foreground">
+        {answer.map((option, i) => (
+          <li key={String(option)} className="flex gap-2">
+            <span className="w-5 text-end text-muted-foreground tabular-nums">{i + 1}.</span>
+            <bdi>{String(option)}</bdi>
+          </li>
+        ))}
+      </ol>
+    );
+  }
+  if (type === "date" && typeof answer === "string") {
+    const text = readableDate(answer, locale);
+    if (text) return <span className="text-foreground">{text}</span>;
+  }
+  if (type === "time" && typeof answer === "string") {
+    return <span dir="ltr" className="text-foreground tabular-nums">{answer}</span>;
+  }
 
   if (isGridType(type) && typeof answer === "object" && !Array.isArray(answer)) {
     const answers = answer as Record<string, unknown>;
@@ -78,11 +143,12 @@ export default function AnswerView({ type, config, options, answer }: Props) {
   if (type === "rating") {
     const [, levels] = pointRange("rating", config);
     const point = Number(answer);
+    const Icon = ratingIcon(config?.icon);
     if (Number.isFinite(point)) {
       return (
         <span className="inline-flex items-center gap-1" aria-label={t("starsOf", { value: point, max: levels })}>
           {Array.from({ length: levels }, (_, i) => (
-            <Star
+            <Icon
               key={i}
               aria-hidden="true"
               className={["h-4 w-4", i < point ? "fill-primary text-primary" : "text-muted-foreground"].join(" ")}

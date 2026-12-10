@@ -90,6 +90,34 @@ export interface SubmissionRead {
   subject_unit_name?: string | null;
   // the score means something; an unscored questionnaire's is 0
   scored?: boolean;
+  // its review (T2.10.13), for the form's reviewers only
+  review?: ReviewRead | null;
+  // detail only: pickers' answers by field id, as named (T2.10.10)
+  lookup_labels?: Record<string, string>;
+}
+
+// A finished response's review (T2.10.13), for the form's reviewers.
+export type ReviewStatus = "in_review" | "approved" | "rejected";
+export const REVIEW_FILTERS = ["none", "in_review", "approved", "rejected", "overdue"] as const;
+export type ReviewFilter = (typeof REVIEW_FILTERS)[number];
+
+export interface ReviewRead {
+  status: ReviewStatus | null;
+  assignee_id: number | null;
+  assignee_name: string | null;
+  due_at: string | null;
+  overdue: boolean;
+  reviewed_at: string | null;
+  reviewed_by: number | null;
+  reason: string | null;
+}
+
+/** Keys left out stay as they are; an assignee or due date sent as null is taken off. */
+export interface ReviewUpdate {
+  status?: ReviewStatus;
+  assignee_id?: number | null;
+  due_at?: string | null;
+  reason?: string | null;
 }
 
 export interface SubmissionDetailField {
@@ -101,6 +129,8 @@ export interface SubmissionDetailField {
   question?: string | null;
   options?: string[] | null;
   right_answer?: string | null;
+  // a short answer's accepted answers, shown with the key (T2.10.5)
+  accepted_answers?: string[] | null;
   help_text?: string | null;
   config?: QuestionConfig | null;
   // on a section the respondent's branching path skipped (finalized only)
@@ -208,7 +238,11 @@ export interface RespondentForm {
   theme?: FormTheme | null;
   // links to the pictures the questions and the theme use, by file id
   media?: MediaLinks;
+  // who the form is from (T2.10.16)
+  brand?: import("@/dto/form/question-config").RespondentBrand | null;
   show_progress?: boolean;
+  // one question per screen (T2.10.12)
+  layout?: "classic" | "one_per_screen";
   anonymous?: boolean;
   // the prefilled link's hidden values that the form's rules read (E2.3)
   hidden?: Record<string, unknown>;

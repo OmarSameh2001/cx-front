@@ -17,7 +17,7 @@ import {
   useSortable,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { GripVertical, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, GripVertical, Plus, Trash2 } from "lucide-react";
 import type { FormSection } from "@/dto/form/form";
 import type { FormField } from "@/dto/form/form-field";
 import {
@@ -55,6 +55,8 @@ interface Props {
   onDuplicateField: (fieldId: string) => void;
   onFocusField: (fieldId: string | null) => void;
   onReorderFields: (reorderedFields: FormField[]) => void;
+  /** Moves the section one place up (-1) or down (1), without dragging. */
+  onMoveSection?: (by: -1 | 1) => void;
 }
 
 
@@ -78,6 +80,7 @@ export default function SectionCard({
   onDuplicateField,
   onFocusField,
   onReorderFields,
+  onMoveSection,
 }: Props) {
   const t = useTranslations("builder");
   const gradableFields = fields.filter((f) => isGradable(f.type));
@@ -134,9 +137,35 @@ export default function SectionCard({
         )}
 
         <div className="p-5 pt-7 flex flex-col gap-3">
-          <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-            {t("sectionOf", { position, total: totalSections })}
-          </span>
+          <div className="flex items-center gap-1">
+            <span className="flex-1 text-xs font-medium text-muted-foreground uppercase tracking-wide">
+              {t("sectionOf", { position, total: totalSections })}
+            </span>
+            {onMoveSection && !locked && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => onMoveSection(-1)}
+                  disabled={position === 1}
+                  aria-label={t("moveSectionUp")}
+                  title={t("moveSectionUp")}
+                  className="p-2 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/60 disabled:opacity-40 disabled:hover:bg-transparent"
+                >
+                  <ArrowUp className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onMoveSection(1)}
+                  disabled={position === totalSections}
+                  aria-label={t("moveSectionDown")}
+                  title={t("moveSectionDown")}
+                  className="p-2 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/60 disabled:opacity-40 disabled:hover:bg-transparent"
+                >
+                  <ArrowDown className="h-4 w-4" />
+                </button>
+              </>
+            )}
+          </div>
           <div className="flex items-start gap-3 flex-col md:flex-row">
             <div className="flex-1 w-full flex flex-col gap-2">
               <input
@@ -269,10 +298,15 @@ export default function SectionCard({
             items={fields.map((f) => f.id)}
             strategy={verticalListSortingStrategy}
           >
-            {fields.map((field) => (
+            {fields.map((field, index) => (
               <FieldCard
                 key={field.id}
                 field={field}
+                onMove={(by) =>
+                  onReorderFields(arrayMove(fields, index, index + by).map((f, i) => ({ ...f, order: i })))
+                }
+                canMoveUp={index > 0}
+                canMoveDown={index < fields.length - 1}
                 onChange={(patch) => onUpdateField(field.id, patch)}
                 onDelete={() => onDeleteField(field.id)}
                 onDuplicate={() => onDuplicateField(field.id)}

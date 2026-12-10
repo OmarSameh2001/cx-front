@@ -135,7 +135,8 @@
     "submission": {
       "score_changed": "Score changed by a regrade",
       "score_overridden": "Score overridden by hand",
-      "graded": "Response graded by hand"
+      "graded": "Response graded by hand",
+      "review_changed": "Response review changed"
     },
     "audit": {
       "purged": "Old audit entries removed"

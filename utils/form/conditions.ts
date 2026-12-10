@@ -11,7 +11,7 @@ import type { FormSection, FormType, SectionRoute } from "@/dto/form/form";
 import { isDisplayType, type FormField } from "@/dto/form/form-field";
 import type { Rule } from "@/utils/rules/engine";
 import { equal } from "@/utils/rules/engine";
-import { legacyRoutes, orderedSections, references, NOT_APPLICABLE } from "./logic";
+import { legacyRoutes, orderedSections, references, NOT_APPLICABLE, OTHER } from "./logic";
 
 export type Join = "and" | "or";
 
@@ -65,7 +65,7 @@ export type ValueKind =
   | "file"
   | "hidden";
 
-const TEXT_INPUT_TYPES = new Set(["text", "long_text", "email", "phone_number"]);
+const TEXT_INPUT_TYPES = new Set(["text", "long_text", "email", "phone_number", "lookup"]);
 const NUMBER_TYPES = new Set(["number", "currency", "slider", "scale", "nps", "rating"]);
 
 export function valueKind(field: Pick<FormField, "type" | "config">, row?: number): ValueKind | null {
@@ -75,6 +75,8 @@ export function valueKind(field: Pick<FormField, "type" | "config">, row?: numbe
   if (t === "single_choice" || t === "dropdown") return "choice";
   if (t === "image_choice") return field.config?.multiple ? "multi" : "choice";
   if (t === "multi_choice") return "multi";
+  // which options were ranked; a place (q.<key>.<n>) reads one option
+  if (t === "ranking") return row == null ? "multi" : "choice";
   if (t === "boolean") return "boolean";
   if (NUMBER_TYPES.has(t)) return "number";
   if (t === "date") return "date";
@@ -127,9 +129,12 @@ export function defaultValue(op: Op, kind: ValueKind, options: string[]): unknow
 
 export function optionsOf(field: FormField | undefined, row?: number): string[] {
   if (!field) return [];
-  if (row != null) return field.config?.columns ?? [];
+  if (row != null) return field.type === "ranking" ? (field.options ?? []).filter((o) => o !== "") : field.config?.columns ?? [];
   if (field.type === "boolean") return [];
-  return (field.options ?? []).filter((o) => o !== "");
+  const options = (field.options ?? []).filter((o) => o !== "");
+  // an "Other" answer reads as OTHER in rules (T2.10.2)
+  const other = (field.type === "single_choice" || field.type === "multi_choice") && field.config?.allow_other;
+  return other ? [...options, OTHER] : options;
 }
 
 export function kindOf(source: Source, field?: FormField): ValueKind {

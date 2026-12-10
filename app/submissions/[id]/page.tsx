@@ -9,6 +9,7 @@ import type {
   SubmissionDetailField,
   SubmissionScores,
 } from "@/dto/submission/submission";
+import ReviewPanel from "@/components/submission/review-panel";
 import GradingForm, { QuestionGradeInputs, gradeDraftOf, type GradeDraft } from "@/components/submission/grading-form";
 import { showErrorToast } from "@/utils/toaster/toaster";
 import FileAnswerView from "@/components/file/file-answer-view";
@@ -16,7 +17,7 @@ import AnswerView from "@/components/form/answer/answer-view";
 import { questionNumbers } from "@/components/form/answer/question-card";
 import { MediaScope } from "@/components/form/media/media-context";
 import { isFileAnswer } from "@/dto/file/file";
-import { isDisplayType, splitChoices } from "@/dto/form/form-field";
+import { KEYED_GRID_TYPES, isDisplayType, parseGridKey, parseRankingKey, splitChoices } from "@/dto/form/form-field";
 import { useLocale, useTranslations } from "next-intl";
 import { formatLocale, translated } from "@/i18n/dynamic";
 import { useAuth } from "@/app/_providers/auth-provider";
@@ -210,6 +211,7 @@ export default function SubmissionDetailPage({
                   idx={(numbers.get(field.id) ?? 1) - 1}
                   field={field}
                   answer={detail.answers?.[String(field.id)]}
+                  label={detail.lookup_labels?.[String(field.id)]}
                   points={earned.get(field.id)}
                   pending={pending.has(field.id)}
                   reviewing={reviewing}
@@ -228,6 +230,8 @@ export default function SubmissionDetailPage({
                 />
               )
             )}
+            {/* its review (T2.10.13): the form's reviewers, on someone else's response */}
+            {reviewing && (detail.status === "submitted" || detail.status === "late") && <ReviewPanel submissionId={detail.id} />}
             {canGrade && (
               <GradingForm
                 submissionId={detail.id}
@@ -340,6 +344,7 @@ function FieldReveal({
   idx,
   field,
   answer,
+  label,
   points,
   pending,
   comment,
@@ -349,6 +354,8 @@ function FieldReveal({
   idx: number;
   field: SubmissionDetailField;
   answer: unknown;
+  // a picker's answer, by name (T2.10.10)
+  label?: string;
   // what it earned, when it counts toward the score
   points?: { score: number; max: number };
   // answered, waiting for a grader
@@ -387,10 +394,16 @@ function FieldReveal({
       ) : (
         <div className="text-xs text-muted-foreground flex flex-wrap items-start gap-x-1 gap-y-2">
           <span>{reviewing ? t("theirAnswer") : t("yourAnswer")}</span>
-          <AnswerView type={field.type} config={field.config} options={field.options} answer={answer} />
+          <AnswerView type={field.type} config={field.config} options={field.options} answer={answer} label={label} />
         </div>
       )}
-      {field.right_answer != null && (
+      {field.right_answer != null && KEYED_GRID_TYPES.has(field.type) && (
+        <div className="text-xs text-muted-foreground flex flex-wrap items-start gap-x-1 gap-y-2">
+          <span>{t("correctAnswer")}:</span>
+          <AnswerView type={field.type} config={field.config} options={field.options} answer={parseGridKey(field.right_answer)} />
+        </div>
+      )}
+      {field.right_answer != null && !KEYED_GRID_TYPES.has(field.type) && (
         <p className="text-xs text-muted-foreground">
           {field.type === "text" ? t("referenceAnswer") : t("correctAnswer")}:{" "}
           <bdi className="text-foreground">
@@ -398,8 +411,15 @@ function FieldReveal({
               ? tc(field.right_answer.trim().toLowerCase() === "true" ? "yes" : "no")
               : field.type === "multi_choice"
                 ? splitChoices(field.right_answer, field.options).join(", ")
-                : field.right_answer}
+                : field.type === "ranking"
+                  ? parseRankingKey(field.right_answer).join(" > ")
+                  : field.right_answer}
           </bdi>
+        </p>
+      )}
+      {field.accepted_answers && field.accepted_answers.length > 0 && (
+        <p className="text-xs text-muted-foreground">
+          {t("acceptedAnswers")}: <bdi className="text-foreground">{field.accepted_answers.join(", ")}</bdi>
         </p>
       )}
       {correct != null && (
@@ -440,6 +460,24 @@ function isCorrect(
   // text earns partial credit by similarity (it's in the score), so a
   // right/wrong verdict from exact matching would mislead
   if (field.type === "text") return null;
+  if (field.type === "ranking") {
+    // right only in exactly the key's order (a near miss earns part of the score)
+    const key = parseRankingKey(field.right_answer);
+    const given = Array.isArray(answer) ? answer.map(String) : [];
+    return key.length > 0 && key.length === given.length && key.every((k, i) => given[i] === k);
+  }
+  if (KEYED_GRID_TYPES.has(field.type)) {
+    // right only when every keyed row is (each row earns its share in the score)
+    const key = parseGridKey(field.right_answer);
+    const given = answer && typeof answer === "object" && !Array.isArray(answer) ? (answer as Record<string, unknown>) : {};
+    const same = (a: unknown, b: unknown) => {
+      const set = (v: unknown) => new Set(Array.isArray(v) ? v.map(String) : typeof v === "string" ? [v] : []);
+      const x = set(a);
+      const y = set(b);
+      return x.size === y.size && [...x].every((v) => y.has(v));
+    };
+    return Object.keys(key).length > 0 && Object.entries(key).every(([row, want]) => same(given[row], want));
+  }
   if (field.type === "multi_choice") {
     const expected = new Set(splitChoices(field.right_answer, field.options));
     const got = new Set(

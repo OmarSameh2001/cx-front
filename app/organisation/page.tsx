@@ -12,6 +12,9 @@ import { HttpError } from "@/services/http";
 import { useTranslations } from "next-intl";
 import { useAuth } from "@/app/_providers/auth-provider";
 import { SignInSettingsPanel } from "@/components/auth/sign-in-settings";
+import LookupListsPanel from "@/components/organisation/lookup-lists-panel";
+import CustomDomainsPanel from "@/components/organisation/custom-domains-panel";
+import KiosksPanel from "@/components/organisation/kiosks-panel";
 import { PermissionGate } from "@/components/protection/authorization";
 import LogoUpload from "@/components/file/logo-upload";
 import {
@@ -23,10 +26,12 @@ import {
   showLoadingError,
 } from "@/utils/toaster/toaster";
 import type {
+  OrganisationBranding,
   OrganisationCreate,
   OrganisationSummary,
   OrganisationUpdate,
 } from "@/dto/organisation/organisation";
+import { ColorSetting } from "@/components/form/theme-editor";
 import { UNIT_TYPES, type UnitCreate, type UnitSummary, type UnitUpdate } from "@/dto/unit/unit";
 
 const orgService = new OrganisationService();
@@ -190,7 +195,11 @@ export default function OrganisationPage() {
     // the list has no logo: load it for the upload preview
     orgService
       .getById(id)
-      .then((org) => setEditOrgLogo(org.logo_thumb ?? org.logo))
+      .then((org) => {
+        setEditOrgLogo(org.logo_thumb ?? org.logo);
+        // what was changed meanwhile wins
+        setEditOrgForm((prev) => ({ branding: org.branding ?? {}, ...prev }));
+      })
       .catch(() => {});
   }
 
@@ -356,6 +365,15 @@ export default function OrganisationPage() {
     <div className="flex-1 min-w-0 min-h-screen p-6 flex flex-col gap-6">
       {/* the caller's own organisation: who may sign in with Google, Microsoft... */}
       {(isAdmin || user?.is_platform_admin) && <SignInSettingsPanel />}
+
+      {/* answer lists for picker questions (T2.10.10); shown to those who may read them */}
+      <LookupListsPanel />
+
+      {/* the organisation's own domains for public form links (T2.10.17); admins only */}
+      <CustomDomainsPanel />
+
+      {/* kiosk tablets at branches (T2.10.18); shown to those who may read them */}
+      <KiosksPanel />
 
       {/* Organisations table */}
       <Table
@@ -541,6 +559,14 @@ export default function OrganisationPage() {
                 />
               )
             }
+            branding={
+              editOrgId !== null && (
+                <BrandColours
+                  value={(editOrgForm as OrganisationUpdate).branding ?? {}}
+                  onChange={(branding) => setEditOrgForm((prev) => ({ ...prev, branding }))}
+                />
+              )
+            }
           />
           {editOrgId !== null && (
             <div className="mt-4">
@@ -709,6 +735,38 @@ function UnitTreeNode({
   );
 }
 
+// ─── Brand colours (T2.10.16) ───────────────────────────────────────────────
+
+// The colours respondents see on the organisation's forms, with its logo and
+// name; a form's own colours win over them.
+function BrandColours({
+  value,
+  onChange,
+}: {
+  value: OrganisationBranding;
+  onChange: (value: OrganisationBranding) => void;
+}) {
+  const t = useTranslations("organisation.fields");
+  return (
+    <fieldset className="flex flex-col gap-2">
+      <legend className="text-xs font-medium text-muted-foreground mb-1">{t("brandColours")}</legend>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <ColorSetting
+          label={t("brandPrimary")}
+          value={value.primary_color}
+          onChange={(c) => onChange({ ...value, primary_color: c })}
+        />
+        <ColorSetting
+          label={t("brandBackground")}
+          value={value.background_color}
+          onChange={(c) => onChange({ ...value, background_color: c })}
+        />
+      </div>
+      <p className="text-xs text-muted-foreground">{t("brandHint")}</p>
+    </fieldset>
+  );
+}
+
 // ─── Org form ────────────────────────────────────────────────────────────────
 
 function OrgForm({
@@ -719,6 +777,7 @@ function OrgForm({
   submitting,
   submitLabel,
   logo,
+  branding,
 }: {
   values: OrganisationCreate | OrganisationUpdate;
   onChange: (v: any) => void;
@@ -728,6 +787,8 @@ function OrgForm({
   submitLabel: string;
   // the logo upload, when editing an existing organisation
   logo?: React.ReactNode;
+  // the colours its forms take (T2.10.16), likewise
+  branding?: React.ReactNode;
 }) {
   const t = useTranslations("organisation.fields");
   const v = values as Record<string, any>;
@@ -743,6 +804,7 @@ function OrgForm({
             {logo}
           </Field>
         )}
+        {branding && <div className="sm:col-span-2">{branding}</div>}
         <Field label={t("name")} className="sm:col-span-2">
           <input
             type="text"

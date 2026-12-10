@@ -26,6 +26,9 @@ export type FieldType =
   | "slider"
   | "image_choice"
   | "time"
+  // E2.10
+  | "ranking"
+  | "lookup"
   // display blocks: shown to respondents, never answered
   | "heading"
   | "paragraph"
@@ -75,7 +78,7 @@ export interface FormField {
 
 // The type menu's groups, in order. Labels are builder.fieldType.<type>.
 export const FIELD_TYPE_GROUPS: { key: "choice" | "rating" | "text" | "number" | "grid" | "other" | "display"; types: FieldType[] }[] = [
-  { key: "choice", types: ["single_choice", "multi_choice", "dropdown", "boolean", "image_choice"] },
+  { key: "choice", types: ["single_choice", "multi_choice", "dropdown", "boolean", "image_choice", "ranking", "lookup"] },
   { key: "rating", types: ["scale", "rating", "nps", "slider"] },
   { key: "grid", types: ["likert", "choice_grid", "checkbox_grid"] },
   { key: "text", types: ["text", "long_text", "email", "phone_number"] },
@@ -107,9 +110,28 @@ export function createField(order: number, type: FieldType = "single_choice", de
 // The backend rejects choice questions with fewer than two options.
 export const MIN_CHOICE_OPTIONS = 2;
 
-// answered by picking one or more of `options`
+// answered from `options`: picking one or more, or putting them in order
 export function isChoiceType(type: FieldType): boolean {
-  return type === "single_choice" || type === "multi_choice" || type === "dropdown" || type === "image_choice";
+  return (
+    type === "single_choice" || type === "multi_choice" || type === "dropdown" || type === "image_choice" || type === "ranking"
+  );
+}
+
+/** A ranking's answer key, the options in their right order (JSON in right_answer). */
+export function parseRankingKey(value: string | null | undefined): string[] {
+  if (!value) return [];
+  try {
+    const key = JSON.parse(value);
+    return Array.isArray(key) && key.every((k) => typeof k === "string") ? key : [];
+  } catch {
+    return [];
+  }
+}
+
+/** How many options a ranking puts in order: its top N, or all of them. */
+export function rankedCount(options: string[] | null | undefined, config: QuestionConfig | null | undefined): number {
+  const all = options?.length ?? 0;
+  return config?.top_n ? Math.min(config.top_n, all) : all;
 }
 
 export function hasTooFewOptions(field: Pick<FormField, "type" | "options">): boolean {
@@ -153,19 +175,66 @@ export function splitChoices(value: string, options: string[] | null | undefined
   return out;
 }
 
+// grids whose rows can each have a correct column (T2.10.5)
+export const KEYED_GRID_TYPES: ReadonlySet<string> = new Set(["choice_grid", "checkbox_grid"]);
+
+export type GridKey = Record<string, string | string[]>;
+
+/** A grid's answer key, stored as JSON in right_answer; {} when there's none. */
+export function parseGridKey(value: string | null | undefined): GridKey {
+  if (!value) return {};
+  try {
+    const key = JSON.parse(value);
+    return key && typeof key === "object" && !Array.isArray(key) ? (key as GridKey) : {};
+  } catch {
+    return {};
+  }
+}
+
+/** The key as the backend stores it: the grid's rows in order, its own columns only. */
+export function gridKeyText(
+  key: GridKey,
+  rows: string[] | undefined,
+  columns: string[] | undefined,
+  multiple: boolean
+): string | undefined {
+  const cols = new Set(columns ?? []);
+  const out: GridKey = {};
+  for (const row of rows ?? []) {
+    const answer = key[row];
+    if (multiple) {
+      const picked = (Array.isArray(answer) ? answer : typeof answer === "string" ? [answer] : []).filter((c) => cols.has(c));
+      if (picked.length) out[row] = Array.from(new Set(picked));
+    } else if (typeof answer === "string" && cols.has(answer)) {
+      out[row] = answer;
+    }
+  }
+  return Object.keys(out).length ? JSON.stringify(out) : undefined;
+}
+
 /**
  * The correct answer if the backend would still accept it for this type and
  * these options, otherwise undefined. Choice answers are stored as option text
  * (a comma-joined list for multiple choice), so option edits can invalidate
- * them; a text question's is a free-text reference answer.
+ * them; a text question's is a free-text reference answer; a grid's is JSON
+ * of row: column(s), checked against `config`'s rows and columns.
  */
 export function validRightAnswer(
   type: FieldType,
   options: string[] | undefined,
-  value: string | null | undefined
+  value: string | null | undefined,
+  config?: QuestionConfig | null
 ): string | undefined {
   if (!value) return undefined;
   const opts = options ?? [];
+  if (KEYED_GRID_TYPES.has(type)) {
+    return gridKeyText(parseGridKey(value), config?.rows, config?.columns, type === "checkbox_grid");
+  }
+  if (type === "ranking") {
+    const key = parseRankingKey(value);
+    const fits = key.length === rankedCount(opts, config) && new Set(key).size === key.length && key.every((k) => opts.includes(k));
+    return fits && key.length ? JSON.stringify(key) : undefined;
+  }
   switch (type) {
     case "single_choice":
     case "dropdown":
@@ -186,12 +255,16 @@ export function validRightAnswer(
 
 /** Correct answer after option text `from` became `to`; empty `to` drops it. */
 export function renameInRightAnswer(
-  field: Pick<FormField, "type" | "right_answer">,
+  field: Pick<FormField, "type" | "right_answer" | "config">,
   from: string,
   to: string,
   nextOptions: string[]
 ): string | undefined {
   const value = field.right_answer;
+  if (field.type === "ranking" && value && !nextOptions.includes(from)) {
+    const renamed = parseRankingKey(value).map((k) => (k === from ? to : k));
+    return validRightAnswer(field.type, nextOptions, JSON.stringify(renamed), field.config);
+  }
   // another option still carries the old text, so the answer still points at it
   if (!value || nextOptions.includes(from)) return validRightAnswer(field.type, nextOptions, value);
   const renamed =
@@ -258,6 +331,7 @@ export function withDefaultsForType(field: FormField, type: FieldType, defaults:
     case "multi_choice":
     case "dropdown":
     case "image_choice":
+    case "ranking":
       options = withMinOptions(field.options, defaults.option);
       break;
     case "scale":
@@ -277,8 +351,8 @@ export function withDefaultsForType(field: FormField, type: FieldType, defaults:
     type,
     options,
     config,
-    right_answer: validRightAnswer(type, options, field.right_answer),
-    // points are per answer of one type
+    right_answer: validRightAnswer(type, options, field.right_answer, config),
+    // points (and a short answer's accepted answers) are per answer of one type
     scoring: type === field.type ? field.scoring : null,
     tags: display ? null : tagsForType(field, type, config),
     ...(display ? { is_required: false, score_weight: 0, branching: undefined } : {}),

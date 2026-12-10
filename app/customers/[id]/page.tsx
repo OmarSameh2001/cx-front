@@ -10,6 +10,7 @@ import { CustomerFormDialog } from "@/components/customer/customer-form";
 import type { CustomerAssignment, CustomerRead } from "@/dto/customer/customer";
 import type { SubmissionRead } from "@/dto/submission/submission";
 import { CustomerService, inviteLink } from "@/services/customer/customer";
+import { usePublicOrigin } from "@/utils/form/use-public-origin";
 import { HttpError } from "@/services/http";
 import { showErrorToast, showSuccessToast } from "@/utils/toaster/toaster";
 
@@ -27,6 +28,7 @@ export default function CustomerPage({ params }: { params: Promise<{ id: string 
   const customerId = Number(id);
   const t = useTranslations("customers");
   const tc = useTranslations("common");
+  const publicOrigin = usePublicOrigin();
   const [customer, setCustomer] = useState<CustomerRead | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   // the page of responses shown, with the page it is for (loading until they match)
@@ -78,7 +80,7 @@ export default function CustomerPage({ params }: { params: Promise<{ id: string 
   }, [customerId]);
 
   async function copy(a: CustomerAssignment) {
-    const link = inviteLink(a);
+    const link = inviteLink(a, publicOrigin);
     if (!link) return;
     try {
       await navigator.clipboard.writeText(link);

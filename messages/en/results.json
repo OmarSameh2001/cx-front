@@ -64,5 +64,10 @@
       "dates": "The first date is after the last one.",
       "scores": "The lowest score is above the highest one."
     }
-  }
+  },
+  "other": "Other",
+  "otherAnswers": "\"Other\" answers",
+  "rankOption": "Option",
+  "rankAverage": "Average place",
+  "rankFirst": "Ranked first"
 }

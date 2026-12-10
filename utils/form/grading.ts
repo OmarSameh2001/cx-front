@@ -8,7 +8,9 @@ export const DEFAULT_SECTION_WEIGHT = 1;
 
 // How the backend grades each type (cx-api modules/submissions/service.py
 // grade_kind): against an answer key, by the answer's points, or by a grader.
-const KEY_TYPES = new Set<string>(["single_choice", "multi_choice", "boolean", "dropdown", "text"]);
+const KEY_TYPES = new Set<string>([
+  "single_choice", "multi_choice", "boolean", "dropdown", "text", "choice_grid", "checkbox_grid", "ranking",
+]);
 export const POINT_TYPES = new Set<string>(["scale", "rating", "nps", "likert"]);
 // a short answer without a reference answer is graded by hand too
 const MANUAL_TYPES = new Set<string>(["long_text", "file"]);
@@ -21,8 +23,15 @@ export function hasAnswerKey(type: string): boolean {
   return KEY_TYPES.has(type);
 }
 
-export function isGradedByHand(type: string, rightAnswer?: string | null): boolean {
-  return MANUAL_TYPES.has(type) || (type === "text" && !rightAnswer?.trim());
+export function isGradedByHand(type: string, rightAnswer?: string | null, accepted?: string[] | null): boolean {
+  return MANUAL_TYPES.has(type) || (type === "text" && !rightAnswer?.trim() && !accepted?.length);
+}
+
+// what a short answer's scoring holds: its accepted answers (T2.10.5)
+function acceptedThatFit(f: FormField): FormField["scoring"] {
+  const accepted = (f.scoring?.accepted ?? []).map((a) => a.trim()).filter(Boolean);
+  if (!accepted.length) return null;
+  return accepted.length === f.scoring?.accepted?.length && !f.scoring?.points ? f.scoring : { accepted };
 }
 
 /** Exams always are; a questionnaire when its "scored" switch is on (T2.4.1). */
@@ -85,9 +94,9 @@ export function cleanGrading(
   let changed = false;
 
   const nextFields = fields.map((f) => {
-    const right_answer = scored ? validRightAnswer(f.type, f.options, f.right_answer) : undefined;
+    const right_answer = scored ? validRightAnswer(f.type, f.options, f.right_answer, f.config) : undefined;
     const score_weight = scored ? f.score_weight : 0;
-    const scoring = scored && POINT_TYPES.has(f.type) ? pointsThatFit(f) : null;
+    const scoring = !scored ? null : POINT_TYPES.has(f.type) ? pointsThatFit(f) : f.type === "text" ? acceptedThatFit(f) : null;
     if (right_answer === f.right_answer && score_weight === f.score_weight && scoring === (f.scoring ?? null)) return f;
     // points dropping off a type that never had them isn't worth a notice
     if (right_answer !== f.right_answer || score_weight !== f.score_weight || f.scoring) changed = true;

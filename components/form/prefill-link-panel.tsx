@@ -11,6 +11,7 @@ import { LookupService } from "@/services/lookup/lookup";
 import QrCode from "@/components/qr-code";
 import { EmployeePicker, type PickedEmployee } from "@/components/employee-picker";
 import { showErrorToast, showSuccessToast } from "@/utils/toaster/toaster";
+import { usePublicOrigin } from "@/utils/form/use-public-origin";
 
 const formService = new FormService();
 const lookupService = new LookupService();
@@ -25,6 +26,7 @@ const inputClass =
 export default function PrefillLinkPanel({ form }: { form: FormRead }) {
   const t = useTranslations("builder.prefill");
   const fields = form.settings?.hidden_fields ?? [];
+  const publicOrigin = usePublicOrigin();
   const [open, setOpen] = useState(false);
   const [values, setValues] = useState<Record<string, string>>({});
   const [days, setDays] = useState("");
@@ -63,7 +65,7 @@ export default function PrefillLinkPanel({ form }: { form: FormRead }) {
         subject_unit_id: unitId,
       });
       const base = form.public_token
-        ? `${window.location.origin}/public/form/${encodeURIComponent(form.public_token)}`
+        ? `${publicOrigin ?? window.location.origin}/public/form/${encodeURIComponent(form.public_token)}`
         : `${window.location.origin}/exam/${form.id}`;
       setLink(`${base}?prefill=${encodeURIComponent(res.token)}`);
       showSuccessToast(t("created"));

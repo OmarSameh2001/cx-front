@@ -42,7 +42,8 @@ export interface LogicField {
   section_id?: number | null;
   visible_if?: Rule | null;
   branching?: Record<string, SectionTarget> | null;
-  config?: { rows?: unknown } | null;
+  options?: string[] | null;
+  config?: { rows?: unknown; allow_other?: unknown } | null;
 }
 
 export interface Path {
@@ -64,8 +65,12 @@ const GRID_TYPES = new Set(["likert", "choice_grid", "checkbox_grid"]);
 const NUMBER_TYPES = new Set(["number", "currency", "slider", "scale", "nps", "rating"]);
 const TEXT_TYPES = new Set([
   "text", "long_text", "email", "phone_number", "date", "time", "single_choice", "dropdown",
+  // a picker's answer is its item's code (T2.10.10)
+  "lookup",
 ]);
 export const NOT_APPLICABLE = "na";
+// how rules read an "Other" answer's own text (T2.10.2)
+export const OTHER = "__other__";
 
 const own = (o: object, k: string) => Object.hasOwn(o, k);
 
@@ -102,15 +107,33 @@ function gridRows(field: LogicField): string[] {
  * scales and ratings as numbers ("na" for a scale's N/A); a grid as
  * {row index: column(s)}; a file as true.
  */
+/** For a question with an "Other" choice: its own text reads as OTHER. */
+function otherReader(field: LogicField): ((v: string) => string) | null {
+  if (field.type !== "single_choice" && field.type !== "multi_choice") return null;
+  if (!field.config?.allow_other) return null;
+  const options = new Set((field.options ?? []).filter((o) => typeof o === "string"));
+  return (v) => (options.has(v) ? v : OTHER);
+}
+
 export function answerValue(field: LogicField, raw: unknown): unknown {
   const type = field.type;
   if (DISPLAY_TYPES.has(type) || isEmpty(raw)) return null;
-  if (TEXT_TYPES.has(type)) return typeof raw === "string" ? raw : null;
+  const other = otherReader(field);
+  if (TEXT_TYPES.has(type)) {
+    if (typeof raw !== "string") return null;
+    return other ? other(raw) : raw;
+  }
+  if (type === "ranking") {
+    // the options in order: q.<key>.0 is the one ranked first (T2.10.9)
+    const ranked = Array.isArray(raw) ? raw.filter((v): v is string => typeof v === "string") : [];
+    return ranked.length > 0 ? ranked : null;
+  }
   if (type === "multi_choice" || type === "image_choice") {
-    if (typeof raw === "string") return type === "image_choice" ? raw : [raw];
+    if (typeof raw === "string") return type === "image_choice" ? raw : [other ? other(raw) : raw];
     if (Array.isArray(raw)) {
       const chosen = raw.filter((v): v is string => typeof v === "string");
-      return chosen.length > 0 ? chosen : null;
+      const read = other ? chosen.map(other) : chosen;
+      return read.length > 0 ? read : null;
     }
     return null;
   }
@@ -141,8 +164,12 @@ export function answerValue(field: LogicField, raw: unknown): unknown {
     return Object.keys(out).length > 0 ? out : null;
   }
   if (type === "file") {
-    return typeof raw === "object" && raw !== null && !Array.isArray(raw) &&
-      own(raw, "file_id") && (raw as Record<string, unknown>).file_id != null
+    // one file, or several (T2.10.6)
+    const items = Array.isArray(raw) ? raw : [raw];
+    return items.some(
+      (v) => typeof v === "object" && v !== null && !Array.isArray(v) &&
+        own(v, "file_id") && (v as Record<string, unknown>).file_id != null
+    )
       ? true
       : null;
   }

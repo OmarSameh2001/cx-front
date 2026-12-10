@@ -12,7 +12,7 @@ interface Props {
   onChange: (theme: FormTheme | null) => void;
 }
 
-function ColorSetting({
+export function ColorSetting({
   label,
   value,
   onChange,

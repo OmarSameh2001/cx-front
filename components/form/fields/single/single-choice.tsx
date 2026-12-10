@@ -80,7 +80,7 @@ export default function SingleChoice({
     onChange({
       options: next,
       branching: dropBranchKey(field.branching, options[index], next),
-      right_answer: validRightAnswer(field.type, next, field.right_answer),
+      right_answer: validRightAnswer(field.type, next, field.right_answer, field.config),
       ...(images.length > index ? { config: imagesWith(images.filter((_, i) => i !== index)) } : {}),
     });
   };

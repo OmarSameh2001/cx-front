@@ -24,7 +24,7 @@ import {
   type Source,
   type ValueKind,
 } from "@/utils/form/conditions";
-import { NOT_APPLICABLE } from "@/utils/form/logic";
+import { NOT_APPLICABLE, OTHER } from "@/utils/form/logic";
 import { useLogicScope } from "./logic-context";
 
 // The condition builder (T2.3.3): groups of conditions joined by AND / OR.
@@ -379,7 +379,7 @@ function ValueInput({
               onChange={(e) => onChange(e.target.checked ? [...chosen, o] : chosen.filter((c) => c !== o))}
               className="accent-primary"
             />
-            <span className="break-words">{options.includes(o) ? o : t("removedOption", { value: o })}</span>
+            <span className="break-words">{o === OTHER ? t("otherOption") : options.includes(o) ? o : t("removedOption", { value: o })}</span>
           </label>
         ))}
       </div>
@@ -430,7 +430,7 @@ function ValueInput({
         )}
         {options.map((o) => (
           <option key={o} value={o}>
-            {o}
+            {o === OTHER ? t("otherOption") : o}
           </option>
         ))}
       </select>

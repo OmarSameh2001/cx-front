@@ -70,6 +70,8 @@ export interface QuestionScoring {
   reverse?: boolean;
   // Likert statements scored the other way round, by row label
   reverse_rows?: string[];
+  // short answers: right when the answer is one of these, as written (T2.10.5)
+  accepted?: string[];
 }
 
 // How a question that earned nothing counts: as 0 out of its weight, or not at all
@@ -162,6 +164,8 @@ export interface FormBehaviour {
   shuffle_questions?: boolean;
   shuffle_options?: boolean;
   show_progress?: boolean;
+  // one question per screen (T2.10.12)
+  layout?: "classic" | "one_per_screen";
   // the public page's language and direction (T2.8.1); auto: the respondent's own
   language?: "auto" | import("@/i18n/locales").Locale;
   edit_window_minutes?: number | null;
@@ -290,6 +294,8 @@ export interface FormRead {
   current_version?: { id: number; number: number; published_at: string } | null;
   // the draft differs from the version respondents get
   has_unpublished_changes?: boolean;
+  // a fingerprint of the draft, sent back as If-Match when saving (T2.10.11)
+  draft_etag?: string | null;
   // links to the pictures the draft and the theme use, by file id
   media?: MediaLinks;
 }

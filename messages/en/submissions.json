@@ -11,7 +11,8 @@
     "submitted": "Submitted",
     "formNumber": "Form #",
     "about": "About",
-    "form": "Form"
+    "form": "Form",
+    "review": "Review"
   },
   "allStatuses": "All statuses",
   "status": {
@@ -91,5 +92,38 @@
   "timeTaken": "Time taken: {time}",
   "respondent": "Respondent: {name}",
   "customerRecord": "Customer's record",
-  "theirAnswer": "Answer:"
+  "theirAnswer": "Answer:",
+  "otherAnswer": "Other: {text}",
+  "acceptedAnswers": "Accepted answers",
+  "review": {
+    "any": "Any review",
+    "none": "Not reviewed",
+    "in_review": "In review",
+    "approved": "Approved",
+    "rejected": "Rejected",
+    "overdue": "Overdue",
+    "title": "Review",
+    "status": {
+      "none": "Not reviewed",
+      "in_review": "In review",
+      "approved": "Approved",
+      "rejected": "Rejected"
+    },
+    "dueOn": "Due {date}",
+    "reasonLabel": "Reason:",
+    "assignee": "Reviewed by",
+    "assigneePlaceholder": "Pick a person",
+    "due": "Due by",
+    "saveDetails": "Save who and when",
+    "saving": "Saving…",
+    "saved": "Review saved.",
+    "failed": "Couldn't save the review.",
+    "reasonNeeded": "Say why it's rejected first.",
+    "reasonForReject": "Reason (needed to reject)",
+    "reasonForReopen": "Reason (optional)",
+    "start": "Start review",
+    "approve": "Approve",
+    "reject": "Reject",
+    "reopen": "Reopen"
+  }
 }

@@ -7,6 +7,7 @@ import { ChevronDown, Copy, Loader2, Mail, Trash2, UserStar } from "lucide-react
 import type { FormRead } from "@/dto/form/form";
 import type { CustomerAssignment, CustomerSummary } from "@/dto/customer/customer";
 import { CustomerService, inviteLink } from "@/services/customer/customer";
+import { usePublicOrigin } from "@/utils/form/use-public-origin";
 import { HttpError } from "@/services/http";
 import { formatLocale } from "@/i18n/dynamic";
 import { LoadingLabel } from "@/components/loading/loading-label";
@@ -32,6 +33,7 @@ const inputClass =
 export default function CustomerAssignmentsPanel({ form }: { form: FormRead }) {
   const t = useTranslations("builder.customers");
   const tc = useTranslations("common");
+  const publicOrigin = usePublicOrigin();
   const locale = useLocale();
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -150,7 +152,7 @@ export default function CustomerAssignmentsPanel({ form }: { form: FormRead }) {
   }
 
   async function copy(a: CustomerAssignment) {
-    const link = inviteLink(a);
+    const link = inviteLink(a, publicOrigin);
     if (!link) return;
     try {
       await navigator.clipboard.writeText(link);

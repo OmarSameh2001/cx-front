@@ -102,7 +102,9 @@
     "heading": "Heading",
     "paragraph": "Text",
     "image": "Image",
-    "video": "Video"
+    "video": "Video",
+    "ranking": "Ranking",
+    "lookup": "Pick from a list"
   },
   "correctAnswer": "Correct answer",
   "correctAnswers": "Correct answers (all of them)",
@@ -327,7 +329,8 @@
       "off": "Not asked",
       "optional": "Optional",
       "required": "Required"
-    }
+    },
+    "onePerScreen": "One question per screen"
   },
   "prefill": {
     "title": "Prefilled link",
@@ -413,7 +416,8 @@
     "routeGoTo": "Then go to",
     "addRoute": "Add route",
     "removeRoute": "Remove route",
-    "invalidRemoved": "Some conditions or routes no longer fit the form and were removed before saving."
+    "invalidRemoved": "Some conditions or routes no longer fit the form and were removed before saving.",
+    "otherOption": "Other (own answer)"
   },
   "gradedByHand": "Graded by hand: a reviewer gives it points on the response.",
   "scoringEditor": {
@@ -605,5 +609,148 @@
       "next_section_id": "next section",
       "routes": "routes"
     }
+  },
+  "allowOther": "Add \"Other\"",
+  "shuffleOptions": "Shuffle option order",
+  "minSelected": "Pick at least",
+  "maxSelected": "Pick at most",
+  "shuffleRows": "Shuffle row order",
+  "onePerColumn": "One response per column",
+  "maxFiles": "Most files",
+  "includeYear": "Include year",
+  "includeTime": "Include time",
+  "timeMode": "Answer",
+  "timeOfDay": "Time of day",
+  "duration": "Duration (hours, minutes, seconds)",
+  "ratingIcon": "Icon",
+  "ratingIcons": {
+    "star": "Star",
+    "heart": "Heart",
+    "thumb": "Thumbs up"
+  },
+  "gridKey": "Correct answer for each row",
+  "gridKeyHint": "Each row with a correct answer counts the same. Leave a row empty to skip it.",
+  "acceptedAnswers": "Accepted answers",
+  "acceptedPlaceholder": "Add an answer",
+  "addAccepted": "Add",
+  "removeAccepted": "Remove {answer}",
+  "acceptedHint": "Marked right when the answer is one of these, ignoring case, spaces and Arabic spelling. Without any, the reference answer below grades by meaning.",
+  "validation": {
+    "label": "Response validation",
+    "none": "None",
+    "rule": "Rule",
+    "value": "Value",
+    "from": "From",
+    "to": "To",
+    "pattern": "Pattern",
+    "message": "Error message",
+    "messagePlaceholder": "Shown when the answer doesn't pass (optional)",
+    "kind": {
+      "number": "Number",
+      "text": "Text",
+      "length": "Length",
+      "regex": "Regular expression"
+    },
+    "op": {
+      "number": {
+        "gt": "Greater than",
+        "gte": "Greater than or equal to",
+        "lt": "Less than",
+        "lte": "Less than or equal to",
+        "eq": "Equal to",
+        "ne": "Not equal to",
+        "between": "Between",
+        "not_between": "Not between",
+        "is_number": "Is a number",
+        "whole": "Whole number"
+      },
+      "text": {
+        "contains": "Contains",
+        "not_contains": "Doesn't contain",
+        "email": "Email",
+        "url": "URL"
+      },
+      "length": {
+        "min": "Minimum characters",
+        "max": "Maximum characters"
+      },
+      "regex": {
+        "contains": "Contains",
+        "not_contains": "Doesn't contain",
+        "matches": "Matches",
+        "not_matches": "Doesn't match"
+      }
+    }
+  },
+  "rankHowMany": "Put in order",
+  "rankAll": "All the options",
+  "rankTop": "The first {count}",
+  "rankingKey": "Correct order",
+  "rankingKeyHint": "Closer orders earn part of the points; with the first few only, each right place earns its share.",
+  "autosave": {
+    "saved": "All changes saved",
+    "unsaved": "Unsaved changes",
+    "failed": "Couldn't save.",
+    "retry": "Try again",
+    "conflict": "Changed in another tab: reload before saving.",
+    "conflictTitle": "This form changed",
+    "reload": "Reload",
+    "undo": "Undo (Ctrl+Z)",
+    "redo": "Redo (Ctrl+Y)",
+    "restoreTitle": "Unsaved form found",
+    "restore": "Restore it",
+    "discard": "Start over",
+    "restoreMessage": "You were building a form here and it wasn't created. Pick up where you left off?"
+  },
+  "review": {
+    "title": "Check the questions with AI",
+    "hint": "AI reads the questions and points out wording that could bias or confuse answers. It never changes the form, and only the questions are sent, never anybody's answers.",
+    "run": "Review questions",
+    "again": "Review again",
+    "running": "Reviewing…",
+    "none": "No problems found.",
+    "found": "{count, plural, one {# problem found} other {# problems found}}",
+    "suggestion": "Try:",
+    "failed": "Couldn't review the questions.",
+    "firstOnly": "Only the first {count} questions were reviewed.",
+    "severity": {
+      "high": "Important",
+      "medium": "Worth fixing",
+      "low": "Polish"
+    },
+    "kind": {
+      "leading": "Leading",
+      "loaded": "Assumes something",
+      "double_barrelled": "Asks two things",
+      "duplicate": "Duplicate",
+      "ambiguous": "Unclear",
+      "absolute": "Always/never",
+      "negative": "Negative wording",
+      "reading_level": "Hard to read",
+      "options": "Options",
+      "translation": "Translation"
+    }
+  },
+  "moveUp": "Move question up",
+  "moveDown": "Move question down",
+  "moveSectionUp": "Move section up",
+  "moveSectionDown": "Move section down",
+  "lookup": {
+    "source": "Pick from",
+    "sources": {
+      "country": "Countries",
+      "city": "Cities",
+      "branch": "Our branches",
+      "list": "One of our answer lists"
+    },
+    "citiesOf": "Cities of",
+    "anyCountry": "Any country",
+    "countryPickedIn": "The country picked in \"{question}\"",
+    "list": "Answer list",
+    "pickList": "Choose a list…",
+    "listsDenied": "You can't see the answer lists. Ask an admin to add one under Organisation.",
+    "noLists": "There are no answer lists yet: add one under Organisation.",
+    "setsSubject": "Count the response under the branch picked",
+    "preview": "Search and pick an answer"
   }
 }

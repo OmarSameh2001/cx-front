@@ -1,12 +1,15 @@
 "use client";
 
-import { Star } from "lucide-react";
 import type { FormFieldRead } from "@/dto/form/form";
-import { splitChoices } from "@/dto/form/form-field";
+import { rankedCount, splitChoices } from "@/dto/form/form-field";
 import { NOT_APPLICABLE, pointRange, type QuestionConfig } from "@/dto/form/question-config";
 import { useMedia } from "@/components/form/media/media-context";
 import { plainDigits } from "@/utils/form/digits";
 import FileAnswerInput from "./file-answer-input";
+import { ChoiceAnswer, DateAnswer, DurationAnswer, FilesAnswer } from "./more-answers";
+import RankingList from "./ranking-list";
+import LookupAnswer from "./lookup-answer";
+import { ratingIcon } from "@/components/form/rating-icon";
 import { useTranslations } from "next-intl";
 
 interface Props {
@@ -191,10 +194,16 @@ function Grid({
   disabled?: boolean;
   naming?: Naming;
 }) {
-  const rows = field.config?.rows ?? [];
+  // shuffled rows come as row_order, for showing only
+  const rows = field.config?.row_order ?? field.config?.rows ?? [];
   const columns = field.config?.columns ?? [];
   const multiple = field.type === "checkbox_grid";
   const answers = value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+  // one response per column: a column another row took can't be picked here
+  const takenBy = new Map<string, string>();
+  if (field.config?.one_per_column) {
+    for (const row of rows) for (const c of asList(answers[row], columns)) takenBy.set(c, row);
+  }
 
   const pick = (row: string, column: string) => {
     if (disabled) return;
@@ -239,7 +248,7 @@ function Grid({
                         name={`field-${field.id}-${row}`}
                         checked={picked.includes(c)}
                         onChange={() => pick(row, c)}
-                        disabled={disabled}
+                        disabled={disabled || (takenBy.has(c) && takenBy.get(c) !== row)}
                         aria-label={`${row}: ${c}`}
                         className={boxCls}
                       />
@@ -269,6 +278,14 @@ export default function AnswerField({ field, value, onChange, disabled, labelId,
 
   switch (field.type) {
     case "single_choice":
+    case "multi_choice":
+      if (field.type === "multi_choice" || config.allow_other) {
+        // with "Other", or checkboxes with how many to pick (T2.10.2, T2.10.3)
+        return (
+          <ChoiceAnswer field={field} value={value} onChange={onChange} disabled={disabled} naming={naming} optionImage={optionImage} />
+        );
+      }
+    // falls through: a plain single choice is a radio list like yes/no
     case "boolean": {
       const options =
         field.type === "boolean" ? ["true", "false"] : field.options ?? [];
@@ -295,40 +312,6 @@ export default function AnswerField({ field, value, onChange, disabled, labelId,
                 <img src={optionImage(i)!} alt="" className="h-12 w-12 rounded-md object-cover border border-border" />
               )}
               {labels[opt] ?? opt}
-            </label>
-          ))}
-        </div>
-      );
-    }
-    case "multi_choice": {
-      const options = field.options ?? [];
-      const selected = asList(value, options);
-      const toggle = (opt: string) => {
-        if (disabled) return;
-        const has = selected.includes(opt);
-        const next = has
-          ? selected.filter((s) => s !== opt)
-          : [...selected, opt];
-        onChange(next);
-      };
-      return (
-        <div role="group" className="flex flex-col gap-2" {...naming}>
-          {options.map((opt, i) => (
-            <label
-              key={opt}
-              className={optionCls}
-            >
-              <input
-                type="checkbox"
-                checked={selected.includes(opt)}
-                onChange={() => toggle(opt)}
-                disabled={disabled}
-                className={boxCls}
-              />
-              {optionImage(i) && (
-                <img src={optionImage(i)!} alt="" className="h-12 w-12 rounded-md object-cover border border-border" />
-              )}
-              {opt}
             </label>
           ))}
         </div>
@@ -430,6 +413,9 @@ export default function AnswerField({ field, value, onChange, disabled, labelId,
         />
       );
     case "date":
+      if (config.include_year === false || config.include_time) {
+        return <DateAnswer field={field} value={value} onChange={onChange} disabled={disabled} naming={naming} />;
+      }
       return (
         <input
           type="date"
@@ -441,6 +427,9 @@ export default function AnswerField({ field, value, onChange, disabled, labelId,
         />
       );
     case "time":
+      if (config.mode === "duration") {
+        return <DurationAnswer field={field} value={value} onChange={onChange} disabled={disabled} naming={naming} />;
+      }
       return (
         <input
           type="time"
@@ -565,6 +554,7 @@ export default function AnswerField({ field, value, onChange, disabled, labelId,
     case "rating": {
       const [, levels] = pointRange("rating", config);
       const current = asNumber(value) ?? 0;
+      const Icon = ratingIcon(config.icon);
       return (
         <div role="radiogroup" className="flex items-center gap-1 flex-wrap" {...naming}>
           {Array.from({ length: levels }, (_, i) => i + 1).map((n) => (
@@ -582,10 +572,10 @@ export default function AnswerField({ field, value, onChange, disabled, labelId,
                 checked={current === n}
                 onChange={() => onChange(n)}
                 disabled={disabled}
-                aria-label={t("stars", { count: n })}
+                aria-label={config.icon && config.icon !== "star" ? t("ratingLevel", { count: n, max: levels }) : t("stars", { count: n })}
                 className={COVER_INPUT}
               />
-              <Star
+              <Icon
                 className={[
                   "h-8 w-8 pointer-coarse:h-10 pointer-coarse:w-10 transition-colors",
                   n <= current ? "fill-primary text-primary" : "text-muted-foreground hover:text-primary",
@@ -600,8 +590,27 @@ export default function AnswerField({ field, value, onChange, disabled, labelId,
     case "choice_grid":
     case "checkbox_grid":
       return <Grid field={field} value={value} onChange={onChange} disabled={disabled} naming={naming} />;
+    case "lookup":
+      // a country, city, branch or list item (T2.10.10)
+      return <LookupAnswer field={field} value={value} onChange={onChange} disabled={disabled} naming={naming} />;
+    case "ranking":
+      // the options in order (T2.10.9)
+      return (
+        <RankingList
+          options={field.options ?? []}
+          ranked={Array.isArray(value) ? value.map(String) : []}
+          count={rankedCount(field.options, config)}
+          onChange={(ranked) => onChange(ranked.length ? ranked : undefined)}
+          disabled={disabled}
+          naming={naming}
+        />
+      );
     case "file":
-      // uploads the file; the answer is {file_id, name, content_type, size}
+      // uploads the file; the answer is {file_id, name, content_type, size},
+      // or a list of them when the question takes several (T2.10.6)
+      if ((config.max_files ?? 1) > 1) {
+        return <FilesAnswer field={field} value={value} onChange={onChange} disabled={disabled} />;
+      }
       return <FileAnswerInput fieldId={field.id} value={value} onChange={onChange} disabled={disabled} />;
     case "heading":
     case "paragraph":

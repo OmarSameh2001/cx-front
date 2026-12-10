@@ -11,7 +11,8 @@
     "submitted": "الإرسال",
     "formNumber": "رقم النموذج",
     "about": "عن",
-    "form": "النموذج"
+    "form": "النموذج",
+    "review": "المراجعة"
   },
   "allStatuses": "كل الحالات",
   "status": {
@@ -91,5 +92,38 @@
   "timeTaken": "المدة: {time}",
   "respondent": "المجيب: {name}",
   "customerRecord": "سجل العميل",
-  "theirAnswer": "الإجابة:"
+  "theirAnswer": "الإجابة:",
+  "otherAnswer": "أخرى: {text}",
+  "acceptedAnswers": "الإجابات المقبولة",
+  "review": {
+    "any": "أي مراجعة",
+    "none": "لم تُراجع",
+    "in_review": "قيد المراجعة",
+    "approved": "معتمد",
+    "rejected": "مرفوض",
+    "overdue": "متأخر",
+    "title": "المراجعة",
+    "status": {
+      "none": "لم تُراجع",
+      "in_review": "قيد المراجعة",
+      "approved": "معتمد",
+      "rejected": "مرفوض"
+    },
+    "dueOn": "الموعد {date}",
+    "reasonLabel": "السبب:",
+    "assignee": "يراجعه",
+    "assigneePlaceholder": "اختر شخصًا",
+    "due": "الموعد النهائي",
+    "saveDetails": "حفظ المراجِع والموعد",
+    "saving": "جارٍ الحفظ…",
+    "saved": "تم حفظ المراجعة.",
+    "failed": "تعذّر حفظ المراجعة.",
+    "reasonNeeded": "اذكر سبب الرفض أولًا.",
+    "reasonForReject": "السبب (مطلوب للرفض)",
+    "reasonForReopen": "السبب (اختياري)",
+    "start": "بدء المراجعة",
+    "approve": "اعتماد",
+    "reject": "رفض",
+    "reopen": "إعادة فتح"
+  }
 }

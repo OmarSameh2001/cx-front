@@ -2,6 +2,7 @@ import { HttpService } from "../http";
 import type { Page } from "@/dto/common/page";
 import type {
   GradingUpdate,
+  ReviewUpdate,
   RespondentForm,
   SubmissionDetail,
   SubmissionDraftUpdate,
@@ -35,6 +36,8 @@ export class SubmissionService extends HttpService {
     mine_only?: boolean;
     status_in?: string;
     submitter_search?: string;
+    // comma-separated: none, in_review, approved, rejected, overdue (T2.10.13)
+    review_in?: string;
     // the results filters (T2.7.4)
     unit_id?: number;
     branch_id?: number;
@@ -64,6 +67,11 @@ export class SubmissionService extends HttpService {
 
   async getById(id: number) {
     return this.get<SubmissionRead>(`/submissions/${id}`);
+  }
+
+  // moves a finished response's review on (T2.10.13)
+  async changeReview(id: number, payload: ReviewUpdate) {
+    return this.put<SubmissionRead>(`/submissions/${id}/review`, payload);
   }
 
   async getDetail(id: number) {

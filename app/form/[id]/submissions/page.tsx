@@ -10,7 +10,7 @@ import type { SortState } from "@/dto/table/table";
 import { FormService } from "@/services/form/form";
 import { SubmissionService } from "@/services/submission/submission";
 import type { FormRead } from "@/dto/form/form";
-import type { SubmissionRead } from "@/dto/submission/submission";
+import { REVIEW_FILTERS, type ReviewFilter, type SubmissionRead } from "@/dto/submission/submission";
 import { showErrorToast } from "@/utils/toaster/toaster";
 import { HttpError } from "@/services/http";
 import { useAuth } from "@/app/_providers/auth-provider";
@@ -47,6 +47,7 @@ export default function FormSubmissionsPage({
     { key: "submitter_name", name: t("columns.submitter"), type: "text", sortable: false },
     { key: "about_display", name: t("columns.about"), type: "text", sortable: false },
     { key: "status", name: t("columns.status"), type: "status" },
+    { key: "review_display", name: t("columns.review"), type: "text", sortable: false },
     { key: "attempt_number", name: t("columns.attempt"), type: "text" },
     { key: "score_display", name: t("columns.score"), type: "text" },
     { key: "started_at_display", name: t("columns.started"), type: "text" },
@@ -63,6 +64,8 @@ export default function FormSubmissionsPage({
   // the results page's link carries its filters (T2.7.4)
   const [filters, setFilters] = useState<FilterState>(() => fromQuery(searchParams));
   const [submitterSearch, setSubmitterSearch] = useState("");
+  // the review a response is at (T2.10.13); "" is any
+  const [reviewFilter, setReviewFilter] = useState<ReviewFilter | "">("");
   // what is typed is applied once typing stops; a page number belongs to the
   // search and filters it was reached with, so the two change together
   const [applied, setApplied] = useState({ search: "", filters });
@@ -98,6 +101,7 @@ export default function FormSubmissionsPage({
       search: string;
       sortKey: string;
       sortDir: string;
+      review: ReviewFilter | "";
     }) => {
       const thisReq = ++reqId.current;
       setLoading(true);
@@ -107,6 +111,7 @@ export default function FormSubmissionsPage({
           form_id: Number(id),
           ...toListParams(params.filters),
           submitter_search: params.search || undefined,
+          review_in: params.review || undefined,
           sort_by: apiSortKey,
           sort_dir: params.sortDir,
           limit: params.limit,
@@ -139,8 +144,9 @@ export default function FormSubmissionsPage({
       search: applied.search,
       sortKey: sort.key,
       sortDir: sort.dir,
+      review: reviewFilter,
     });
-  }, [fetchPage, currentPage, itemsPerPage, applied, sort]);
+  }, [fetchPage, currentPage, itemsPerPage, applied, sort, reviewFilter]);
 
   function handleSort(columnKey: string) {
     setSort((prev) =>
@@ -164,6 +170,9 @@ export default function FormSubmissionsPage({
         score_display: sub.score == null || !sub.scored ? "—" : `${Math.round(sub.score)}/100`,
         started_at_display: formatDate(sub.started_at, locale),
         submitted_at_display: sub.submitted_at ? formatDate(sub.submitted_at, locale) : "—",
+        review_display: sub.review?.status
+          ? `${t(`review.${sub.review.status}`)}${sub.review.overdue ? ` · ${t("review.overdue")}` : ""}`
+          : "—",
       })),
     [items, locale, t]
   );
@@ -195,6 +204,24 @@ export default function FormSubmissionsPage({
       </div>
 
       <FilterBar formId={Number(id)} value={filters} onChange={setFilters}>
+        <label className="flex flex-col gap-1">
+          <span className="text-xs text-muted-foreground">{t("columns.review")}</span>
+          <select
+            value={reviewFilter}
+            onChange={(e) => {
+              setReviewFilter(e.target.value as ReviewFilter | "");
+              setCurrentPage(1);
+            }}
+            className="px-3 py-1.5 text-sm rounded border border-border bg-card text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+          >
+            <option value="">{t("review.any")}</option>
+            {REVIEW_FILTERS.map((r) => (
+              <option key={r} value={r}>
+                {t(`review.${r}`)}
+              </option>
+            ))}
+          </select>
+        </label>
         <label className="flex flex-col gap-1">
           <span className="text-xs text-muted-foreground">{t("columns.submitter")}</span>
           <input

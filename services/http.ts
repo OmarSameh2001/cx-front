@@ -87,7 +87,7 @@ function isRetryable(status: number, method: string): boolean {
 const NO_REFRESH_PATHS = ["/auth/employee/login", "/auth/refresh", "/auth/logout"];
 
 // Pages that work without signing in; a dead session must not leave them.
-const PUBLIC_PAGES = ["/login", "/sso/", "/public/"];
+const PUBLIC_PAGES = ["/login", "/sso/", "/public/", "/kiosk"];
 
 // The session is over on the server (refresh token expired, revoked, or
 // pushed out by sign-ins elsewhere): forget the saved user, so the app
@@ -198,7 +198,8 @@ export class HttpService {
 
       // On 401, attempt a token refresh exactly once, then replay the request.
       // If this call is already the post-refresh retry, skip to avoid an infinite loop.
-      if (res.status === 401 && !isRetryAfterRefresh && !NO_REFRESH_PATHS.includes(path)) {
+      // a kiosk tablet's 401 means it isn't paired (T2.10.18): no session to renew
+      if (res.status === 401 && !isRetryAfterRefresh && !NO_REFRESH_PATHS.includes(path) && !path.startsWith("/public/kiosk")) {
         // Deduplicate: if another request already triggered a refresh, wait for it.
         if (!HttpService.refreshPromise) {
           HttpService.refreshPromise = this.onUnauthorized().finally(() => {

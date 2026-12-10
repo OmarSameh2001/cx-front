@@ -1,3 +1,4 @@
+import type { LookupOption } from "@/dto/form/question-config";
 import { HttpService } from "../http";
 import type { Page } from "@/dto/common/page";
 import type {
@@ -60,12 +61,28 @@ export class FormService extends HttpService {
     return this.get<FormRead>(`/forms/${id}`);
   }
 
+  // what a picker question offers someone answering it signed in (T2.10.10)
+  // codes: instead of searching, the labels of answers already given
+  async lookupOptions(
+    formId: number,
+    fieldId: number,
+    params: { search?: string; country?: string | null; codes?: string[] }
+  ) {
+    const q = new URLSearchParams();
+    if (params.search) q.set("search", params.search);
+    if (params.country) q.set("country", params.country);
+    for (const code of params.codes ?? []) q.append("codes", code);
+    const qs = q.toString();
+    return this.get<LookupOption[]>(`/forms/${formId}/lookup-options/${fieldId}${qs ? `?${qs}` : ""}`);
+  }
+
   async create(payload: FormCreatePayload) {
     return this.post<FormRead>("/forms", payload);
   }
 
-  async update(id: number, payload: Partial<FormCreatePayload>) {
-    return this.patch<FormRead>(`/forms/${id}`, payload);
+  // `etag`: the draft_etag last read; a save over a newer draft is refused (T2.10.11)
+  async update(id: number, payload: Partial<FormCreatePayload>, etag?: string) {
+    return this.patch<FormRead>(`/forms/${id}`, payload, etag ? { headers: { "If-Match": etag } } : undefined);
   }
 
   // the draft becomes the version respondents get (T1.5.3)

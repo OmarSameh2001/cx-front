@@ -1,13 +1,14 @@
 "use client";
 
 import type { CSSProperties, ReactNode } from "react";
-import { HEX_COLOR, type FormTheme } from "@/dto/form/question-config";
+import { HEX_COLOR, type FormTheme, type RespondentBrand } from "@/dto/form/question-config";
 import { useMedia } from "@/components/form/media/media-context";
 
 // A form's own look on its respondent pages (T2.1.15). The form's colours
 // replace the theme's primary colour inside the page through its CSS
 // variable, so every bg-primary and text-primary there follows; the page's
-// own classes stay those of app/globals.css.
+// own classes stay those of app/globals.css. A colour the form doesn't set
+// is its organisation's (T2.10.16), then the app's.
 
 function hexToHsl(hex: string): [number, number, number] {
   const r = parseInt(hex.slice(1, 3), 16) / 255;
@@ -59,15 +60,49 @@ export function themeStyle(theme: FormTheme | null | undefined, backgroundUrl: s
   return style as CSSProperties;
 }
 
-/** The respondent page, in the form's colours and background. */
-export function ThemedPage({ theme, children }: { theme?: FormTheme | null; children: ReactNode }) {
+/** The form's colours, each one it leaves unset taken from its organisation. */
+export function withBrand(theme: FormTheme | null | undefined, brand: RespondentBrand | null | undefined): FormTheme | null {
+  if (!brand) return theme ?? null;
+  return {
+    ...(theme ?? {}),
+    primary_color: theme?.primary_color || brand.primary_color || null,
+    background_color: theme?.background_color || brand.background_color || null,
+  };
+}
+
+/** The respondent page, in the form's (or its organisation's) colours and background. */
+export function ThemedPage({
+  theme,
+  brand,
+  children,
+}: {
+  theme?: FormTheme | null;
+  brand?: RespondentBrand | null;
+  children: ReactNode;
+}) {
   const media = useMedia();
   const background = media.url(theme?.background_image?.file_id);
   return (
     // min-w-0: a wide question (a grid) scrolls in its card instead of
     // widening the page, which is a flex item of the layout
-    <div className="flex-1 min-w-0 min-h-screen bg-muted/40" style={themeStyle(theme, background)}>
+    <div className="flex-1 min-w-0 min-h-screen bg-muted/40" style={themeStyle(withBrand(theme, brand), background)}>
       {children}
+    </div>
+  );
+}
+
+/** Who the form is from: the organisation's logo and name, above the form. */
+export function BrandBar({ brand }: { brand?: RespondentBrand | null }) {
+  if (!brand) return null;
+  return (
+    <div className="flex items-center gap-3 min-w-0" data-testid="form-brand">
+      {brand.logo && (
+        // the name beside it says who it is
+        <img src={brand.logo} alt="" className="h-10 w-auto max-w-40 object-contain shrink-0" />
+      )}
+      <span dir="auto" className="min-w-0 truncate text-sm font-medium text-foreground">
+        {brand.name}
+      </span>
     </div>
   );
 }

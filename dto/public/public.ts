@@ -23,6 +23,8 @@ export interface PublicForm {
   theme?: import("@/dto/form/question-config").FormTheme | null;
   // links to the pictures the questions and the theme use, by file id
   media?: import("@/dto/form/question-config").MediaLinks;
+  // who the form is from (T2.10.16)
+  brand?: import("@/dto/form/question-config").RespondentBrand | null;
   // E2.2: outside its dates the form comes without questions
   availability?: "open" | "not_yet_open" | "closed";
   opens_at?: string | null;
@@ -32,6 +34,8 @@ export interface PublicForm {
   anonymous?: boolean;
   allow_resume?: boolean;
   show_progress?: boolean;
+  // one question per screen (T2.10.12)
+  layout?: "classic" | "one_per_screen";
   // the language to show the page in; auto: the respondent's own (T2.8.1)
   language?: string;
   edit_window_minutes?: number | null;

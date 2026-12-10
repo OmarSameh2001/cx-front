@@ -32,6 +32,10 @@ import {
   Pilcrow,
   Image as ImageIcon,
   Video,
+  ListOrdered,
+  ArrowDown,
+  ArrowUp,
+  MapPin,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import {
@@ -56,6 +60,20 @@ import { NpsField, RatingField } from "./fields/rating/rating";
 import { CurrencyField, LongTextField, NumberField, SliderField, TimeField } from "./fields/number/number";
 import GridField from "./fields/grid/grid";
 import { ImageBlockField, QuestionPicture, TextBlockField, VideoBlockField } from "./fields/blocks/blocks";
+import {
+  AcceptedAnswersInput,
+  ChoiceSettings,
+  DateSettings,
+  FileCountSetting,
+  GridKeyInput,
+  GridSettings,
+  LookupSettings,
+  RankingKeyInput,
+  RankingSettings,
+  RatingIconSetting,
+  TimeModeSetting,
+  ValidationEditor,
+} from "./fields/more-settings";
 import VisibilityEditor from "./logic/visibility-editor";
 import PointsEditor from "./points-editor";
 import TagsEditor from "./tags-editor";
@@ -78,6 +96,10 @@ interface Props {
   onFocus?: () => void;
   /** Form has responses: only the question, help text, required flag and order can change. */
   locked?: boolean;
+  /** Moves the question one place up (-1) or down (1): dragging has buttons that do the same (WCAG 2.2 2.5.7). */
+  onMove?: (by: -1 | 1) => void;
+  canMoveUp?: boolean;
+  canMoveDown?: boolean;
 }
 
 const TYPE_ICONS: Record<FieldType, React.ComponentType<{ className?: string }>> = {
@@ -102,6 +124,8 @@ const TYPE_ICONS: Record<FieldType, React.ComponentType<{ className?: string }>>
   slider: SlidersHorizontal,
   image_choice: Images,
   time: Clock,
+  ranking: ListOrdered,
+  lookup: MapPin,
   heading: Heading,
   paragraph: Pilcrow,
   image: ImageIcon,
@@ -203,8 +227,16 @@ function RightAnswerInput({
       </div>
     );
   }
+  if (field.type === "choice_grid" || field.type === "checkbox_grid") {
+    return <GridKeyInput field={field} onChange={onChange} />;
+  }
+  if (field.type === "ranking") {
+    return <RankingKeyInput field={field} onChange={onChange} />;
+  }
   if (field.type === "text") {
     return (
+      <>
+      <AcceptedAnswersInput field={field} onChange={onChange} />
       <label className="flex flex-col gap-1 sm:col-span-2">
         <span className="text-xs text-muted-foreground">{t("referenceAnswer")}</span>
         <textarea
@@ -218,9 +250,30 @@ function RightAnswerInput({
           {t("referenceHint")}
         </span>
       </label>
+      </>
     );
   }
   return null;
+}
+
+// what a respondent sees of a picker: a box to search in
+function LookupPreview() {
+  const t = useTranslations("builder.lookup");
+  return (
+    <div className="border-b border-dashed border-border w-full max-w-md">
+      <span className="text-sm text-muted-foreground italic">{t("preview")}</span>
+    </div>
+  );
+}
+
+// a question's editor with the settings below it
+function WithSettings({ children, settings }: { children: React.ReactNode; settings: React.ReactNode }) {
+  return (
+    <div className="flex flex-col gap-4">
+      {children}
+      {settings}
+    </div>
+  );
 }
 
 function FieldBody({
@@ -237,38 +290,58 @@ function FieldBody({
   switch (field.type) {
     case "single_choice":
       return (
-        <SingleChoice
-          field={field}
-          onChange={onChange}
-          locked={locked}
-          onRenaming={onRenaming}
-        />
+        <WithSettings settings={<ChoiceSettings field={field} onChange={onChange} />}>
+          <SingleChoice
+            field={field}
+            onChange={onChange}
+            locked={locked}
+            onRenaming={onRenaming}
+          />
+        </WithSettings>
       );
     case "multi_choice":
       return (
-        <MultiChoice
-          field={field}
-          onChange={onChange}
-          locked={locked}
-          onRenaming={onRenaming}
-        />
+        <WithSettings settings={<ChoiceSettings field={field} onChange={onChange} />}>
+          <MultiChoice
+            field={field}
+            onChange={onChange}
+            locked={locked}
+            onRenaming={onRenaming}
+          />
+        </WithSettings>
       );
     case "boolean":
       return <BooleanField />;
     case "text":
-      return <TextField />;
+      return (
+        <WithSettings settings={<ValidationEditor field={field} onChange={onChange} kinds={["number", "text", "length", "regex"]} />}>
+          <TextField />
+        </WithSettings>
+      );
     case "date":
-      return <DateField />;
+      return (
+        <WithSettings settings={<DateSettings field={field} onChange={onChange} />}>
+          <DateField />
+        </WithSettings>
+      );
     case "phone_number":
       return <PhoneField />;
     case "email":
       return <EmailField />;
     case "file":
-      return <FileField field={field} onChange={onChange} locked={locked} />;
+      return (
+        <WithSettings settings={<FileCountSetting field={field} onChange={onChange} />}>
+          <FileField field={field} onChange={onChange} locked={locked} />
+        </WithSettings>
+      );
     case "scale":
       return <ScaleField field={field} onChange={onChange} />;
     case "dropdown":
-      return <SingleChoice field={field} onChange={onChange} locked={locked} onRenaming={onRenaming} marker="number" />;
+      return (
+        <WithSettings settings={<ChoiceSettings field={field} onChange={onChange} />}>
+          <SingleChoice field={field} onChange={onChange} locked={locked} onRenaming={onRenaming} marker="number" />
+        </WithSettings>
+      );
     case "image_choice":
       return (
         <div className="flex flex-col gap-3">
@@ -281,10 +354,15 @@ function FieldBody({
             pictures
           />
           <ImageChoiceMultiple field={field} onChange={onChange} />
+          <ChoiceSettings field={field} onChange={onChange} />
         </div>
       );
     case "long_text":
-      return <LongTextField field={field} onChange={onChange} />;
+      return (
+        <WithSettings settings={<ValidationEditor field={field} onChange={onChange} kinds={["length", "regex"]} />}>
+          <LongTextField field={field} onChange={onChange} />
+        </WithSettings>
+      );
     case "number":
       return <NumberField field={field} onChange={onChange} />;
     case "currency":
@@ -294,13 +372,37 @@ function FieldBody({
     case "nps":
       return <NpsField field={field} onChange={onChange} />;
     case "rating":
-      return <RatingField field={field} onChange={onChange} />;
+      return (
+        <WithSettings settings={<RatingIconSetting field={field} onChange={onChange} />}>
+          <RatingField field={field} onChange={onChange} />
+        </WithSettings>
+      );
     case "time":
-      return <TimeField />;
+      return (
+        <WithSettings settings={<TimeModeSetting field={field} onChange={onChange} />}>
+          <TimeField />
+        </WithSettings>
+      );
+    case "lookup":
+      return (
+        <WithSettings settings={<LookupSettings field={field} onChange={onChange} />}>
+          <LookupPreview />
+        </WithSettings>
+      );
+    case "ranking":
+      return (
+        <WithSettings settings={<RankingSettings field={field} onChange={onChange} />}>
+          <SingleChoice field={field} onChange={onChange} locked={locked} onRenaming={onRenaming} marker="number" />
+        </WithSettings>
+      );
     case "likert":
     case "choice_grid":
     case "checkbox_grid":
-      return <GridField field={field} onChange={onChange} locked={locked} />;
+      return (
+        <WithSettings settings={<GridSettings field={field} onChange={onChange} />}>
+          <GridField field={field} onChange={onChange} locked={locked} />
+        </WithSettings>
+      );
     case "heading":
     case "paragraph":
       return <TextBlockField field={field} />;
@@ -338,6 +440,9 @@ export default function FieldCard({
   maxScore,
   onFocus,
   locked,
+  onMove,
+  canMoveUp = false,
+  canMoveDown = false,
 }: Props) {
   const t = useTranslations("builder");
   const tt = t;
@@ -379,6 +484,7 @@ export default function FieldCard({
   return (
     <div
       ref={setNodeRef}
+      id={`field-card-${field.id}`}
       style={style}
       onClick={onFocus}
       className={[
@@ -521,7 +627,7 @@ export default function FieldCard({
               <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
                 {t("grading")}
               </span>
-              {isGradedByHand(field.type, field.right_answer) && (
+              {isGradedByHand(field.type, field.right_answer, field.scoring?.accepted) && (
                 <span className="text-xs text-muted-foreground">{t("gradedByHand")}</span>
               )}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -570,6 +676,36 @@ export default function FieldCard({
 
         {/* Footer */}
         <div className="flex items-center justify-end gap-1 pt-3 border-t border-border">
+          {onMove && !locked && (
+            <>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onMove(-1);
+                }}
+                disabled={!canMoveUp}
+                aria-label={t("moveUp")}
+                title={t("moveUp")}
+                className="p-2 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/60 disabled:opacity-40 disabled:hover:bg-transparent"
+              >
+                <ArrowUp className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onMove(1);
+                }}
+                disabled={!canMoveDown}
+                aria-label={t("moveDown")}
+                title={t("moveDown")}
+                className="p-2 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/60 disabled:opacity-40 disabled:hover:bg-transparent"
+              >
+                <ArrowDown className="h-4 w-4" />
+              </button>
+            </>
+          )}
           {onDuplicate && !locked && (
             <button
               type="button"

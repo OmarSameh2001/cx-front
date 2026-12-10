@@ -6,6 +6,12 @@ export type OrganisationSummary = {
   subscription_plan_id: number | null;
 };
 
+// the organisation's colours on its respondent pages (T2.10.16)
+export type OrganisationBranding = {
+  primary_color?: string | null;
+  background_color?: string | null;
+};
+
 export type OrganisationRead = {
   id: number;
   external_id: string | null;
@@ -18,6 +24,7 @@ export type OrganisationRead = {
   contact_info: string | null;
   subscription_end: string | null;
   subscription_plan_id: number | null;
+  branding: OrganisationBranding;
 };
 
 export type OrganisationCreate = {
@@ -33,4 +40,6 @@ export type OrganisationCreate = {
 export type OrganisationUpdate = Partial<OrganisationCreate> & {
   // an uploaded org_logo file; null removes the uploaded logo
   logo_file_id?: number | null;
+  // replaces the colours; {} goes back to the app's own
+  branding?: OrganisationBranding;
 };

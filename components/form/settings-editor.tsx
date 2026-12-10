@@ -251,6 +251,11 @@ export default function SettingsEditor({
               checked={!!value.show_progress}
               onChange={(show_progress) => set({ show_progress })}
             />
+            <Toggle
+              label={t("onePerScreen")}
+              checked={value.layout === "one_per_screen"}
+              onChange={(on) => set({ layout: on ? "one_per_screen" : "classic" })}
+            />
           </Group>
 
           <Group title={t("notify")} hint={t("notifyHint")}>

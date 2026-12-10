@@ -11,10 +11,11 @@ import type {
   SubmissionRead,
 } from "@/dto/submission/submission";
 import QuestionCard, { questionNumbers } from "@/components/form/answer/question-card";
-import { CoverImage, ThemedPage } from "@/components/form/answer/form-theme";
+import { BrandBar, CoverImage, ThemedPage } from "@/components/form/answer/form-theme";
 import { MediaScope } from "@/components/form/media/media-context";
 import { isDisplayType } from "@/dto/form/form-field";
 import { UploadScope } from "@/components/form/answer/upload-context";
+import { AnswersScope } from "@/components/form/answer/answers-context";
 import {
   showConfirmToast,
   showErrorToast,
@@ -27,6 +28,8 @@ import { validAnswers, type AnswerProblem } from "@/utils/form/answer-check";
 import { useAnswerCheck } from "@/utils/form/use-answer-check";
 import { orderedSections, walk } from "@/utils/form/logic";
 import { useSectionPager } from "@/utils/form/use-section-pager";
+import { useQuestionSteps } from "@/utils/form/use-question-steps";
+import { firstProblem, showQuestion } from "@/utils/form/answer-check";
 import { useNavigationGuard } from "@/app/_providers/navigation-guard-provider";
 import ProgressBar from "@/components/form/answer/progress-bar";
 import { SubjectPicker } from "@/components/form/answer/subject-picker";
@@ -384,19 +387,43 @@ export default function ExamPage({
 
   const { check, problemOf } = useAnswerCheck<RespondentField>();
 
+  // one question per screen (T2.10.12), along the path, sections or not
+  const onePerScreen = form?.layout === "one_per_screen";
+  const steps = useQuestionSteps(form?.fields ?? NO_FIELDS, (form?.sections?.length ?? 0) > 0, logicPath);
+
   // answers are checked page by page; only questions shown count. Without
   // pages, sections follow each other in their order.
   function answersOk(sectionIds: number[] | null) {
     if (!form) return false;
     const order = sectionIds ?? orderedSections(form.sections ?? []).map((s) => s.id);
     const page = (f: RespondentField) => (f.section_id != null ? order.indexOf(f.section_id) : 0);
-    return check(
-      form.fields
-        .filter((f) => logicPath.shown.has(f.id) && (!sectionIds || (f.section_id != null && page(f) >= 0)))
-        .sort((a, b) => page(a) - page(b) || a.order - b.order),
-      answers,
-      sectionIds ? pager.goTo : undefined
-    );
+    const asked = form.fields
+      .filter((f) => logicPath.shown.has(f.id) && (!sectionIds || (f.section_id != null && page(f) >= 0)))
+      .sort((a, b) => page(a) - page(b) || a.order - b.order);
+    if (onePerScreen) {
+      // to the screen of the first question to fix
+      const found = firstProblem(asked, answers);
+      if (found) steps.goToField(found.field.id);
+      return check(asked, answers);
+    }
+    return check(asked, answers, sectionIds ? pager.goTo : undefined);
+  }
+
+  // one question per screen: Next checks the question on it, keeps the
+  // answers, then moves on
+  function nextScreen() {
+    const current = steps.step.question;
+    if (current && !check([current], answers)) return;
+    void saveDraft();
+    steps.next();
+    const next = steps.steps[steps.index + 1]?.question;
+    if (next) showQuestion(next.id);
+  }
+
+  function previousScreen() {
+    steps.back();
+    const before = steps.steps[steps.index - 1]?.question;
+    if (before) showQuestion(before.id);
   }
 
   function goNext() {
@@ -413,7 +440,8 @@ export default function ExamPage({
   }
 
   function handleSubmitClick() {
-    if (!answersOk(paged ? pager.path : null)) return;
+    // one question per screen goes through the whole path, not page by page
+    if (!answersOk(paged ? (onePerScreen ? logicPath.sections ?? [] : pager.path) : null)) return;
     doSubmit(false);
   }
 
@@ -461,7 +489,7 @@ export default function ExamPage({
 
   return (
     <MediaScope links={form.media}>
-    <ThemedPage theme={form.theme}>
+    <ThemedPage theme={form.theme} brand={form.brand}>
       <div className="max-w-3xl mx-auto px-4 py-8 flex flex-col gap-4">
         <div className="flex items-center justify-between">
           <button
@@ -483,6 +511,7 @@ export default function ExamPage({
           )}
         </div>
 
+        <BrandBar brand={form.brand} />
         <CoverImage theme={form.theme} />
         <header className="rounded-lg bg-card text-card-foreground border border-border border-t-8 border-t-primary shadow-sm p-6">
           <h1 dir="auto" className="break-words text-2xl font-semibold text-foreground">{form.name}</h1>
@@ -511,18 +540,44 @@ export default function ExamPage({
         </header>
 
         {/* Enter in a lone input would otherwise submit natively and reload */}
-        <form className="flex flex-col gap-4" onSubmit={(e) => e.preventDefault()}>
+        <form
+          className="flex flex-col gap-4"
+          onSubmit={(e) => e.preventDefault()}
+          onKeyDown={(e) => {
+            // one question per screen: Enter goes on, except in a long answer
+            const target = e.target as HTMLElement;
+            if (!onePerScreen || e.key !== "Enter" || target.tagName === "TEXTAREA" || target.tagName === "BUTTON") return;
+            e.preventDefault();
+            if (!steps.isLast) nextScreen();
+          }}
+        >
           <UploadScope value={{ kind: "employee", formId: Number(formId) }}>
-            <FormFields
-              form={form}
-              answers={answers}
-              disabled={expired || submitting}
-              onAnswer={updateAnswer}
-              problemOf={problemOf}
-              shown={logicPath.shown}
-              onlySectionId={paged ? pager.current?.id : undefined}
-              startNumber={pager.questionsBefore}
-            />
+            <AnswersScope fields={form.fields} answers={answers}>
+            {onePerScreen ? (
+              [...steps.step.before, ...(steps.step.question ? [steps.step.question] : []), ...steps.step.after].map((field) => (
+                <QuestionCard
+                  key={field.id}
+                  field={toAnswerField(field)}
+                  num={field === steps.step.question ? steps.index + 1 : undefined}
+                  value={answers[String(field.id)]}
+                  onChange={(v) => updateAnswer(field.id, v)}
+                  disabled={expired || submitting}
+                  problem={problemOf(field, answers[String(field.id)])}
+                />
+              ))
+            ) : (
+              <FormFields
+                form={form}
+                answers={answers}
+                disabled={expired || submitting}
+                onAnswer={updateAnswer}
+                problemOf={problemOf}
+                shown={logicPath.shown}
+                onlySectionId={paged ? pager.current?.id : undefined}
+                startNumber={pager.questionsBefore}
+              />
+            )}
+          </AnswersScope>
           </UploadScope>
         </form>
 
@@ -533,7 +588,18 @@ export default function ExamPage({
         )}
 
         <div className="flex flex-wrap items-center gap-2 pb-10">
-          {paged && pager.canGoBack && (
+          {onePerScreen && !steps.isFirst && (
+            <button
+              type="button"
+              onClick={previousScreen}
+              disabled={submitting}
+              className="inline-flex items-center gap-1 pointer-coarse:min-h-11 px-4 py-2 rounded-md border border-border bg-background text-sm font-medium text-foreground hover:bg-muted/60 disabled:opacity-50"
+            >
+              <ChevronLeft className="h-4 w-4 rtl:-scale-x-100" />
+              {t("previous")}
+            </button>
+          )}
+          {!onePerScreen && paged && pager.canGoBack && (
             <button
               type="button"
               onClick={goBack}
@@ -557,7 +623,17 @@ export default function ExamPage({
               {draftSaving ? t("savingDraft") : t("saveDraft")}
             </button>
             )}
-            {paged && !pager.isLast ? (
+            {onePerScreen && !steps.isLast ? (
+              <button
+                type="button"
+                onClick={nextScreen}
+                disabled={submitting}
+                className="inline-flex items-center gap-1 pointer-coarse:min-h-11 px-5 py-2 rounded-md bg-primary text-primary-foreground text-sm font-medium transition-colors hover:bg-primary/90 disabled:opacity-50"
+              >
+                {t("next")}
+                <ChevronRight className="h-4 w-4 rtl:-scale-x-100" />
+              </button>
+            ) : !onePerScreen && paged && !pager.isLast ? (
               <button
                 type="button"
                 onClick={goNext}

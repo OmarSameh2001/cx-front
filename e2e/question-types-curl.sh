@@ -90,7 +90,8 @@ cleanup() {
 }
 trap cleanup EXIT
 truthy "d.fields.find(f=>f.type==='likert').config.columns.length===5" "likert gets the default agreement columns"
-truthy "JSON.stringify(d.fields.find(f=>f.type==='rating').config)==='{\"levels\":4}'" "rating keeps its levels"
+# E2.10 added the icon (stars by default) to every rating's settings
+truthy "JSON.stringify(d.fields.find(f=>f.type==='rating').config)==='{\"levels\":4,\"icon\":\"star\"}'" "rating keeps its levels"
 truthy "d.fields.find(f=>f.type==='heading').is_required===false" "a heading is never required"
 truthy "d.settings.theme.primary_color==='#0F766E'" "the theme is saved"
 

@@ -95,7 +95,8 @@ export default function SideBar() {
 
 
     // respondents of a public form get the form alone
-    if (pathname.startsWith("/public/")) return null;
+    // and so does a kiosk tablet (T2.10.18)
+    if (pathname.startsWith("/public/") || pathname === "/kiosk") return null;
 
     return (
         // z-40: sticky makes the sidebar its own stacking layer, so the bell's

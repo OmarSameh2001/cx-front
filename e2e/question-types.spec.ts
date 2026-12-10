@@ -66,7 +66,7 @@ test.describe("organisation admin", () => {
     await page.goto("/form/create");
     await page.getByLabel("Untitled form").fill(name);
 
-    const question = page.getByLabel("Question");
+    const question = page.getByLabel("Question", { exact: true });
     await question.first().fill("Would you recommend us?");
     await page.getByRole("button", { name: "Single choice" }).first().click();
     await page.getByRole("button", { name: "Net Promoter Score" }).click();
@@ -132,7 +132,7 @@ test.describe("organisation admin", () => {
     await pictureInputs.nth(2).setInputFiles({ name: "menu.png", mimeType: "image/png", buffer: png });
     expect((await blockDone).status()).toBe(200);
     await page.getByRole("button", { name: "Add question" }).click();
-    await page.getByLabel("Question").last().fill("Did you like it?");
+    await page.getByLabel("Question", { exact: true }).last().fill("Did you like it?");
 
     const created = page.waitForResponse((r) => r.url().endsWith("/forms") && r.request().method() === "POST");
     await page.getByRole("button", { name: "Save form" }).click();
@@ -163,7 +163,7 @@ test.describe("organisation admin", () => {
   test("a grid without rows can't be saved", async ({ page }) => {
     await page.goto("/form/create");
     await page.getByLabel("Untitled form").fill(uniqueName());
-    await page.getByLabel("Question").first().fill("Grid");
+    await page.getByLabel("Question", { exact: true }).first().fill("Grid");
     await page.getByRole("button", { name: "Single choice" }).first().click();
     await page.getByRole("button", { name: "Choice grid" }).click();
     await page.getByLabel("Row 1").fill("");
