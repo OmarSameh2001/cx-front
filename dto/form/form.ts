@@ -72,6 +72,8 @@ export interface QuestionScoring {
   reverse_rows?: string[];
   // short answers: right when the answer is one of these, as written (T2.10.5)
   accepted?: string[];
+  // choice questions: an explanation per option, shown after submitting (T2.11.17)
+  feedback?: Record<string, string>;
 }
 
 // How a question that earned nothing counts: as 0 out of its weight, or not at all
@@ -132,6 +134,8 @@ export interface EndingScreen {
   title: string;
   message?: string | null;
   redirect_url?: string | null;
+  // sent on to another published form of the organisation (T2.11.6)
+  next_form_id?: number | null;
   // conditions: a score range (0-100) and the section the path ended on
   min_score?: number | null;
   max_score?: number | null;
@@ -164,11 +168,21 @@ export interface FormBehaviour {
   shuffle_questions?: boolean;
   shuffle_options?: boolean;
   show_progress?: boolean;
+  // question numbers are shown unless this is on (T2.11.2)
+  hide_question_numbers?: boolean;
   // one question per screen (T2.10.12)
   layout?: "classic" | "one_per_screen";
   // the public page's language and direction (T2.8.1); auto: the respondent's own
   language?: "auto" | import("@/i18n/locales").Locale;
   edit_window_minutes?: number | null;
+  // closes the form after this many responses (T2.11.8); null: no limit
+  response_limit?: number | null;
+  // a notice to tick before answering (T2.11.10)
+  consent?: { text: string; required: boolean } | null;
+  // respondents who gave an email address get a copy of their answers (T2.11.11)
+  email_receipt?: boolean;
+  // exams: which of a person's attempts count in results (T2.11.15)
+  attempt_policy?: "all" | "best" | "latest" | "average";
 }
 
 // The settings the builder sends this way; time limit, attempts and
@@ -254,6 +268,9 @@ export interface FormSummary {
   results_revealed: boolean;
   created_at: string;
   created_by: number | null;
+  current_version_id?: number | null;
+  // a public link exists
+  has_public_link?: boolean;
 }
 
 export interface AssignedFormSummary extends FormSummary {

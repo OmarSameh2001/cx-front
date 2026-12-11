@@ -1,5 +1,6 @@
 "use client";
 
+import { formatDateTime } from "@/utils/helper/dates";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Copy, Home, Loader2, Save } from "lucide-react";
 import QuestionCard, { questionNumbers } from "@/components/form/answer/question-card";
@@ -23,7 +24,7 @@ import { HttpError } from "@/services/http";
 import { firstProblem, showQuestion, type AnswerProblem } from "@/utils/form/answer-check";
 import { useQuestionSteps } from "@/utils/form/use-question-steps";
 import { useAnswerCheck } from "@/utils/form/use-answer-check";
-import { orderedSections, walk } from "@/utils/form/logic";
+import { orderedSections, walk, withRequired } from "@/utils/form/logic";
 import { useSectionPager } from "@/utils/form/use-section-pager";
 import {
   clearPublicProgress,
@@ -33,7 +34,6 @@ import {
 } from "@/utils/form/progress-storage";
 import { progressOf } from "@/utils/form/progress";
 import { plainDigits } from "@/utils/form/digits";
-import { formatLocale } from "@/i18n/dynamic";
 import { linkParam, respondentId } from "@/utils/form/respondent-id";
 import { AuthValidator } from "@/utils/validator/auth";
 import { useLocale, useTranslations } from "next-intl";
@@ -103,6 +103,7 @@ export function PublicFormView({ token, kiosk }: { token: string; kiosk?: KioskM
   const t = useTranslations("publicForm");
   const tv = useTranslations("validation");
   const tc = useTranslations("common");
+  const tf = useTranslations("forms");
   const locale = useLocale();
   const { fixed: formLanguage, use: showLanguage, choose: chooseLanguage } = useFormLanguage();
   const dir = useContentDirection();
@@ -125,7 +126,7 @@ export function PublicFormView({ token, kiosk }: { token: string; kiosk?: KioskM
         }
   );
   const [mode, setMode] = useState<Mode>("fill");
-  const [form, setForm] = useState<PublicForm | null>(null);
+  const [loadedForm, setForm] = useState<PublicForm | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -135,6 +136,8 @@ export function PublicFormView({ token, kiosk }: { token: string; kiosk?: KioskM
   const [phone, setPhone] = useState("");
   const [answers, setAnswers] = useState<Record<string, unknown>>({});
 
+  // the consent notice's tick box (T2.11.10)
+  const [consent, setConsent] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [savingDraft, setSavingDraft] = useState(false);
   const [done, setDone] = useState<PublicSubmitResponse | null>(null);
@@ -147,8 +150,19 @@ export function PublicFormView({ token, kiosk }: { token: string; kiosk?: KioskM
 
   // which questions are shown and where the path goes (E2.3)
   const logicPath = useMemo(
-    () => walk({ sections: form?.sections, fields: form?.fields ?? NO_FIELDS }, answers, form?.hidden),
-    [form?.sections, form?.fields, form?.hidden, answers]
+    () =>
+      walk(
+        { sections: loadedForm?.sections, fields: loadedForm?.fields ?? NO_FIELDS },
+        answers,
+        loadedForm?.hidden,
+        loadedForm?.respondent
+      ),
+    [loadedForm?.sections, loadedForm?.fields, loadedForm?.hidden, loadedForm?.respondent, answers]
+  );
+  // the form as answered: a question a `required_if` rule holds for is required (T2.11.14)
+  const form = useMemo(
+    () => (loadedForm ? { ...loadedForm, fields: withRequired(loadedForm.fields, logicPath) } : null),
+    [loadedForm, logicPath]
   );
   // one section per page, following the routes
   const paged = (form?.sections?.length ?? 0) > 0;
@@ -406,7 +420,7 @@ export function PublicFormView({ token, kiosk }: { token: string; kiosk?: KioskM
       const fresh = await publicService.getForm(token, {
         attempt: form.attempt, prefill: intent.prefill, invite: intent.invite,
       });
-      if (fresh.availability !== "open" || sameQuestions(form.fields, fresh.fields)) return false;
+      if (fresh.availability !== "open" || sameQuestions(loadedForm?.fields ?? form.fields, fresh.fields)) return false;
       setForm({ ...fresh, started: form.started });
       pager.reset();
       showWarningToast(t("formUpdated"));
@@ -426,6 +440,10 @@ export function PublicFormView({ token, kiosk }: { token: string; kiosk?: KioskM
     // one question per screen goes through the whole path, not page by page
     if (!answersOk(paged ? (onePerScreen ? logicPath.sections ?? [] : pager.path) : null)) return;
     if (captchaMissing()) return;
+    if (mode === "fill" && form.consent?.required && !consent) {
+      showErrorToast(tf("consentNeeded"));
+      return;
+    }
     setSubmitting(true);
     try {
       const send = (payload: PublicSubmitRequest) =>
@@ -452,6 +470,8 @@ export function PublicFormView({ token, kiosk }: { token: string; kiosk?: KioskM
               device_id: anonymous ? respondentId() : null,
               captcha_token: needsCaptcha ? captchaToken : null,
               resume_token: resumeToken,
+              consent: form.consent ? consent : undefined,
+              locale,
             });
       showSuccessToast(mode === "edit" ? t("changesSaved") : t("thanks"));
       clearPublicProgress(progressKey);
@@ -485,7 +505,7 @@ export function PublicFormView({ token, kiosk }: { token: string; kiosk?: KioskM
   }, [done, onKioskDone]);
 
   const formatDate = (iso: string | null | undefined) =>
-    iso ? new Date(iso).toLocaleString(formatLocale(locale), { dateStyle: "medium", timeStyle: "short" }) : "";
+    iso ? formatDateTime(iso, locale) : "";
 
   if (loading) {
     return (
@@ -552,6 +572,11 @@ export function PublicFormView({ token, kiosk }: { token: string; kiosk?: KioskM
 
   const busy = submitting || savingDraft;
   const canSaveForLater = mode === "fill" && !!form.allow_resume && !kiosk;
+  // a required notice is accepted before anything else is shown (T2.11.10)
+  const consentShown = !!form.consent && mode === "fill";
+  const gated = consentShown && !!form.consent?.required && !consent;
+  // a copy of the answers goes to the address they give (T2.11.11)
+  const receiptNote = !!form.email_receipt && !anonymous && mode === "fill";
 
   return (
     <MediaScope links={form.media}>
@@ -571,6 +596,7 @@ export function PublicFormView({ token, kiosk }: { token: string; kiosk?: KioskM
           )}
           {mode === "edit" && <p className="text-xs text-muted-foreground">{t("editingResponse")}</p>}
           {anonymous && mode === "fill" && <p className="text-xs text-muted-foreground">{t("anonymousNote")}</p>}
+          {receiptNote && <p className="text-xs text-muted-foreground">{tf("emailReceiptNote")}</p>}
           {invited && form.invite && (
             <p className="text-sm text-foreground">
               {t(form.invite.answered ? "inviteAnswered" : "inviteGreeting", { name: form.invite.first_name })}
@@ -599,6 +625,26 @@ export function PublicFormView({ token, kiosk }: { token: string; kiosk?: KioskM
           </section>
         )}
 
+        {consentShown && form.consent && (
+          <section className="rounded-lg bg-card text-card-foreground border border-border shadow-sm p-5">
+            <label className="flex items-start gap-3 cursor-pointer">
+              <input
+                type="checkbox"
+                data-testid="consent-box"
+                checked={consent}
+                onChange={(e) => setConsent(e.target.checked)}
+                disabled={busy}
+                className="h-4 w-4 mt-0.5 accent-primary"
+              />
+              <span dir={dir} className="text-sm text-foreground whitespace-pre-line">
+                {form.consent.text}
+              </span>
+            </label>
+          </section>
+        )}
+
+        {!gated && (
+        <>
         {(onePerScreen ? onDetailsScreen : onFirstPage && needDetails) && (
           <section className="rounded-lg bg-card text-card-foreground border border-border shadow-sm p-5 flex flex-col gap-3">
             <h2 className="text-sm font-medium text-foreground">{t("yourDetails")}</h2>
@@ -656,7 +702,7 @@ export function PublicFormView({ token, kiosk }: { token: string; kiosk?: KioskM
               !onDetailsScreen && (
                 <OneScreen
                   step={steps.step}
-                  number={steps.index + 1}
+                  number={form.hide_question_numbers ? undefined : steps.index + 1}
                   answers={answers}
                   disabled={busy}
                   onAnswer={updateAnswer}
@@ -753,6 +799,8 @@ export function PublicFormView({ token, kiosk }: { token: string; kiosk?: KioskM
             )}
           </div>
         </div>
+        </>
+        )}
       </div>
     </ThemedPage>
     </MediaScope>
@@ -813,7 +861,7 @@ function OneScreen({
   problemOf,
 }: {
   step: { question: PublicFormField | null; before: PublicFormField[]; after: PublicFormField[] };
-  number: number;
+  number?: number;
   answers: Record<string, unknown>;
   disabled: boolean;
   onAnswer: (id: number, v: unknown) => void;
@@ -883,7 +931,7 @@ function PublicFormFields({
     <QuestionCard
       key={field.id}
       field={toAnswerField(field)}
-      num={num}
+      num={form.hide_question_numbers ? undefined : num}
       value={answers[String(field.id)]}
       onChange={(v) => onAnswer(field.id, v)}
       disabled={disabled}

@@ -4,6 +4,7 @@ import type { FormFieldRead } from "@/dto/form/form";
 import { rankedCount, splitChoices } from "@/dto/form/form-field";
 import { NOT_APPLICABLE, pointRange, type QuestionConfig } from "@/dto/form/question-config";
 import { useMedia } from "@/components/form/media/media-context";
+import { currencyDecimals } from "@/utils/form/currency";
 import { plainDigits } from "@/utils/form/digits";
 import FileAnswerInput from "./file-answer-input";
 import { ChoiceAnswer, DateAnswer, DurationAnswer, FilesAnswer } from "./more-answers";
@@ -484,7 +485,7 @@ export default function AnswerField({ field, value, onChange, disabled, labelId,
           onChange={onChange}
           disabled={disabled}
           config={{ ...config, min: config.min ?? 0 }}
-          step={0.01}
+          step={10 ** -currencyDecimals(config.currency, config.decimals)}
           prefix={config.currency ?? "USD"}
           naming={naming}
         />

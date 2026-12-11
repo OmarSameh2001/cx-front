@@ -34,7 +34,12 @@ export type Op =
   | "no"
   | "na";
 
-export type Source = { kind: "q"; key: string; row?: number } | { kind: "hidden"; name: string };
+// "respondent": the signed-in respondent's unit or role, from their token (T2.11.13)
+export type RespondentName = "unit" | "role";
+export type Source =
+  | { kind: "q"; key: string; row?: number }
+  | { kind: "hidden"; name: string }
+  | { kind: "respondent"; name: RespondentName };
 
 export interface Condition {
   source: Source;
@@ -63,7 +68,9 @@ export type ValueKind =
   | "date"
   | "time"
   | "file"
-  | "hidden";
+  | "hidden"
+  | "unit"
+  | "role";
 
 const TEXT_INPUT_TYPES = new Set(["text", "long_text", "email", "phone_number", "lookup"]);
 const NUMBER_TYPES = new Set(["number", "currency", "slider", "scale", "nps", "rating"]);
@@ -97,7 +104,13 @@ const OPS: Record<ValueKind, Op[]> = {
   time: ["eq", "neq", "lt", "gt", "between", "answered", "not_answered"],
   file: ["answered", "not_answered"],
   hidden: ["eq", "neq", "contains", "not_contains", "answered", "not_answered"],
+  // ids of the organisation's units and roles
+  unit: ["eq", "neq", "answered", "not_answered"],
+  role: ["eq", "neq", "answered", "not_answered"],
 };
+
+/** The kinds whose value is an id picked from a list of units or roles. */
+export const isIdKind = (kind: ValueKind): kind is "unit" | "role" => kind === "unit" || kind === "role";
 
 export function opsFor(kind: ValueKind, field?: Pick<FormField, "type" | "config">): Op[] {
   const ops = OPS[kind];
@@ -139,10 +152,11 @@ export function optionsOf(field: FormField | undefined, row?: number): string[] 
 
 export function kindOf(source: Source, field?: FormField): ValueKind {
   if (source.kind === "hidden") return "hidden";
+  if (source.kind === "respondent") return source.name;
   return (field && valueKind(field, source.kind === "q" ? source.row : undefined)) ?? "text";
 }
 
-export function conditionFor(source: Source, field?: FormField): Condition {
+export function conditionFor(source: Source, field?: FormField, ids: number[] = []): Condition {
   // a grid is asked about one row at a time
   const s: Source =
     source.kind === "q" && field && ["likert", "choice_grid", "checkbox_grid"].includes(field.type)
@@ -150,21 +164,35 @@ export function conditionFor(source: Source, field?: FormField): Condition {
       : source;
   const kind = kindOf(s, field);
   const op = opsFor(kind, field)[0];
+  // a unit or role starts on the first one listed
+  if (isIdKind(kind)) return { source: s, op, value: ids[0] ?? 0 };
   return { source: s, op, value: defaultValue(op, kind, optionsOf(field, s.kind === "q" ? s.row : undefined)) };
 }
 
 /** A first condition: on the question just before (the likeliest to depend
  * on), else on the first hidden field; null when there is nothing to read. */
-export function starterCondition(questions: FormField[], hiddenFields: { key: string }[]): Condition | null {
+export function starterCondition(
+  questions: FormField[],
+  hiddenFields: { key: string }[],
+  ids?: number[],
+  respondent = false,
+): Condition | null {
   const last = questions.at(-1);
   if (last) return conditionFor({ kind: "q", key: last.key }, last);
   const hidden = hiddenFields[0];
-  return hidden ? conditionFor({ kind: "hidden", name: hidden.key }) : null;
+  if (hidden) return conditionFor({ kind: "hidden", name: hidden.key });
+  // nothing earlier to read: the respondent's unit, where the rule may
+  return respondent ? conditionFor({ kind: "respondent", name: "unit" }, undefined, ids) : null;
 }
 
 /** A rule holding just `starterCondition`, or null. */
-export function starterRule(questions: FormField[], hiddenFields: { key: string }[]): Rule | null {
-  const c = starterCondition(questions, hiddenFields);
+export function starterRule(
+  questions: FormField[],
+  hiddenFields: { key: string }[],
+  ids?: number[],
+  respondent = false,
+): Rule | null {
+  const c = starterCondition(questions, hiddenFields, ids, respondent);
   return c ? compileSet({ join: "and", groups: [{ join: "and", conditions: [c] }] }) : null;
 }
 
@@ -172,6 +200,7 @@ export function starterRule(questions: FormField[], hiddenFields: { key: string 
 
 function pathOf(source: Source): string {
   if (source.kind === "hidden") return `hidden.${source.name}`;
+  if (source.kind === "respondent") return `respondent.${source.name}`;
   return source.row != null ? `q.${source.key}.${source.row}` : `q.${source.key}`;
 }
 
@@ -241,6 +270,7 @@ function sourceOf(node: unknown): Source | null {
   if (!op || op[0] !== "var" || op[1].length !== 1 || typeof op[1][0] !== "string") return null;
   try {
     const [ref] = references(node);
+    if (ref.kind === "respondent") return { kind: "respondent", name: ref.name as RespondentName };
     return ref.kind === "hidden"
       ? { kind: "hidden", name: ref.name }
       : ref.row != null
@@ -384,7 +414,7 @@ export function readsOnly(rule: unknown, readable: FormField[], hiddenKeys: Set<
   try {
     const keys = new Set(readable.map((f) => f.key));
     return references(rule).every((ref) =>
-      ref.kind === "hidden" ? hiddenKeys.has(ref.name) : keys.has(ref.name),
+      ref.kind === "respondent" ? true : ref.kind === "hidden" ? hiddenKeys.has(ref.name) : keys.has(ref.name),
     );
   } catch {
     return false;
@@ -425,10 +455,17 @@ export function sanitizeLogic(
 ): { sections: FormSection[]; fields: FormField[]; changed: boolean } {
   let changed = false;
   const nextFields = fields.map((f) => {
-    if (f.visible_if == null) return f;
-    if (readsOnly(f.visible_if, readableBefore(sections, fields, f), hiddenKeys)) return f;
-    changed = true;
-    return { ...f, visible_if: null };
+    let next = f;
+    if (f.visible_if != null && !readsOnly(f.visible_if, readableBefore(sections, fields, f), hiddenKeys)) {
+      changed = true;
+      next = { ...next, visible_if: null };
+    }
+    const requiredIf = f.config?.required_if;
+    if (requiredIf != null && !readsOnly(requiredIf, readableBefore(sections, fields, f), hiddenKeys)) {
+      changed = true;
+      next = { ...next, config: { ...f.config, required_if: null } };
+    }
+    return next;
   });
   const ordered = orderedSections(sections);
   const position = new Map(ordered.map((s, i) => [s.id, i]));
@@ -467,6 +504,7 @@ export function isReadByRules(key: string, sections: FormSection[], fields: Form
   };
   return (
     fields.some((f) => f.visible_if != null && reads(f.visible_if)) ||
+    fields.some((f) => f.config?.required_if != null && reads(f.config.required_if)) ||
     sections.some((s) => (s.routes ?? []).some((r) => reads(r.when)))
   );
 }

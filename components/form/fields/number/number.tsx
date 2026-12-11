@@ -59,6 +59,15 @@ export function CurrencyField({ field, onChange }: Props) {
           options={CURRENCIES.map((code) => ({ value: code, label: t(`currency.${code}`) }))}
           onChange={(v) => set({ currency: v })}
         />
+        <SelectSetting
+          label={t("decimalsLabel")}
+          value={c.decimals == null ? "auto" : String(c.decimals)}
+          options={[
+            { value: "auto", label: t("decimalsDefault") },
+            ...[0, 1, 2, 3].map((n) => ({ value: String(n), label: String(n) })),
+          ]}
+          onChange={(v) => set({ decimals: v === "auto" ? null : Number(v) })}
+        />
         <NumberSetting label={t("minimum")} value={c.min} min={0} placeholder="0" onChange={(v) => set({ min: v })} />
         <NumberSetting label={t("maximum")} value={c.max} min={0} placeholder={t("noLimit")} onChange={(v) => set({ max: v })} />
       </SettingsGrid>

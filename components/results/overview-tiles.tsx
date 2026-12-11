@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useTranslations } from "next-intl";
 
 import type { ResultsOverview } from "@/dto/results/results";
@@ -10,6 +11,10 @@ import { durationParts, formatNumber } from "@/utils/results/format";
 export default function OverviewTiles({ overview }: { overview: ResultsOverview }) {
   const t = useTranslations("results");
   const { nps, csat, ces } = overview.metrics;
+  // the score as points or as a percent (T2.11.4); points only when there are some
+  const [view, setView] = useState<"percent" | "points">("percent");
+  const hasPoints = overview.average_points != null && overview.average_max_points != null;
+  const asPoints = hasPoints && view === "points";
 
   const duration = (seconds: number) => {
     const { key, values } = durationParts(seconds);
@@ -32,9 +37,42 @@ export default function OverviewTiles({ overview }: { overview: ResultsOverview 
         />
         <Tile
           label={t("averageScore")}
-          value={overview.average_score == null ? "—" : formatNumber(overview.average_score)}
-          unit={overview.average_score == null ? undefined : "/ 100"}
+          value={
+            asPoints
+              ? formatNumber(overview.average_points ?? 0)
+              : overview.average_score == null
+                ? "—"
+                : formatNumber(overview.average_score)
+          }
+          unit={
+            asPoints
+              ? t("pointsOutOf", { max: formatNumber(overview.average_max_points ?? 0) })
+              : overview.average_score == null
+                ? undefined
+                : "/ 100"
+          }
           note={t("scoredNote", { count: overview.scored_responses })}
+          extra={
+            hasPoints ? (
+              <div role="group" aria-label={t("scoreView")} className="flex gap-1 pt-1">
+                {(["percent", "points"] as const).map((v) => (
+                  <button
+                    key={v}
+                    type="button"
+                    aria-pressed={view === v}
+                    onClick={() => setView(v)}
+                    className={`px-2 py-0.5 rounded-md border text-xs transition-colors ${
+                      view === v
+                        ? "bg-primary text-primary-foreground border-primary"
+                        : "bg-background text-foreground border-border hover:bg-accent"
+                    }`}
+                  >
+                    {v === "percent" ? t("scoreAsPercent") : t("scoreAsPoints")}
+                  </button>
+                ))}
+              </div>
+            ) : null
+          }
         />
         <Tile
           label={t("averageTime")}
@@ -75,7 +113,21 @@ export default function OverviewTiles({ overview }: { overview: ResultsOverview 
   );
 }
 
-function Tile({ label, value, unit, note, hint }: { label: string; value: string; unit?: string; note?: string | null; hint?: string }) {
+function Tile({
+  label,
+  value,
+  unit,
+  note,
+  hint,
+  extra,
+}: {
+  label: string;
+  value: string;
+  unit?: string;
+  note?: string | null;
+  hint?: string;
+  extra?: React.ReactNode;
+}) {
   return (
     <section aria-label={label} title={hint} className="rounded-lg bg-card text-card-foreground border border-border shadow-sm p-4 flex flex-col gap-1">
       <h2 className="text-xs font-medium text-muted-foreground uppercase tracking-wide">{label}</h2>
@@ -84,6 +136,7 @@ function Tile({ label, value, unit, note, hint }: { label: string; value: string
         {unit && <span className="text-sm font-normal text-muted-foreground"> {unit}</span>}
       </p>
       {note && <p className="text-xs text-muted-foreground">{note}</p>}
+      {extra}
     </section>
   );
 }

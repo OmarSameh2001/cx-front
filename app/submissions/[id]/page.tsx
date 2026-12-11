@@ -1,5 +1,6 @@
 "use client";
 
+import { formatDateTime } from "@/utils/helper/dates";
 import Link from "next/link";
 import { use, useEffect, useState, type ReactNode } from "react";
 import { ArrowLeft, Pencil, Printer } from "lucide-react";
@@ -25,7 +26,7 @@ import { MediaScope } from "@/components/form/media/media-context";
 import { isFileAnswer } from "@/dto/file/file";
 import { KEYED_GRID_TYPES, isDisplayType, parseGridKey, parseRankingKey, splitChoices } from "@/dto/form/form-field";
 import { useLocale, useTranslations } from "next-intl";
-import { formatLocale, translated } from "@/i18n/dynamic";
+import { translated } from "@/i18n/dynamic";
 import { useAuth } from "@/app/_providers/auth-provider";
 import { durationParts } from "@/utils/results/format";
 import { LoadingLabel } from "@/components/loading/loading-label";
@@ -469,6 +470,15 @@ function FieldReveal({
           {t("acceptedAnswers")}: <bdi className="text-foreground">{field.accepted_answers.join(", ")}</bdi>
         </p>
       )}
+      {field.feedback && Object.keys(field.feedback).length > 0 && (
+        <ul className="flex flex-col gap-1 rounded-md bg-muted p-3 text-xs" data-testid="answer-feedback">
+          {feedbackOptions(field, answer).map((o) => (
+            <li key={o} dir="auto" className="text-foreground">
+              <span className="font-medium">{o}:</span> {field.feedback?.[o]}
+            </li>
+          ))}
+        </ul>
+      )}
       {correct != null && (
         <p
           className={[
@@ -546,8 +556,16 @@ function isCorrect(
 
 function formatDate(s: string, locale: string): string {
   try {
-    return new Date(s).toLocaleString(formatLocale(locale));
+    return formatDateTime(s, locale);
   } catch {
     return s;
   }
+}
+
+// The options whose explanation is shown (T2.11.17): the ones answered,
+// then the right ones, each once, as the form's key wrote them.
+function feedbackOptions(field: SubmissionDetailField, answer: unknown): string[] {
+  const chosen = Array.isArray(answer) ? answer.map(String) : answer == null || answer === "" ? [] : [String(answer)];
+  const right = field.right_answer ? splitChoices(field.right_answer, field.options) : [];
+  return [...new Set([...chosen, ...right])].filter((o) => field.feedback?.[o]);
 }

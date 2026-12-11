@@ -56,12 +56,16 @@ export interface InvitationsPayload {
   assignment_ids?: number[];
   message?: string | null;
   locale?: "en" | "ar" | null;
+  // email by default; SMS and WhatsApp go to the customer's phone number (T2.11.18)
+  channel?: "email" | "sms" | "whatsapp";
 }
 
 export interface InvitationsResult {
   queued: number;
   already_answered: number;
   recently_emailed: number;
+  // picked, but with no usable phone number (SMS and WhatsApp)
+  no_phone: number;
   // more are waiting than one call sends
   more: boolean;
 }

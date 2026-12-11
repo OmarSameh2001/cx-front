@@ -5,6 +5,7 @@
 // The API decides who may read it (GET /submissions/{id}/detail), so a
 // response of another organisation never reaches this page.
 
+import { formatDateTime } from "@/utils/helper/dates";
 import { use, useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 
@@ -15,7 +16,6 @@ import { LoadingLabel } from "@/components/loading/loading-label";
 import { isFileAnswer } from "@/dto/file/file";
 import { isDisplayType } from "@/dto/form/form-field";
 import type { SubmissionDetail } from "@/dto/submission/submission";
-import { formatLocale } from "@/i18n/dynamic";
 import { SubmissionService } from "@/services/submission/submission";
 import { showErrorToast } from "@/utils/toaster/toaster";
 
@@ -23,7 +23,7 @@ const submissionService = new SubmissionService();
 
 function when(value: string, locale: string): string {
   const at = new Date(value);
-  return Number.isNaN(at.getTime()) ? value : at.toLocaleString(formatLocale(locale));
+  return Number.isNaN(at.getTime()) ? value : formatDateTime(at, locale);
 }
 
 export default function PrintResponsePage({ params }: { params: Promise<{ id: string }> }) {

@@ -1,6 +1,8 @@
 "use client";
 
-import { createContext, useContext, useMemo, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import type { LookupResult } from "@/dto/lookup/lookup";
+import { LookupService } from "@/services/lookup/lookup";
 import type { FormSection, HiddenFieldDef } from "@/dto/form/form";
 import { isDisplayType, type FormField } from "@/dto/form/form-field";
 import { rankedFields } from "@/utils/form/conditions";
@@ -15,7 +17,12 @@ interface LogicScopeValue {
   hiddenFields: HiddenFieldDef[];
   /** "Q3. How was your visit?": questions numbered in the order rules read them. */
   numberOf: (field: FormField) => number;
+  /** The organisation's units and roles, for rules that read the respondent's (T2.11.13). */
+  units: LookupResult[];
+  roles: LookupResult[];
 }
+
+const lookups = new LookupService();
 
 const LogicContext = createContext<LogicScopeValue>({
   enabled: false,
@@ -23,6 +30,8 @@ const LogicContext = createContext<LogicScopeValue>({
   fields: [],
   hiddenFields: [],
   numberOf: () => 0,
+  units: [],
+  roles: [],
 });
 
 export function LogicScope({
@@ -38,12 +47,24 @@ export function LogicScope({
   hiddenFields: HiddenFieldDef[];
   children: ReactNode;
 }) {
+  // the choices a unit or role condition offers; the lists the person may see
+  const [units, setUnits] = useState<LookupResult[]>([]);
+  const [roles, setRoles] = useState<LookupResult[]>([]);
+  useEffect(() => {
+    if (!enabled) return;
+    let cancelled = false;
+    lookups.units(undefined, 100).then((r) => !cancelled && setUnits(r)).catch(() => undefined);
+    lookups.roles(undefined, 100).then((r) => !cancelled && setRoles(r)).catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [enabled]);
   const value = useMemo(() => {
     const numbers = new Map<string, number>();
     let n = 0;
     for (const f of rankedFields(sections, fields)) if (!isDisplayType(f.type)) numbers.set(f.id, ++n);
-    return { enabled, sections, fields, hiddenFields, numberOf: (f: FormField) => numbers.get(f.id) ?? 0 };
-  }, [enabled, sections, fields, hiddenFields]);
+    return { enabled, sections, fields, hiddenFields, numberOf: (f: FormField) => numbers.get(f.id) ?? 0, units, roles };
+  }, [enabled, sections, fields, hiddenFields, units, roles]);
   return <LogicContext.Provider value={value}>{children}</LogicContext.Provider>;
 }
 

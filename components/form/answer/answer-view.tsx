@@ -9,6 +9,8 @@ import { isGridType, splitChoices } from "@/dto/form/form-field";
 import { NOT_APPLICABLE, npsGroup, pointRange, type QuestionConfig } from "@/dto/form/question-config";
 import { ratingIcon } from "@/components/form/rating-icon";
 import { formatLocale } from "@/i18n/dynamic";
+import { formatDateTime } from "@/utils/helper/dates";
+import { currencyDecimals } from "@/utils/form/currency";
 
 interface Props {
   type: string;
@@ -31,7 +33,7 @@ function readableDate(value: string, locale: string): string | null {
   if (withTime) {
     const at = new Date(`${withTime[1]}T00:00:00Z`);
     if (Number.isNaN(at.getTime())) return null;
-    const text = new Intl.DateTimeFormat(formatLocale(locale), { dateStyle: "medium", timeZone: "UTC" }).format(at);
+    const text = formatDateTime(at, locale, { dateStyle: "medium", timeZone: "UTC" });
     return `${text} ${withTime[2]}`;
   }
   return null;
@@ -162,7 +164,8 @@ export default function AnswerView({ type, config, options, answer, label }: Pro
   if (type === "currency") {
     return (
       <span className="text-foreground" dir="ltr">
-        {config?.currency ?? ""} {String(answer)}
+        {config?.currency ?? ""}{" "}
+        {typeof answer === "number" ? answer.toFixed(currencyDecimals(config?.currency, config?.decimals)) : String(answer)}
       </span>
     );
   }

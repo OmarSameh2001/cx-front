@@ -35,7 +35,10 @@ export default function EndingScreen({
   children?: ReactNode;
 }) {
   const t = useTranslations("publicForm");
-  const redirect = safeUrl(ending?.redirect_url);
+  // another form of the same organisation, by its public link (T2.11.6)
+  const redirect = ending?.next_form_token
+    ? `/public/form/${encodeURIComponent(ending.next_form_token)}`
+    : safeUrl(ending?.redirect_url);
   const [left, setLeft] = useState(REDIRECT_SECONDS);
 
   useEffect(() => {

@@ -34,6 +34,11 @@ export interface PublicForm {
   anonymous?: boolean;
   allow_resume?: boolean;
   show_progress?: boolean;
+  hide_question_numbers?: boolean;
+  // a notice to tick before answering (T2.11.10), and whether a copy of the
+  // answers is emailed (T2.11.11)
+  consent?: { text: string; required: boolean } | null;
+  email_receipt?: boolean;
   // one question per screen (T2.10.12)
   layout?: "classic" | "one_per_screen";
   // the language to show the page in; auto: the respondent's own (T2.8.1)
@@ -49,6 +54,8 @@ export interface PublicForm {
   prefill_answers?: Record<string, unknown>;
   // its hidden values that the form's rules read (E2.3)
   hidden?: Record<string, unknown>;
+  // always empty: a public link has no unit or role (T2.11.13)
+  respondent?: Record<string, number>;
   // who and which branch the link says the response is about (T2.5.1)
   subject?: { employee_name: string | null; unit_name: string | null } | null;
   // the form needs a branch or employee this link doesn't give
@@ -117,6 +124,10 @@ export interface PublicSubmitRequest extends PublicRespondentExtras {
   answers: Record<string, unknown>;
   // finishes this saved draft
   resume_token?: string | null;
+  // the consent notice was ticked (T2.11.10)
+  consent?: boolean;
+  // the email receipt's language, when the form sets none (T2.11.11)
+  locale?: string | null;
 }
 
 export interface PublicSubmitResponse {

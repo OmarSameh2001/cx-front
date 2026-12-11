@@ -179,7 +179,8 @@
     "SAR": "Saudi riyal (SAR)",
     "EGP": "Egyptian pound (EGP)",
     "AED": "UAE dirham (AED)",
-    "USD": "US dollar (USD)"
+    "USD": "US dollar (USD)",
+    "OMR": "Omani rial (OMR)"
   },
   "incomplete": {
     "needsPicture": "Add a picture to \"{question}\", or remove it.",
@@ -238,6 +239,15 @@
   "wholeNumbersOnly": "Whole numbers only",
   "amountAnswerText": "Amount",
   "currencyLabel": "Currency",
+  "decimalsLabel": "Decimal places",
+  "decimalsDefault": "Currency default (OMR: 3, others: 2)",
+  "moveToSection": "Move to another section",
+  "moveToSectionPlaceholder": "Move to…",
+  "movedToSection": "Question moved to \"{section}\".",
+  "embedCode": "Embed code",
+  "embedHint": "Paste this on a web page to show the form inside it.",
+  "copyEmbed": "Copy embed code",
+  "embedCopied": "Embed code copied",
   "step": "Step",
   "lowLabel": "Label for the start (optional)",
   "highLabel": "Label for the end (optional)",
@@ -286,6 +296,11 @@
     "shuffleQuestionsHint": "Within each section; headings and text blocks stay where they are. Each attempt keeps its order.",
     "shuffleOptions": "Shuffle answer options",
     "showProgress": "Show a progress bar",
+    "hideQuestionNumbers": "Hide question numbers",
+    "hideQuestionNumbersHint": "Respondents see the questions without 1, 2, 3.",
+    "endingNextForm": "Then send them to another form",
+    "endingNextFormNone": "No other form",
+    "endingNextFormHint": "Only published forms of your organisation that have a public link.",
     "notify": "Tell people about each response",
     "notifyHint": "They get a notification each time someone submits.",
     "channel": {
@@ -329,7 +344,25 @@
       "optional": "Optional",
       "required": "Required"
     },
-    "onePerScreen": "One question per screen"
+    "onePerScreen": "One question per screen",
+    "responseLimit": "Close after this many responses",
+    "responseLimitHint": "The form then behaves as if its closing date had passed.",
+    "responseLimitOff": "No limit",
+    "consent": "Ask respondents to accept a notice first",
+    "consentHint": "A tick box before they start. When it was ticked is kept with the response.",
+    "consentDefault": "I agree that my answers are stored and used.",
+    "consentText": "Notice text",
+    "consentRequired": "Respondents must accept it to submit",
+    "emailReceipt": "Email respondents a copy of their answers",
+    "emailReceiptHint": "Only to people who gave an email address. Never on anonymous forms.",
+    "attemptPolicy": "Attempts that count in results",
+    "attemptPolicyHint": "When someone takes the exam more than once. Applies to the overview, the summary and exports.",
+    "attemptPolicies": {
+      "all": "Every attempt",
+      "best": "The best attempt",
+      "latest": "The latest attempt",
+      "average": "The average of attempts (scores in the overview)"
+    }
   },
   "prefill": {
     "title": "Prefilled link",
@@ -416,7 +449,13 @@
     "addRoute": "Add route",
     "removeRoute": "Remove route",
     "invalidRemoved": "Some conditions or routes no longer fit the form and were removed before saving.",
-    "otherOption": "Other (own answer)"
+    "otherOption": "Other (own answer)",
+    "respondentUnit": "Respondent's unit (signed in)",
+    "respondentRole": "Respondent's role (signed in)",
+    "addRequiredIf": "Required only if…",
+    "requiredIf": "Required only if…",
+    "removeRequiredIf": "Not required",
+    "requiredIfHint": "Required only while these conditions hold and the question is shown. A public link has no unit or role, so conditions on them don't hold there."
   },
   "gradedByHand": "Graded by hand: a reviewer gives it points on the response.",
   "scoringEditor": {
@@ -528,7 +567,14 @@
       "status": {
         "queued": "Sending…",
         "failed": "Email failed"
-      }
+      },
+      "channel": "Send by",
+      "channels": {
+        "email": "Email",
+        "sms": "SMS",
+        "whatsapp": "WhatsApp"
+      },
+      "noPhone": "{count, plural, one {# customer has} other {# customers have}} no phone number in international form (+968...), so nothing was sent to them."
     }
   },
   "viewResults": "Results",
@@ -751,5 +797,52 @@
     "noLists": "There are no answer lists yet: add one under Organisation.",
     "setsSubject": "Count the response under the branch picked",
     "preview": "Search and pick an answer"
+  },
+  "noneOfTheAbove": "\"None of the above\" option",
+  "noneOfTheAboveOff": "Not used",
+  "logicTools": {
+    "title": "Logic check and path tester",
+    "warningCount": "{count, plural, one {# warning} other {# warnings}}",
+    "unsaved": "Unsaved changes aren't included: the check and the test run on the saved draft.",
+    "checkTitle": "Logic check",
+    "checking": "Checking…",
+    "checkFailed": "The check couldn't run. Try again in a moment.",
+    "noWarnings": "No dead ends found: every section can be reached and every condition can hold.",
+    "warning": {
+      "unreached_section": "No route or default leads to the section \"{section}\", so respondents never see it.",
+      "route_never_holds": "A route after \"{section}\" has a condition that is never true, so it is never taken.",
+      "route_shadowed": "A route after \"{section}\" is never reached: an earlier route always applies.",
+      "section_empty": "The section \"{section}\" has no questions.",
+      "question_never_shown": "The question \"{question}\" is never shown: its condition is never true.",
+      "rule_reads_missing": "A condition on \"{where}\" reads a question that is no longer in the form"
+    },
+    "someSection": "A section",
+    "sectionNumber": "Section {number}",
+    "untitledQuestion": "Untitled question",
+    "testTitle": "Test a path",
+    "testHint": "Answer as a respondent would, then run the test to see the sections they would visit, the questions shown and skipped, the score and the ending. Nothing is saved or counted.",
+    "asUnit": "Test as a respondent in unit",
+    "asRole": "Test as a respondent with role",
+    "publicLink": "Public link (none)",
+    "noQuestions": "Add questions to test a path.",
+    "run": "Run test",
+    "running": "Testing…",
+    "runFailed": "The test couldn't run.",
+    "clear": "Clear answers",
+    "path": "Path",
+    "noSections": "The form has no sections",
+    "shown": "Questions shown ({count})",
+    "skipped": "Questions skipped ({count})",
+    "score": "Score",
+    "notScored": "not scored",
+    "ending": "Ending",
+    "noEnding": "none",
+    "problems": "A real response would be refused ({count})"
+  },
+  "feedback": {
+    "title": "Explanation per answer (optional)",
+    "hint": "Kept with the answer key. Respondents read it only after submitting, and only if the form shows results.",
+    "placeholder": "Why this answer is right or wrong",
+    "for": "Explanation for {option}"
   }
 }

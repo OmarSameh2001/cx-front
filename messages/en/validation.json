@@ -10,7 +10,7 @@
     "whole": "Enter a whole number.",
     "min": "Enter {min} or more.",
     "max": "Enter {max} or less.",
-    "decimals": "Use at most 2 decimal places.",
+    "decimals": "Use at most {max} decimal places.",
     "step": "Pick a step of {step}.",
     "email": "Enter a valid email address.",
     "phone": "Enter a valid phone number.",
@@ -41,6 +41,7 @@
     "dayMonthTime": "Pick a day, a month and a time.",
     "duration": "Enter hours, minutes and seconds.",
     "rankAll": "Put every option in order.",
-    "rankTop": "Put your top {count} in order."
+    "rankTop": "Put your top {count} in order.",
+    "exclusive": "\"{option}\" can't be chosen together with other options."
   }
 }

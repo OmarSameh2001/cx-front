@@ -37,7 +37,7 @@ import EndingScreen from "@/components/form/answer/ending-screen";
 import { useContentDirection } from "@/components/form/answer/form-language";
 import { progressOf } from "@/utils/form/progress";
 import type { EndingRead } from "@/dto/submission/submission";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { translated } from "@/i18n/dynamic";
 import { LoadingLabel } from "@/components/loading/loading-label";
 
@@ -72,6 +72,8 @@ export default function ExamPage({
   const tp = useTranslations("publicForm");
   const tc = useTranslations("common");
   const tt = useTranslations("table");
+  const tf = useTranslations("forms");
+  const locale = useLocale();
   const router = useRouter();
 
   // ?edit=<submission id>: change a submitted response (T2.2.11);
@@ -87,11 +89,13 @@ export default function ExamPage({
   // after submitting: the ending earned (T2.2.2)
   const [finished, setFinished] = useState<{ id: number; ending: EndingRead | null } | null>(null);
 
-  const [form, setForm] = useState<RespondentForm | null>(null);
+  const [loadedForm, setForm] = useState<RespondentForm | null>(null);
   const [submission, setSubmission] = useState<SubmissionRead | null>(null);
   const [answers, setAnswers] = useState<Record<string, unknown>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // the consent notice's tick box (T2.11.10)
+  const [consent, setConsent] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [draftSaving, setDraftSaving] = useState(false);
   // the last save failed: the respondent's latest answers aren't stored yet
@@ -102,7 +106,27 @@ export default function ExamPage({
 
   // --- which questions are shown and where the path goes (E2.3) ---
   // cheap enough to work out on every render
-  const logicPath = walk({ sections: form?.sections, fields: form?.fields ?? NO_FIELDS }, answers, form?.hidden);
+  const logicPath = walk(
+    { type: loadedForm?.type, sections: loadedForm?.sections, fields: loadedForm?.fields ?? NO_FIELDS },
+    answers,
+    loadedForm?.hidden,
+    loadedForm?.respondent
+  );
+  // the form as answered: a question a `required_if` rule holds for is required (T2.11.14);
+  // exams have no required questions, so no rule makes one. Keyed by the ids, as
+  // logicPath is made anew on every render.
+  const requiredNow = [...logicPath.required].join(",");
+  const form = useMemo(
+    () => {
+      if (!loadedForm) return null;
+      const ids = new Set(requiredNow ? requiredNow.split(",").map(Number) : []);
+      return {
+        ...loadedForm,
+        fields: loadedForm.fields.map((f) => (!f.is_required && ids.has(f.id) ? { ...f, is_required: true } : f)),
+      };
+    },
+    [loadedForm, requiredNow]
+  );
 
   const dirtyRef = useRef(false);
   const answersRef = useRef<Record<string, unknown>>({});
@@ -304,7 +328,11 @@ export default function ExamPage({
       // when time runs out, a half-typed answer is left out rather than
       // losing the whole attempt to it
       const sent = auto ? validAnswers(form?.fields ?? NO_FIELDS, answersRef.current) : answersRef.current;
-      const final = await submissionService.submit(s.id, { answers: sent });
+      const final = await submissionService.submit(s.id, {
+        answers: sent,
+        consent: form?.consent ? consent : undefined,
+        locale,
+      });
       setSubmission(final);
       submittedRef.current = true;
       showSuccessToast(t("saved"));
@@ -326,7 +354,7 @@ export default function ExamPage({
     } finally {
       setSubmitting(false);
     }
-  }, [form, router, saveDraft, t]);
+  }, [form, router, saveDraft, t, consent, locale]);
 
   async function saveEdit() {
     const s = submissionRef.current;
@@ -444,6 +472,10 @@ export default function ExamPage({
   function handleSubmitClick() {
     // one question per screen goes through the whole path, not page by page
     if (!answersOk(paged ? (onePerScreen ? logicPath.sections ?? [] : pager.path) : null)) return;
+    if (!editing && form?.consent?.required && !consent) {
+      showErrorToast(tf("consentNeeded"));
+      return;
+    }
     doSubmit(false);
   }
 
@@ -533,6 +565,9 @@ export default function ExamPage({
           </div>
           {editing && <p className="text-xs text-muted-foreground mt-2">{tp("editingResponse")}</p>}
           {form.anonymous && !editing && <p className="text-xs text-muted-foreground mt-2">{tp("anonymousNote")}</p>}
+          {form.email_receipt && !form.anonymous && !editing && (
+            <p className="text-xs text-muted-foreground mt-2">{tf("emailReceiptNote")}</p>
+          )}
           {form.subject && (
             <div className="mt-3">
               <SubjectPicker submissionId={submission.id} subject={form.subject} readOnly={editing} />
@@ -540,6 +575,24 @@ export default function ExamPage({
           )}
           {progress != null && <div className="mt-3"><ProgressBar value={progress} /></div>}
         </header>
+
+        {form.consent && !editing && (
+          <section className="rounded-lg bg-card text-card-foreground border border-border shadow-sm p-5">
+            <label className="flex items-start gap-3 cursor-pointer">
+              <input
+                type="checkbox"
+                data-testid="consent-box"
+                checked={consent}
+                onChange={(e) => setConsent(e.target.checked)}
+                disabled={submitting}
+                className="h-4 w-4 mt-0.5 accent-primary"
+              />
+              <span dir="auto" className="text-sm text-foreground whitespace-pre-line">
+                {form.consent.text}
+              </span>
+            </label>
+          </section>
+        )}
 
         {/* Enter in a lone input would otherwise submit natively and reload */}
         <form

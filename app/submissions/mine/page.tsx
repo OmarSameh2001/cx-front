@@ -1,5 +1,6 @@
 "use client";
 
+import { formatDateTime } from "@/utils/helper/dates";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useSearchParams } from "next/navigation";
@@ -8,7 +9,6 @@ import { SubmissionService } from "@/services/submission/submission";
 import type { SubmissionRead } from "@/dto/submission/submission";
 import { showErrorToast } from "@/utils/toaster/toaster";
 import { useLocale, useTranslations } from "next-intl";
-import { formatLocale } from "@/i18n/dynamic";
 
 const submissionService = new SubmissionService();
 
@@ -106,7 +106,7 @@ export default function MySubmissionsPage() {
 
 function formatDate(s: string, locale: string): string {
   try {
-    return new Date(s).toLocaleString(formatLocale(locale));
+    return formatDateTime(s, locale);
   } catch {
     return s;
   }

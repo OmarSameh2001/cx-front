@@ -14,6 +14,7 @@ import {
   optionsOf,
   displayOp,
   emptySet,
+  isIdKind,
   opsFor,
   parseSet,
   valueShape,
@@ -52,7 +53,7 @@ export default function ConditionEditor({ rule: given, onChange, questions, disa
   // a route without conditions yet holds `false`: nothing to show
   const rule = given === false ? null : given;
   const t = useTranslations("builder.logic");
-  const { hiddenFields, numberOf } = useLogicScope();
+  const { hiddenFields, numberOf, units, roles } = useLogicScope();
   const [set, setSet] = useState<ConditionSet>(() => parseSet(rule) ?? emptySet());
   // the rule this editor last wrote or was given; a change from outside
   // (a condition dropped before saving) starts it again from the new rule
@@ -83,7 +84,12 @@ export default function ConditionEditor({ rule: given, onChange, questions, disa
       label: t("hiddenField", { key: h.label?.trim() || h.key }),
       source: { kind: "hidden" as const, name: h.key },
     })),
+    // a signed-in respondent's own unit and role; empty on a public link
+    { value: "r:unit", label: t("respondentUnit"), source: { kind: "respondent" as const, name: "unit" as const } },
+    { value: "r:role", label: t("respondentRole"), source: { kind: "respondent" as const, name: "role" as const } },
   ];
+  const choicesOf = (source: Source) =>
+    source.kind === "respondent" ? (source.name === "unit" ? units : roles) : [];
 
   function questionLabel(f: FormField) {
     return t("questionOption", { number: numberOf(f), question: f.question.trim() || t("untitled") });
@@ -92,7 +98,8 @@ export default function ConditionEditor({ rule: given, onChange, questions, disa
   const fieldOf = (source: Source) =>
     source.kind === "q" ? questions.find((f) => f.key === source.key) : undefined;
 
-  const newCondition = (): Condition | null => starterCondition(questions, hiddenFields);
+  const newCondition = (): Condition | null =>
+    starterCondition(questions, hiddenFields, units.map((o) => o.id), true);
 
   if (custom) {
     return (
@@ -165,6 +172,7 @@ export default function ConditionEditor({ rule: given, onChange, questions, disa
               key={ci}
               condition={c}
               sources={sources}
+              choicesOf={choicesOf}
               field={fieldOf(c.source)}
               disabled={disabled}
               onChange={(next) =>
@@ -242,6 +250,7 @@ function rowsOf(field?: FormField): string[] {
 function ConditionRow({
   condition,
   sources,
+  choicesOf,
   field,
   disabled,
   onChange,
@@ -249,6 +258,7 @@ function ConditionRow({
 }: {
   condition: Condition;
   sources: { value: string; label: string; source: Source; field?: FormField }[];
+  choicesOf: (source: Source) => { id: number; name: string }[];
   field?: FormField;
   disabled?: boolean;
   onChange: (c: Condition) => void;
@@ -256,7 +266,8 @@ function ConditionRow({
 }) {
   const t = useTranslations("builder.logic");
   const { source } = condition;
-  const sourceValue = source.kind === "q" ? `q:${source.key}` : `h:${source.name}`;
+  const sourceValue =
+    source.kind === "q" ? `q:${source.key}` : source.kind === "respondent" ? `r:${source.name}` : `h:${source.name}`;
   const known = sources.some((s) => s.value === sourceValue);
   const row = source.kind === "q" ? source.row : undefined;
   const kind = kindOf(source, field);
@@ -265,7 +276,12 @@ function ConditionRow({
   const options = optionsOf(field, row);
 
   const setOp = (next: Op) => {
-    const value = next === "na" ? NOT_APPLICABLE : defaultValue(next, kind, options);
+    const value =
+      next === "na"
+        ? NOT_APPLICABLE
+        : isIdKind(kind)
+          ? typeof condition.value === "number" ? condition.value : (choicesOf(source)[0]?.id ?? 0)
+          : defaultValue(next, kind, options);
     onChange({ source, op: next === "na" ? "eq" : next, value: next === "na" ? value : value });
   };
 
@@ -277,7 +293,7 @@ function ConditionRow({
         disabled={disabled}
         onChange={(e) => {
           const picked = sources.find((s) => s.value === e.target.value);
-          if (picked) onChange(conditionFor(picked.source, picked.field));
+          if (picked) onChange(conditionFor(picked.source, picked.field, choicesOf(picked.source).map((o) => o.id)));
         }}
         className={`${SELECT} sm:max-w-[16rem]`}
       >
@@ -323,6 +339,7 @@ function ConditionRow({
           shape={valueShape(condition.op)}
           kind={kind}
           options={options}
+          ids={isIdKind(kind) ? choicesOf(source) : undefined}
           value={condition.value}
           disabled={disabled}
           onChange={(value) => onChange({ ...condition, value })}
@@ -349,6 +366,7 @@ function ValueInput({
   shape,
   kind,
   options,
+  ids,
   value,
   disabled,
   onChange,
@@ -356,6 +374,7 @@ function ValueInput({
   shape: ReturnType<typeof valueShape>;
   kind: ValueKind;
   options: string[];
+  ids?: { id: number; name: string }[];
   value: unknown;
   disabled?: boolean;
   onChange: (value: unknown) => void;
@@ -412,6 +431,29 @@ function ValueInput({
           className={`${INPUT} w-28`}
         />
       </div>
+    );
+  }
+
+  if (ids) {
+    // a unit or role: its id is the value; one since removed stays listed
+    const current = typeof value === "number" ? value : 0;
+    return (
+      <select
+        aria-label={t("value")}
+        value={current}
+        disabled={disabled}
+        onChange={(e) => onChange(Number(e.target.value))}
+        className={`${SELECT} sm:max-w-[14rem]`}
+      >
+        {!ids.some((o) => o.id === current) && (
+          <option value={current}>{current ? t("removedOption", { value: String(current) }) : t("pickValue")}</option>
+        )}
+        {ids.map((o) => (
+          <option key={o.id} value={o.id}>
+            {o.name}
+          </option>
+        ))}
+      </select>
     );
   }
 

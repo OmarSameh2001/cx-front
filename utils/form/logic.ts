@@ -10,13 +10,18 @@
 //                             cleaned up per type: see answerValue
 //   {"var": "q.<key>.<row>"}  a grid row's answer, rows counted from 0
 //   {"var": "hidden.<name>"}  a value from the signed prefilled link
+//   {"var": "respondent.unit"} a signed-in respondent's unit id, and
+//   {"var": "respondent.role"} their role id, which the server took from
+//                             their token (T2.11.13); null on a public link
 //
 // A question is shown when it is on the path (its section was visited, or
 // it has no section) and its `visible_if` holds (no rule: always). A hidden
 // question's answer reads as null, for every rule. A section's routes are
 // tried in order after it: the first whose `when` holds says where to go;
 // none does: `next_section_id`, else the next section. Old forms keep
-// `branching` on a question; sectionRoutes reads it as routes.
+// `branching` on a question; sectionRoutes reads it as routes. A question is
+// required when `is_required` says so or its `config.required_if` rule holds
+// (T2.11.14); path.required lists those, and exams don't use the rule.
 
 import { RuleError, evaluateRule, truthy, type Rule } from "@/utils/rules/engine";
 
@@ -43,7 +48,7 @@ export interface LogicField {
   visible_if?: Rule | null;
   branching?: Record<string, SectionTarget> | null;
   options?: string[] | null;
-  config?: { rows?: unknown; allow_other?: unknown } | null;
+  config?: { rows?: unknown; allow_other?: unknown; required_if?: Rule | null } | null;
 }
 
 export interface Path {
@@ -51,11 +56,15 @@ export interface Path {
   sections: number[] | null;
   /** Ids of the fields shown (questions and display blocks). */
   shown: Set<number>;
+  /** Ids of the shown questions a `required_if` rule makes required. */
+  required: Set<number>;
 }
 
 const KEY = "[A-Za-z0-9_-]{1,32}";
 const ANSWER_REF = new RegExp(`^q\\.(${KEY})(?:\\.(0|[1-9][0-9]{0,2}))?$`);
 const HIDDEN_REF = /^hidden\.([a-z][a-z0-9_]{0,39})$/;
+const RESPONDENT_REF = /^respondent\.(unit|role)$/;
+const RESPONDENT_KEYS = ["unit", "role"] as const;
 // the number answers may be written as, the same in Python and JS
 const NUMBER = /^[+-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+-]?[0-9]+)?$/;
 const BLANKS = /^[ \t\n\r]+|[ \t\n\r]+$/g;
@@ -179,7 +188,7 @@ export function answerValue(field: LogicField, raw: unknown): unknown {
 // ── what rules refer to ─────────────────────────────────────────────────────
 
 export interface Ref {
-  kind: "q" | "hidden";
+  kind: "q" | "hidden" | "respondent";
   name: string;
   row?: number;
 }
@@ -196,7 +205,31 @@ export function parseRef(path: string): Ref {
   }
   const hidden = HIDDEN_REF.exec(path);
   if (hidden) return { kind: "hidden", name: hidden[1] };
+  const respondent = RESPONDENT_REF.exec(path);
+  if (respondent) return { kind: "respondent", name: respondent[1] };
   throw new UnknownReference(path);
+}
+
+/** What rules may read about a signed-in respondent: whole-number unit and role ids. */
+export function respondentValues(respondent: unknown): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (typeof respondent !== "object" || respondent === null || Array.isArray(respondent)) return out;
+  for (const k of RESPONDENT_KEYS) {
+    const v = (respondent as Record<string, unknown>)[k];
+    if (typeof v === "number" && Number.isInteger(v)) out[k] = v;
+  }
+  return out;
+}
+
+/** The rule that makes a question required, or null. */
+export function requiredRule(field: LogicField): Rule | null {
+  const rule = field.config?.required_if;
+  return rule === undefined ? null : rule;
+}
+
+/** The questions as respondents answer them: the ones a `required_if` rule makes required, marked. */
+export function withRequired<F extends { id: number; is_required: boolean }>(fields: F[], path: Path): F[] {
+  return fields.map((f) => (!f.is_required && path.required.has(f.id) ? { ...f, is_required: true } : f));
 }
 
 /** What a rule reads, in the order written. Throws DynamicReference or UnknownReference. */
@@ -279,11 +312,14 @@ const rank = (f: LogicField) => [f.order ?? 0, f.id] as const;
 
 /** The respondent's path through the form for these answers and hidden values. */
 export function walk(
-  form: { sections?: LogicSection[] | null; fields: LogicField[] },
+  form: { type?: string | null; sections?: LogicSection[] | null; fields: LogicField[] },
   answers: Record<string, unknown> | null | undefined,
   hidden?: Record<string, unknown> | null,
+  respondent?: Record<string, unknown> | null,
 ): Path {
   const given = answers ?? {};
+  const respondentData = respondentValues(respondent);
+  const isExam = form.type === "exam";
   const hiddenValues: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(hidden ?? {})) hiddenValues[k] = v;
   const fields = form.fields;
@@ -321,7 +357,7 @@ export function walk(
     for (const ref of refs) {
       if (ref.kind === "q" && !own(q, ref.name)) q[ref.name] = value(ref.name, horizon);
     }
-    return { q, hidden: hiddenValues };
+    return { q, hidden: hiddenValues, respondent: respondentData };
   };
   function shown(f: LogicField): boolean {
     if (!onPath(f)) return false;
@@ -348,10 +384,21 @@ export function walk(
       return 0;
     });
 
+  const requiredIds = (ids: Set<number>): Set<number> => {
+    const out = new Set<number>();
+    if (isExam) return out;
+    for (const f of fields) {
+      const rule = requiredRule(f);
+      if (rule === null || !ids.has(f.id) || DISPLAY_TYPES.has(f.type)) continue;
+      if (safeTruthy(rule, dataFor(rule, sectionPos(f)), false)) out.add(f.id);
+    }
+    return out;
+  };
+
   if (sections.length === 0) {
     const ids = new Set<number>();
     for (const f of byRank(rank)) if (shown(f)) ids.add(f.id);
-    return { sections: null, shown: ids };
+    return { sections: null, shown: ids, required: requiredIds(ids) };
   }
 
   const path: number[] = [];
@@ -380,7 +427,7 @@ export function walk(
 
   const ids = new Set<number>();
   for (const f of byRank((f) => [sectionPos(f), ...rank(f)])) if (shown(f)) ids.add(f.id);
-  return { sections: path, shown: ids };
+  return { sections: path, shown: ids, required: requiredIds(ids) };
 }
 
 /** The answers a finished response keeps: only those the path showed. */

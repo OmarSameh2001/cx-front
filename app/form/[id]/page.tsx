@@ -53,6 +53,7 @@ import SettingsEditor, { behaviourOf, cleanBehaviour } from "@/components/form/s
 import QrCode from "@/components/qr-code";
 import PrefillLinkPanel from "@/components/form/prefill-link-panel";
 import VersionsPanel from "@/components/form/versions-panel";
+import LogicToolsPanel from "@/components/form/logic-tools-panel";
 import CustomerAssignmentsPanel from "@/components/form/customer-assignments-panel";
 import ScoringEditor, { RegradePanel, cleanScoring, scoringOf } from "@/components/form/scoring-editor";
 import { MediaScope } from "@/components/form/media/media-context";
@@ -81,6 +82,7 @@ import {
   showLoadingError,
 } from "@/utils/toaster/toaster";
 import { orderedSections, sectionBranchTargets } from "@/utils/form/branching";
+import { embedSnippet } from "@/utils/form/embed";
 import { sanitizeLogic, withRoutes } from "@/utils/form/conditions";
 import { useBuilderHistory } from "@/utils/form/use-builder-history";
 import { editorKey, type EditorState } from "@/utils/form/editor-state";
@@ -429,6 +431,20 @@ export default function FormEditPage({
     });
   };
 
+  // a question goes to the end of another section (T2.11.3); rules that no
+  // longer fit are cleared, as for any other change of order
+  const moveFieldToSection = (fieldId: string, sectionId: number) => {
+    const target = sections.find((s) => s.id === sectionId);
+    if (!target) return;
+    const order = Math.max(-1, ...fields.map((f) => f.order)) + 1;
+    applySections(
+      sections,
+      fields.map((f) => (f.id === fieldId ? { ...f, section_id: sectionId, order } : f)),
+      t("branchingClearedOrder")
+    );
+    showInfoToast(t("movedToSection", { section: target.title || String(sections.indexOf(target) + 1) }));
+  };
+
   const reorderFieldsInSection = (sectionId: number, reordered: FormField[]) => {
     setFields((prev) => {
       const others = prev.filter((f) => f.section_id !== sectionId);
@@ -743,6 +759,16 @@ export default function FormEditPage({
     try {
       await navigator.clipboard.writeText(publicUrl);
       showSuccessToast(t("linkCopied"));
+    } catch {
+      showErrorToast(t("copyFailed"));
+    }
+  }
+
+  async function copyEmbed() {
+    if (!publicUrl || !form) return;
+    try {
+      await navigator.clipboard.writeText(embedSnippet(publicUrl, form.name));
+      showSuccessToast(t("embedCopied"));
     } catch {
       showErrorToast(t("copyFailed"));
     }
@@ -1064,7 +1090,7 @@ export default function FormEditPage({
             </header>
 
             <ThemeEditor key={form?.id ?? "new"} theme={theme} onChange={setTheme} />
-            <SettingsEditor value={behaviour} onChange={setBehaviour} formType={formType} sections={sections} />
+            <SettingsEditor value={behaviour} onChange={setBehaviour} formType={formType} sections={sections} formId={form?.id} />
             <ScoringEditor value={scoring} onChange={setScoring} formType={formType} sections={hasSections ? sections : []} />
             <VersionsPanel form={form} canRestore={isCreator} onRestored={afterRestore} />
             {form.current_version && form.has_submissions && isScored(form.type, form.scoring) &&
@@ -1072,6 +1098,7 @@ export default function FormEditPage({
                 <RegradePanel formId={form.id} unpublishedChanges={!!form.has_unpublished_changes} />
               )}
             <PrefillLinkPanel form={form} />
+            <LogicToolsPanel form={form} unsaved={builder.dirty} />
             {(isAdmin || !!permissions["customers:read"]) &&
               canManageForm(form, { userId: user?.id, isAdmin, permissions }) && (
                 <CustomerAssignmentsPanel form={form} />
@@ -1190,6 +1217,10 @@ export default function FormEditPage({
                         onDuplicateField={(fieldId) => duplicateField(fieldId)}
                         onFocusField={(fid) => setActiveId(fid)}
                         onMoveSection={(by) => moveSection(idx, by)}
+                        moveTargets={sections
+                          .map((s, i) => ({ id: s.id, label: `${i + 1}. ${s.title}` }))
+                          .filter((s) => s.id !== section.id)}
+                        onMoveField={moveFieldToSection}
                         onReorderFields={(reordered) =>
                           reorderFieldsInSection(section.id, reordered)
                         }
@@ -1293,6 +1324,29 @@ export default function FormEditPage({
                       <Trash2 className="h-3 w-3" />
                       {t("revoke")}
                     </button>
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <span className="text-xs text-muted-foreground">{t("embedCode")}</span>
+                    <div className="flex items-start gap-2 rounded-md border border-border bg-background px-3 py-2">
+                      <textarea
+                        readOnly
+                        dir="ltr"
+                        rows={3}
+                        aria-label={t("embedCode")}
+                        data-testid="embed-code"
+                        value={embedSnippet(publicUrl, form.name)}
+                        className="min-w-0 flex-1 bg-transparent outline-none text-xs font-mono text-foreground resize-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={copyEmbed}
+                        className="shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded text-xs border border-border hover:bg-muted/60"
+                      >
+                        <Copy className="h-3 w-3" />
+                        {t("copyEmbed")}
+                      </button>
+                    </div>
+                    <p className="text-xs text-muted-foreground">{t("embedHint")}</p>
                   </div>
                   <QrCode value={publicUrl} fileName={`form-${form.id}-qr`} />
                 </div>

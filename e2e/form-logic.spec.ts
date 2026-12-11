@@ -28,11 +28,13 @@ const LOGIC_TS = path.resolve(__dirname, "../utils/form/logic.ts");
 type ValueCase = { name: string; field: Partial<LogicField>; raw: unknown; value: unknown };
 type PathCase = {
   name: string;
-  form: { sections?: unknown[]; fields: Partial<LogicField>[] };
+  form: { type?: string; sections?: unknown[]; fields: Partial<LogicField>[] };
   answers: Record<string, unknown>;
   hidden?: Record<string, unknown>;
+  respondent?: Record<string, unknown>;
   sections: number[] | null;
   shown: number[];
+  required?: number[];
 };
 const shared = JSON.parse(readFileSync(path.join(FORMS_DIR, "logic_cases.json"), "utf8"));
 const values: ValueCase[] = shared.values;
@@ -66,7 +68,7 @@ function same(actual: unknown, expected: unknown): boolean {
   return actual === expected;
 }
 
-type Outcome = { value?: unknown; sections?: number[] | null; shown?: number[] };
+type Outcome = { value?: unknown; sections?: number[] | null; shown?: number[]; required?: number[] };
 
 function check(valueOutcomes: Outcome[], pathOutcomes: Outcome[]) {
   const failures = [
@@ -75,7 +77,11 @@ function check(valueOutcomes: Outcome[], pathOutcomes: Outcome[]) {
     ),
     ...paths.flatMap((c, i) => {
       const got = pathOutcomes[i];
-      const ok = same(got.sections, c.sections) && same([...got.shown!].sort((a, b) => a - b), [...c.shown].sort((a, b) => a - b));
+      const sorted = (ids: number[]) => [...ids].sort((a, b) => a - b);
+      const ok =
+        same(got.sections, c.sections) &&
+        same(sorted(got.shown!), sorted(c.shown)) &&
+        (c.required === undefined || same(sorted(got.required!), sorted(c.required)));
       return ok ? [] : [`${c.name}: got ${JSON.stringify(got)}, wanted ${JSON.stringify({ sections: c.sections, shown: c.shown })}`];
     }),
   ];
@@ -94,11 +100,12 @@ test("every shared case passes in Node", () => {
     values.map((c) => ({ value: answerValue(fieldOf(c.field), c.raw) })),
     paths.map((c) => {
       const p = walk(
-        { sections: c.form.sections as never, fields: c.form.fields.map(fieldOf) },
+        { type: c.form.type, sections: c.form.sections as never, fields: c.form.fields.map(fieldOf) },
         c.answers,
         c.hidden ?? null,
+        c.respondent ?? null,
       );
-      return { sections: p.sections, shown: [...p.shown] };
+      return { sections: p.sections, shown: [...p.shown], required: [...p.required] };
     }),
   );
 });
@@ -126,9 +133,14 @@ test("every shared case passes inside the browser", async ({ page }) => {
     return JSON.stringify([
       values.map((c) => ({ value: logic.answerValue(fieldOf(c.field), c.raw) ?? null })),
       paths.map((c) => {
-        const form = c.form as { sections?: never; fields: Record<string, unknown>[] };
-        const p = logic.walk({ sections: form.sections, fields: form.fields.map(fieldOf) }, c.answers, c.hidden ?? null);
-        return { sections: p.sections, shown: [...p.shown] };
+        const form = c.form as { type?: string; sections?: never; fields: Record<string, unknown>[] };
+        const p = logic.walk(
+          { type: form.type, sections: form.sections, fields: form.fields.map(fieldOf) },
+          c.answers,
+          c.hidden ?? null,
+          (c.respondent as never) ?? null,
+        );
+        return { sections: p.sections, shown: [...p.shown], required: [...p.required] };
       }),
     ]);
   }, JSON.stringify({ values, paths }));

@@ -1,9 +1,10 @@
 "use client";
 
+import { formatDateTime } from "@/utils/helper/dates";
 import Link from "next/link";
 import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, ChartColumn } from "lucide-react";
+import { ArrowLeft, ChartColumn, PenLine } from "lucide-react";
 import Table from "@/components/table/table";
 import FilterBar from "@/components/results/filter-bar";
 import type { SortState } from "@/dto/table/table";
@@ -18,7 +19,6 @@ import { AccessDenied } from "@/components/auth/access-denied";
 import { canReviewForm } from "@/utils/form/access";
 import { fromQuery, rangeProblem, toListParams, toQueryString, type FilterState } from "@/utils/results/filters";
 import { useLocale, useTranslations } from "next-intl";
-import { formatLocale } from "@/i18n/dynamic";
 
 const formService = new FormService();
 const submissionService = new SubmissionService();
@@ -194,6 +194,16 @@ export default function FormSubmissionsPage({
           <ArrowLeft className="h-4 w-4 rtl:-scale-x-100" />
           {t("backToForm")}
         </Link>
+        {form && (form.type === "exam" || form.scoring?.enabled) && (
+          <Link
+            href={`/form/${id}/grade`}
+            data-testid="bulk-grade-link"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs border border-border bg-card hover:bg-accent text-foreground ms-auto"
+          >
+            <PenLine className="h-3.5 w-3.5" aria-hidden="true" />
+            {t("bulk.open")}
+          </Link>
+        )}
         <Link
           href={`/form/${id}/results${toQueryString(filters)}`}
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs border border-border bg-card hover:bg-accent text-foreground"
@@ -267,7 +277,7 @@ export default function FormSubmissionsPage({
 
 function formatDate(s: string, locale: string): string {
   try {
-    return new Date(s).toLocaleString(formatLocale(locale));
+    return formatDateTime(s, locale);
   } catch {
     return s;
   }

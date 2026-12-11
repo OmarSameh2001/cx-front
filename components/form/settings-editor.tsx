@@ -1,19 +1,23 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { ChevronDown, Plus, SlidersHorizontal, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import { EmployeesMultiSelect } from "@/components/employees-multi-select";
 import { LOCALES } from "@/i18n/locales";
+import { FormService } from "@/services/form/form";
 import type {
   EndingScreen,
   FormBehaviour,
   FormSection,
   FormType,
+  FormSummary,
   HiddenFieldDef,
   NotifyChannel,
 } from "@/dto/form/form";
+
+const formService = new FormService();
 
 const CHANNELS: NotifyChannel[] = ["in_app", "email", "sms", "whatsapp", "slack"];
 const HIDDEN_KEY = /^[a-z][a-z0-9_]{0,39}$/;
@@ -95,14 +99,32 @@ export default function SettingsEditor({
   onChange,
   formType,
   sections,
+  formId,
 }: {
   value: FormBehaviour;
   onChange: (next: FormBehaviour) => void;
   formType: FormType;
   sections: FormSection[];
+  /** The form being edited, left out of the forms an ending can send on to. */
+  formId?: number;
 }) {
   const t = useTranslations("builder.behaviour");
   const [open, setOpen] = useState(false);
+  // the forms an ending may send people on to (T2.11.6); the API checks again on save
+  const [nextForms, setNextForms] = useState<FormSummary[]>([]);
+  useEffect(() => {
+    if (!open) return;
+    let alive = true;
+    formService
+      .list({ is_active: true, is_archived: false, form_type: "questionnaire", limit: 200 })
+      .then((page) => {
+        if (alive) setNextForms(page.items.filter((f) => f.has_public_link && f.current_version_id && f.id !== formId));
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [open, formId]);
   const set = (patch: Partial<FormBehaviour>) => onChange({ ...value, ...patch });
   const isQuestionnaire = formType === "questionnaire";
 
@@ -216,6 +238,68 @@ export default function SettingsEditor({
                 />
               </label>
             )}
+            <label className="flex flex-col gap-1 max-w-xs">
+              <span className="text-sm text-foreground">{t("responseLimit")}</span>
+              <span className="text-xs text-muted-foreground">{t("responseLimitHint")}</span>
+              <input
+                type="number"
+                min={1}
+                max={1000000}
+                data-testid="response-limit"
+                value={value.response_limit ?? ""}
+                onChange={(e) => set({ response_limit: numberOrNull(e.target.value) })}
+                placeholder={t("responseLimitOff")}
+                className={inputClass}
+              />
+            </label>
+            <Toggle
+              label={t("consent")}
+              hint={t("consentHint")}
+              checked={!!value.consent}
+              onChange={(on) => set({ consent: on ? { text: t("consentDefault"), required: true } : null })}
+            />
+            {value.consent && (
+              <div className="flex flex-col gap-2 ps-6">
+                <textarea
+                  rows={3}
+                  maxLength={2000}
+                  data-testid="consent-text"
+                  aria-label={t("consentText")}
+                  value={value.consent.text}
+                  onChange={(e) => set({ consent: { ...value.consent!, text: e.target.value } })}
+                  className={inputClass}
+                />
+                <Toggle
+                  label={t("consentRequired")}
+                  checked={value.consent.required}
+                  onChange={(required) => set({ consent: { ...value.consent!, required } })}
+                />
+              </div>
+            )}
+            {!isQuestionnaire && (
+              <label className="flex flex-col gap-1 max-w-xs">
+                <span className="text-sm text-foreground">{t("attemptPolicy")}</span>
+                <span className="text-xs text-muted-foreground">{t("attemptPolicyHint")}</span>
+                <select
+                  value={value.attempt_policy ?? "all"}
+                  onChange={(e) => set({ attempt_policy: e.target.value as NonNullable<FormBehaviour["attempt_policy"]> })}
+                  data-testid="attempt-policy"
+                  className={inputClass}
+                >
+                  {(["all", "best", "latest", "average"] as const).map((p) => (
+                    <option key={p} value={p}>{t(`attemptPolicies.${p}`)}</option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {isQuestionnaire && (
+              <Toggle
+                label={t("emailReceipt")}
+                hint={t("emailReceiptHint")}
+                checked={!!value.email_receipt}
+                onChange={(email_receipt) => set({ email_receipt })}
+              />
+            )}
           </Group>
 
           <Group title={t("display")}>
@@ -250,6 +334,12 @@ export default function SettingsEditor({
               label={t("showProgress")}
               checked={!!value.show_progress}
               onChange={(show_progress) => set({ show_progress })}
+            />
+            <Toggle
+              label={t("hideQuestionNumbers")}
+              hint={t("hideQuestionNumbersHint")}
+              checked={!!value.hide_question_numbers}
+              onChange={(hide_question_numbers) => set({ hide_question_numbers })}
             />
             <Toggle
               label={t("onePerScreen")}
@@ -385,11 +475,32 @@ export default function SettingsEditor({
                   type="url"
                   dir="ltr"
                   value={e.redirect_url ?? ""}
-                  onChange={(ev) => setEnding(e.id, { redirect_url: ev.target.value || null })}
+                  onChange={(ev) => setEnding(e.id, { redirect_url: ev.target.value || null, next_form_id: null })}
                   placeholder={t("endingRedirect")}
                   aria-label={t("endingRedirect")}
                   className={inputClass}
                 />
+                <label className="flex flex-col gap-1">
+                  <span className="text-xs text-muted-foreground">{t("endingNextForm")}</span>
+                  <select
+                    value={e.next_form_id ?? ""}
+                    onChange={(ev) =>
+                      setEnding(e.id, { next_form_id: ev.target.value ? Number(ev.target.value) : null, redirect_url: null })
+                    }
+                    className={inputClass}
+                  >
+                    <option value="">{t("endingNextFormNone")}</option>
+                    {e.next_form_id != null && !nextForms.some((f) => f.id === e.next_form_id) && (
+                      <option value={e.next_form_id}>#{e.next_form_id}</option>
+                    )}
+                    {nextForms.map((f) => (
+                      <option key={f.id} value={f.id}>
+                        {f.name}
+                      </option>
+                    ))}
+                  </select>
+                  <span className="text-xs text-muted-foreground">{t("endingNextFormHint")}</span>
+                </label>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <label className="flex flex-col gap-1">
                     <span className="text-xs text-muted-foreground">{t("minScore")}</span>

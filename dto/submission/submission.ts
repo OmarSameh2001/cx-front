@@ -49,6 +49,8 @@ export interface EndingRead {
   title: string;
   message?: string | null;
   redirect_url?: string | null;
+  // the public link token of the form to send the respondent on to (T2.11.6)
+  next_form_token?: string | null;
 }
 
 export interface SubmissionDraftUpdate {
@@ -59,6 +61,10 @@ export interface SubmissionDraftUpdate {
 
 export interface SubmissionFinalize {
   answers?: Record<string, unknown> | null;
+  // the consent notice was ticked (T2.11.10)
+  consent?: boolean;
+  // the email receipt's language, when the form sets none (T2.11.11)
+  locale?: string | null;
 }
 
 export interface SubmissionRead {
@@ -77,6 +83,8 @@ export interface SubmissionRead {
   // the respondent may change it until then (owners only)
   editable_until?: string | null;
   edited_at?: string | null;
+  // when the form's consent notice was accepted (T2.11.10)
+  consent_accepted_at?: string | null;
   // on the response to submit only
   ending?: EndingRead | null;
   // an anonymous form stores nobody's id
@@ -131,6 +139,8 @@ export interface SubmissionDetailField {
   right_answer?: string | null;
   // a short answer's accepted answers, shown with the key (T2.10.5)
   accepted_answers?: string[] | null;
+  // an explanation per option, shown with the key once results are revealed (T2.11.17)
+  feedback?: Record<string, string> | null;
   help_text?: string | null;
   config?: QuestionConfig | null;
   // on a section the respondent's branching path skipped (finalized only)
@@ -177,6 +187,25 @@ export interface SubmissionGrading {
 export interface GradingUpdate {
   questions: Record<string, { points: number | null; comment: string | null }>;
   override: { score: number; reason: string } | null;
+}
+
+// POST /submissions/grading/bulk (T2.11.16): several responses marked at once
+export interface BulkGrading {
+  items: { submission_id: number; questions: Record<string, { points: number | null; comment: string | null }> }[];
+}
+
+export interface BulkGradeResult {
+  submission_id: number;
+  ok: boolean;
+  score: number | null;
+  error: string | null;
+  message: string | null;
+}
+
+export interface BulkGradingResponse {
+  graded: number;
+  failed: number;
+  results: BulkGradeResult[];
 }
 
 export interface SubmissionDetail extends SubmissionRead {
@@ -241,11 +270,17 @@ export interface RespondentForm {
   // who the form is from (T2.10.16)
   brand?: import("@/dto/form/question-config").RespondentBrand | null;
   show_progress?: boolean;
+  hide_question_numbers?: boolean;
+  // a notice to tick before answering, and whether a copy of the answers is emailed
+  consent?: { text: string; required: boolean } | null;
+  email_receipt?: boolean;
   // one question per screen (T2.10.12)
   layout?: "classic" | "one_per_screen";
   anonymous?: boolean;
   // the prefilled link's hidden values that the form's rules read (E2.3)
   hidden?: Record<string, unknown>;
+  // the signed-in respondent's unit and role ids, from their token, when the rules read them (T2.11.13)
+  respondent?: Record<string, number>;
   // who and which branch the response is about, when the form asks (T2.5.1)
   subject?: RespondentSubject | null;
   // what was saved so far (or a prefilled link's starting answers)

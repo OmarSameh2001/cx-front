@@ -52,6 +52,9 @@ export interface ResultsOverview {
   completion_rate: number | null;
   scored_responses: number;
   average_score: number | null;
+  // the same in points: earned, and possible on average (T2.11.4)
+  average_points?: number | null;
+  average_max_points?: number | null;
   timed_responses: number;
   average_seconds: number | null;
   median_seconds: number | null;

@@ -75,9 +75,11 @@ import {
   ValidationEditor,
 } from "./fields/more-settings";
 import VisibilityEditor from "./logic/visibility-editor";
+import RequiredIfEditor from "./logic/required-if-editor";
 import PointsEditor from "./points-editor";
+import FeedbackEditor from "./feedback-editor";
 import TagsEditor from "./tags-editor";
-import { POINT_TYPES, hasAnswerKey, isGradable, isGradedByHand } from "@/utils/form/grading";
+import { FEEDBACK_TYPES, POINT_TYPES, hasAnswerKey, isGradable, isGradedByHand } from "@/utils/form/grading";
 import type { OptionRename } from "@/utils/form/branching";
 import { useTypeDefaults } from "@/utils/form/use-type-defaults";
 
@@ -100,6 +102,9 @@ interface Props {
   onMove?: (by: -1 | 1) => void;
   canMoveUp?: boolean;
   canMoveDown?: boolean;
+  /** The other sections the question can move to (T2.11.3); none: no picker. */
+  moveTargets?: { id: number; label: string }[];
+  onMoveToSection?: (sectionId: number) => void;
 }
 
 const TYPE_ICONS: Record<FieldType, React.ComponentType<{ className?: string }>> = {
@@ -443,6 +448,8 @@ export default function FieldCard({
   onMove,
   canMoveUp = false,
   canMoveDown = false,
+  moveTargets,
+  onMoveToSection,
 }: Props) {
   const t = useTranslations("builder");
   const tt = t;
@@ -618,6 +625,10 @@ export default function FieldCard({
           {showPicture && <QuestionPicture field={field} onChange={onChange} locked={locked} />}
 
           <VisibilityEditor field={field} isActive={isActive} locked={locked} onChange={onChange} />
+          {/* exam questions are never required, so a rule can't make them */}
+          {!isExam && !display && (
+            <RequiredIfEditor field={field} isActive={isActive} locked={locked} onChange={onChange} />
+          )}
         </fieldset>
 
         {/* Grading (scored forms). The answer key stays editable on a form with
@@ -667,6 +678,7 @@ export default function FieldCard({
                   )}
                 </label>
                 {POINT_TYPES.has(field.type) && <PointsEditor key={field.type} field={field} onChange={onChange} />}
+                {FEEDBACK_TYPES.has(field.type) && <FeedbackEditor field={field} onChange={onChange} />}
               </div>
             </div>
         )}
@@ -705,6 +717,25 @@ export default function FieldCard({
                 <ArrowDown className="h-4 w-4" />
               </button>
             </>
+          )}
+          {onMoveToSection && moveTargets && moveTargets.length > 0 && !locked && (
+            <select
+              value=""
+              aria-label={t("moveToSection")}
+              title={t("moveToSection")}
+              onClick={(e) => e.stopPropagation()}
+              onChange={(e) => {
+                if (e.target.value) onMoveToSection(Number(e.target.value));
+              }}
+              className="me-auto max-w-48 px-2 py-1.5 rounded-md border border-border bg-background text-xs text-foreground hover:bg-muted/60"
+            >
+              <option value="">{t("moveToSectionPlaceholder")}</option>
+              {moveTargets.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.label}
+                </option>
+              ))}
+            </select>
           )}
           {onDuplicate && !locked && (
             <button
@@ -754,7 +785,12 @@ export default function FieldCard({
                   type="checkbox"
                   checked={field.is_required}
                   onChange={(e) =>
-                    onChange({ is_required: e.target.checked })
+                    onChange(
+                      e.target.checked && field.config?.required_if != null
+                        // always required: a rule that makes it required adds nothing
+                        ? { is_required: true, config: { ...field.config, required_if: null } }
+                        : { is_required: e.target.checked }
+                    )
                   }
                   className="sr-only"
                 />

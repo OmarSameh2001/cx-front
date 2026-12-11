@@ -51,12 +51,29 @@ export function ChoiceSettings({ field, onChange }: Props) {
   const canOther = field.type === "single_choice" || field.type === "multi_choice";
   const several = field.type === "multi_choice" || (field.type === "image_choice" && !!c.multiple);
   const most = (field.options?.length ?? 0) + (c.allow_other ? 1 : 0);
+  // the option renamed or removed since: no longer set (the API would refuse it)
+  const stale = !!c.exclusive_option && !(field.options ?? []).includes(c.exclusive_option);
+  const exclusive = stale ? "" : c.exclusive_option ?? "";
+  useEffect(() => {
+    if (stale) set({ exclusive_option: null });
+  }, [stale]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap gap-x-5 gap-y-2">
         {canOther && <CheckSetting label={t("allowOther")} checked={!!c.allow_other} onChange={(v) => set({ allow_other: v })} />}
         <CheckSetting label={t("shuffleOptions")} checked={!!c.shuffle_options} onChange={(v) => set({ shuffle_options: v })} />
       </div>
+      {field.type === "multi_choice" && (
+        <SelectSetting
+          label={t("noneOfTheAbove")}
+          value={exclusive}
+          options={[
+            { value: "", label: t("noneOfTheAboveOff") },
+            ...(field.options ?? []).filter((o) => o.trim()).map((o) => ({ value: o, label: o })),
+          ]}
+          onChange={(v) => set({ exclusive_option: v || null })}
+        />
+      )}
       {several && (
         <SettingsGrid>
           <NumberSetting

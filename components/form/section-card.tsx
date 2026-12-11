@@ -57,6 +57,9 @@ interface Props {
   onReorderFields: (reorderedFields: FormField[]) => void;
   /** Moves the section one place up (-1) or down (1), without dragging. */
   onMoveSection?: (by: -1 | 1) => void;
+  /** The other sections a question can move to, and the move (T2.11.3). */
+  moveTargets?: { id: number; label: string }[];
+  onMoveField?: (fieldId: string, sectionId: number) => void;
 }
 
 
@@ -81,6 +84,8 @@ export default function SectionCard({
   onFocusField,
   onReorderFields,
   onMoveSection,
+  moveTargets,
+  onMoveField,
 }: Props) {
   const t = useTranslations("builder");
   const gradableFields = fields.filter((f) => isGradable(f.type));
@@ -307,6 +312,8 @@ export default function SectionCard({
                 }
                 canMoveUp={index > 0}
                 canMoveDown={index < fields.length - 1}
+                moveTargets={moveTargets}
+                onMoveToSection={onMoveField ? (sectionId) => onMoveField(field.id, sectionId) : undefined}
                 onChange={(patch) => onUpdateField(field.id, patch)}
                 onDelete={() => onDeleteField(field.id)}
                 onDuplicate={() => onDuplicateField(field.id)}

@@ -1,4 +1,5 @@
 import type { LookupOption } from "@/dto/form/question-config";
+import type { DryRunPayload, DryRunRead, LogicCheckRead } from "@/dto/form/logic-tools";
 import { HttpService } from "../http";
 import type { Page } from "@/dto/common/page";
 import type {
@@ -133,6 +134,16 @@ export class FormService extends HttpService {
   // give older versions the published answer key and regrade every response (T2.4.7)
   async regrade(id: number) {
     return this.post<FormRegradeRead>(`/forms/${id}/regrade`, {});
+  }
+
+  // dead ends in the form's logic, as warnings (T2.11.12)
+  async logicCheck(id: number, version: "draft" | "published" = "draft") {
+    return this.get<LogicCheckRead>(`/forms/${id}/logic-check?version=${version}`);
+  }
+
+  // tries the form with these answers; nothing is saved (T2.10.26)
+  async dryRun(id: number, payload: DryRunPayload) {
+    return this.post<DryRunRead>(`/forms/${id}/dry-run`, payload);
   }
 
   // a signed link with hidden values and starting answers (T2.2.7)

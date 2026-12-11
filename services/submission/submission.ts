@@ -1,6 +1,8 @@
 import { HttpService } from "../http";
 import type { Page } from "@/dto/common/page";
 import type {
+  BulkGrading,
+  BulkGradingResponse,
   GradingUpdate,
   ReviewUpdate,
   RespondentForm,
@@ -103,6 +105,11 @@ export class SubmissionService extends HttpService {
   // change a submitted response, within the form's edit window (T2.2.11)
   async edit(id: number, payload: SubmissionEdit) {
     return this.post<SubmissionRead>(`/submissions/${id}/edit`, payload);
+  }
+
+  // several responses graded at once (T2.11.16)
+  async bulkGrade(payload: BulkGrading) {
+    return this.post<BulkGradingResponse>("/submissions/grading/bulk", payload);
   }
 
   // what graders entered: points, comments and an override (T2.4.6)

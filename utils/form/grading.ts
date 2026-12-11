@@ -27,6 +27,18 @@ export function isGradedByHand(type: string, rightAnswer?: string | null, accept
   return MANUAL_TYPES.has(type) || (type === "text" && !rightAnswer?.trim() && !accepted?.length);
 }
 
+// the questions answered from a list of options: each option can carry feedback (T2.11.17)
+export const FEEDBACK_TYPES = new Set(["single_choice", "multi_choice", "dropdown", "image_choice"]);
+
+// the feedback that still belongs to an option the question has
+function feedbackThatFits(f: FormField): FormField["scoring"] {
+  const options = new Set(f.options ?? []);
+  const kept = Object.fromEntries(Object.entries(f.scoring?.feedback ?? {}).filter(([o, text]) => options.has(o) && text.trim()));
+  const count = Object.keys(kept).length;
+  if (!count) return null;
+  return count === Object.keys(f.scoring?.feedback ?? {}).length ? f.scoring : { feedback: kept };
+}
+
 // what a short answer's scoring holds: its accepted answers (T2.10.5)
 function acceptedThatFit(f: FormField): FormField["scoring"] {
   const accepted = (f.scoring?.accepted ?? []).map((a) => a.trim()).filter(Boolean);
@@ -96,7 +108,7 @@ export function cleanGrading(
   const nextFields = fields.map((f) => {
     const right_answer = scored ? validRightAnswer(f.type, f.options, f.right_answer, f.config) : undefined;
     const score_weight = scored ? f.score_weight : 0;
-    const scoring = !scored ? null : POINT_TYPES.has(f.type) ? pointsThatFit(f) : f.type === "text" ? acceptedThatFit(f) : null;
+    const scoring = !scored ? null : POINT_TYPES.has(f.type) ? pointsThatFit(f) : f.type === "text" ? acceptedThatFit(f) : FEEDBACK_TYPES.has(f.type) ? feedbackThatFits(f) : null;
     if (right_answer === f.right_answer && score_weight === f.score_weight && scoring === (f.scoring ?? null)) return f;
     // points dropping off a type that never had them isn't worth a notice
     if (right_answer !== f.right_answer || score_weight !== f.score_weight || f.scoring) changed = true;

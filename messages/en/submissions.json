@@ -135,5 +135,29 @@
     "approve": "Approve",
     "reject": "Reject",
     "reopen": "Reopen"
+  },
+  "bulk": {
+    "title": "Grade several answers at once",
+    "hint": "Pick a written question, then give points and a comment to each response. Only the questions you mark change; the rest keep their marks. Showing the oldest 25 finished responses.",
+    "back": "Back to responses",
+    "loading": "Loading…",
+    "loadFailed": "Couldn't load the responses",
+    "noQuestions": "This form has no written question worth points.",
+    "question": "Question",
+    "none": "No finished responses you can grade.",
+    "answer": "Answer",
+    "points": "Points (0-{max})",
+    "comment": "Comment for the respondent",
+    "pointsFor": "Points for response {id}",
+    "commentFor": "Comment for response {id}",
+    "files": "{count, plural, one {# file} other {# files}}",
+    "pointsRange": "Points go from 0 to the question's weight ({max})",
+    "nothing": "Nothing to save: enter points or a comment first.",
+    "save": "Save all marks",
+    "saving": "Saving…",
+    "saved": "{count, plural, one {# response graded} other {# responses graded}}",
+    "partly": "{graded} graded, {failed} couldn't be graded. See the notes under them.",
+    "saveFailed": "Couldn't save the marks",
+    "open": "Grade several at once"
   }
 }

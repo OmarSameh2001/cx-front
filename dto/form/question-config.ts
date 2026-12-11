@@ -1,3 +1,4 @@
+import type { Rule } from "@/utils/rules/engine";
 // Per-type question settings, stored in a question's `config` (cx-api
 // modules/forms/dto.py: QUESTION_CONFIG_SCHEMAS is the source of truth).
 // The API serves every config with its defaults filled in; the builder only
@@ -46,6 +47,9 @@ export const RATING_ICONS = ["star", "heart", "thumb"] as const;
 export type RatingIcon = (typeof RATING_ICONS)[number];
 
 export interface QuestionConfig {
+  // the question is required only while this rule holds (T2.11.14); read
+  // like a show/hide rule, and unused while the question is always required
+  required_if?: Rule | null;
   // a picture shown with the question (file questions call it image_ref)
   image?: MediaRef | null;
   image_ref?: MediaRef | null;
@@ -58,6 +62,8 @@ export interface QuestionConfig {
   // choices and dropdowns: a new option order per attempt, for this question
   shuffle_options?: boolean;
   // multiple choice and image choice with several: how many to pick
+  // multiple choice: an option ("None of the above") that is picked on its own (T2.11.9)
+  exclusive_option?: string | null;
   min_selected?: number | null;
   max_selected?: number | null;
   // short and long answers
@@ -79,6 +85,8 @@ export interface QuestionConfig {
   integer_only?: boolean;
   unit?: string | null;
   currency?: Currency;
+  // currency: decimal places an amount may have; null: the currency's own (3 for OMR, else 2)
+  decimals?: number | null;
   // nps, slider
   low_label?: string | null;
   high_label?: string | null;
@@ -110,7 +118,7 @@ export interface QuestionConfig {
   max_files?: (typeof MAX_FILES_CHOICES)[number];
 }
 
-export const CURRENCIES = ["SAR", "EGP", "AED", "USD"] as const;
+export const CURRENCIES = ["SAR", "EGP", "AED", "USD", "OMR"] as const;
 export type Currency = (typeof CURRENCIES)[number];
 
 export const SCALE_MAX = { min: 2, max: 10 };

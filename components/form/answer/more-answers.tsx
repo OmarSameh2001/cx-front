@@ -65,7 +65,10 @@ export function ChoiceAnswer({
   const [otherText, setOtherText] = useState(otherValue ?? "");
   const otherOn = otherValue !== undefined || (otherPicked && (multiple || picked.length === 0));
   const shownText = otherValue ?? otherText;
+  // "None of the above" (T2.11.9): picked on its own, so choosing it clears the others and any other choice clears it
+  const exclusive = multiple ? config.exclusive_option ?? null : null;
   const chosen = picked.filter((p) => options.includes(p));
+  const withoutExclusive = exclusive ? chosen.filter((s) => s !== exclusive) : chosen;
 
   const pickOption = (opt: string) => {
     if (disabled) return;
@@ -73,22 +76,28 @@ export function ChoiceAnswer({
       setOtherPicked(false);
       return onChange(opt);
     }
-    const next = chosen.includes(opt) ? chosen.filter((s) => s !== opt) : [...chosen, opt];
-    onChange(otherOn && shownText ? [...next, shownText] : next);
+    if (exclusive && opt === exclusive && !chosen.includes(opt)) {
+      setOtherPicked(false);
+      setOtherText("");
+      return onChange([opt]);
+    }
+    const base = opt === exclusive ? chosen : withoutExclusive;
+    const next = chosen.includes(opt) ? base.filter((s) => s !== opt) : [...base, opt];
+    onChange(otherOn && shownText && opt !== exclusive ? [...next, shownText] : next);
   };
 
   const toggleOther = (on: boolean) => {
     if (disabled) return;
     setOtherPicked(on);
     if (!multiple) return onChange(on ? shownText : undefined);
-    onChange(on && shownText ? [...chosen, shownText] : chosen);
+    onChange(on && shownText ? [...withoutExclusive, shownText] : withoutExclusive);
   };
 
   const typeOther = (text: string) => {
     setOtherText(text);
     setOtherPicked(true);
     if (!multiple) return onChange(text);
-    onChange(text ? [...chosen, text] : chosen);
+    onChange(text ? [...withoutExclusive, text] : withoutExclusive);
   };
 
   const low = multiple ? config.min_selected ?? null : null;

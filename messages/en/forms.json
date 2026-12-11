@@ -70,5 +70,7 @@
       "branch": "Search for a branch",
       "list": "Search"
     }
-  }
+  },
+  "consentNeeded": "Tick the box to continue.",
+  "emailReceiptNote": "A copy of your answers will be emailed to you."
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { formatDateTime } from "@/utils/helper/dates";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Clock, FileText, RotateCw } from "lucide-react";
@@ -7,7 +8,6 @@ import { FormService } from "@/services/form/form";
 import type { AssignedFormSummary, MyStatus } from "@/dto/form/form";
 import { showErrorToast } from "@/utils/toaster/toaster";
 import { useLocale, useTranslations } from "next-intl";
-import { formatLocale } from "@/i18n/dynamic";
 import { LoadingLabel } from "@/components/loading/loading-label";
 
 const formService = new FormService();
@@ -127,7 +127,7 @@ function FormCard({
     if (start) links.push({ href: `/exam/${form.id}`, label: form.type === "exam" ? t("tryAgain") : t("answerAgain") });
   }
   const date = (iso: string) =>
-    new Date(iso).toLocaleString(formatLocale(locale), { dateStyle: "medium", timeStyle: "short" });
+    formatDateTime(iso, locale);
   const when =
     form.availability === "not_yet_open" && form.opens_at
       ? t("opensOn", { date: date(form.opens_at) })

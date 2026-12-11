@@ -2,6 +2,7 @@ import { isDisplayType, isGridType } from "@/dto/form/form-field";
 import { MAX_OTHER_LENGTH, type AnswerValidation, type QuestionConfig } from "@/dto/form/question-config";
 import { isAnswerMissing, isIncomplete } from "./branching";
 import { plainDigits } from "./digits";
+import { currencyDecimals } from "./currency";
 
 // What can be wrong with a typed answer, checked in the browser so a
 // respondent hears about it on the question, in the page's language. The API
@@ -50,6 +51,7 @@ export type AnswerProblem = {
     | "selectMin"
     | "selectMax"
     | "selectExact"
+    | "exclusive"
     | "onePerColumn"
     | "filesCount"
     | "dateTime"
@@ -195,6 +197,8 @@ function choiceProblem(field: CheckedField, value: unknown): AnswerProblem | nul
   const picked = Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : typeof value === "string" ? [value] : [];
   const other = config.allow_other ? picked.find((p) => !known.has(p)) : undefined;
   if (other !== undefined && [...other].length > MAX_OTHER_LENGTH) return { key: "otherTooLong", values: { max: MAX_OTHER_LENGTH } };
+  const exclusive = field.type === "multi_choice" ? config.exclusive_option : null;
+  if (exclusive && picked.includes(exclusive) && picked.length > 1) return { key: "exclusive", values: { option: exclusive } };
   const several = field.type === "multi_choice" || (field.type === "image_choice" && !!config.multiple);
   if (!several) return null;
   const low = config.min_selected ?? null;
@@ -240,7 +244,10 @@ function typedProblem(field: CheckedField, value: unknown): AnswerProblem | null
     case "slider": {
       const n = asNumber(value);
       if (n === null) return { key: "number" };
-      if (field.type === "currency" && Math.abs(n * 100 - Math.round(n * 100)) > 1e-6) return { key: "decimals" };
+      if (field.type === "currency") {
+        const places = currencyDecimals(config.currency, config.decimals);
+        if (Math.abs(n * 10 ** places - Math.round(n * 10 ** places)) > 1e-6) return { key: "decimals", values: { max: places } };
+      }
       if (field.type === "number" && config.integer_only && !Number.isInteger(n)) return { key: "whole" };
       const min = config.min ?? (field.type === "currency" ? 0 : null);
       const max = config.max ?? null;

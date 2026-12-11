@@ -44,6 +44,7 @@ export default function CustomerAssignmentsPanel({ form }: { form: FormRead }) {
   // emailing the personal links (T2.6.2): everyone, or one assignment's id
   const [message, setMessage] = useState("");
   const [emailLocale, setEmailLocale] = useState<"en" | "ar">(locale === "ar" ? "ar" : "en");
+  const [channel, setChannel] = useState<"email" | "sms" | "whatsapp">("email");
   const [emailing, setEmailing] = useState<"all" | number | null>(null);
   const [status, setStatus] = useState<"" | "pending" | "answered" | "overdue">("");
   // bumped after a change, to load the list again
@@ -120,7 +121,9 @@ export default function CustomerAssignmentsPanel({ form }: { form: FormRead }) {
         ...(to === "all" ? {} : { assignment_ids: [to] }),
         message: message.trim() || null,
         locale: emailLocale,
+        channel,
       });
+      if (res.no_phone > 0) showInfoToast(t("email.noPhone", { count: res.no_phone }));
       if (res.queued > 0) showSuccessToast(res.more ? t("email.queuedMore", { count: res.queued }) : t("email.queued", { count: res.queued }));
       else showInfoToast(to === "all" ? t("email.nobody") : t("email.recent"));
       load();
@@ -260,6 +263,19 @@ export default function CustomerAssignmentsPanel({ form }: { form: FormRead }) {
                 />
               </label>
               <div className="flex flex-wrap items-end gap-3">
+                <label className="flex flex-col gap-1">
+                  <span className="text-xs text-muted-foreground">{t("email.channel")}</span>
+                  <select
+                    value={channel}
+                    onChange={(e) => setChannel(e.target.value as typeof channel)}
+                    data-testid="invite-channel"
+                    className={inputClass}
+                  >
+                    <option value="email">{t("email.channels.email")}</option>
+                    <option value="sms">{t("email.channels.sms")}</option>
+                    <option value="whatsapp">{t("email.channels.whatsapp")}</option>
+                  </select>
+                </label>
                 <label className="flex flex-col gap-1">
                   <span className="text-xs text-muted-foreground">{t("email.language")}</span>
                   <select value={emailLocale} onChange={(e) => setEmailLocale(e.target.value as "en" | "ar")} className={inputClass}>
