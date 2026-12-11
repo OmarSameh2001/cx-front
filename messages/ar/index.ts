@@ -23,6 +23,7 @@ import table from "./table.json";
 import customers from "./customers.json";
 import imports from "./imports.json";
 import results from "./results.json";
+import print from "./print.json";
 
 const messages: Messages = {
   common,
@@ -47,6 +48,7 @@ const messages: Messages = {
   customers,
   imports,
   results,
+  print,
 };
 
 export default messages;

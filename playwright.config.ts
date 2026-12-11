@@ -106,6 +106,9 @@ export default defineConfig({
       reuseExistingServer: false,
       timeout: 300_000,
       stdout: "pipe",
+      // localhost is the app; any other host (127.0.0.1 in
+      // e2e/e210-org-extras.spec.ts) stands for an organisation's own domain
+      env: { APP_HOSTS: process.env.APP_HOSTS ?? "localhost" },
     },
   ],
 });

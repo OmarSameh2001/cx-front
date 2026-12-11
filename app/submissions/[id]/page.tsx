@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { use, useEffect, useState, type ReactNode } from "react";
-import { ArrowLeft, Pencil } from "lucide-react";
+import { ArrowLeft, Pencil, Printer } from "lucide-react";
 import { SubmissionService } from "@/services/submission/submission";
 import type {
   SubmissionDetail,
@@ -10,7 +10,13 @@ import type {
   SubmissionScores,
 } from "@/dto/submission/submission";
 import ReviewPanel from "@/components/submission/review-panel";
-import GradingForm, { QuestionGradeInputs, gradeDraftOf, type GradeDraft } from "@/components/submission/grading-form";
+import GradingForm, {
+  QuestionGradeInputs,
+  SUGGESTABLE_TYPES,
+  gradeDraftOf,
+  type GradeDraft,
+} from "@/components/submission/grading-form";
+import type { GradingSuggestion } from "@/dto/ai/grading-suggestions";
 import { showErrorToast } from "@/utils/toaster/toaster";
 import FileAnswerView from "@/components/file/file-answer-view";
 import AnswerView from "@/components/form/answer/answer-view";
@@ -43,12 +49,15 @@ export default function SubmissionDetailPage({
   const tt = useTranslations("table");
   const tc = useTranslations("common");
   const tr = useTranslations("results");
+  const tp = useTranslations("print");
   const locale = useLocale();
   const { user, isAdmin, permissions } = useAuth();
 
   const [detail, setDetail] = useState<SubmissionDetail | null>(null);
   // what a reviewer is entering by hand (T2.4.6), saved by GradingForm
   const [draft, setDraft] = useState<GradeDraft>(() => gradeDraftOf(null));
+  // what the AI suggested (T2.10.25), by question, until accepted or dismissed
+  const [suggestions, setSuggestions] = useState<Record<string, GradingSuggestion>>({});
   // the respondent may still change it (T2.2.11), as of loading it
   const [canEdit, setCanEdit] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -181,6 +190,15 @@ export default function SubmissionDetailPage({
               </span>
             </div>
           )}
+          <div className="flex pt-1">
+            <Link
+              href={`/submissions/${detail.id}/print`}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium border border-border bg-background text-foreground hover:bg-muted/60"
+            >
+              <Printer className="h-3.5 w-3.5" aria-hidden="true" />
+              {tp("print")}
+            </Link>
+          </div>
           {hidden.length > 0 && (
             <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 pt-2 text-xs">
               <dt className="col-span-2 font-medium text-muted-foreground uppercase tracking-wide">{t("hiddenFields")}</dt>
@@ -224,6 +242,14 @@ export default function SubmissionDetailPage({
                         onChange={(v) =>
                           setDraft((d) => ({ ...d, questions: { ...d.questions, [String(field.id)]: v } }))
                         }
+                        suggestion={suggestions[String(field.id)]}
+                        onSuggestionDone={() =>
+                          setSuggestions((all) => {
+                            const rest = { ...all };
+                            delete rest[String(field.id)];
+                            return rest;
+                          })
+                        }
                       />
                     ) : null
                   }
@@ -242,6 +268,21 @@ export default function SubmissionDetailPage({
                   setDetail(d);
                   setDraft(gradeDraftOf(d.grading));
                 }}
+                suggestable={detail.fields
+                  .filter(
+                    (f) =>
+                      f.grading &&
+                      !f.skipped &&
+                      SUGGESTABLE_TYPES.has(f.type) &&
+                      !isBlankAnswer(detail.answers?.[String(f.id)]),
+                  )
+                  .map((f) => ({ id: f.id, points: draft.questions[String(f.id)]?.points ?? "" }))}
+                onSuggestions={(list) =>
+                  setSuggestions((all) => ({
+                    ...all,
+                    ...Object.fromEntries(list.map((s) => [String(s.field_id), s])),
+                  }))
+                }
               />
             )}
           </div>
@@ -250,6 +291,12 @@ export default function SubmissionDetailPage({
     </div>
     </MediaScope>
   );
+}
+
+function isBlankAnswer(value: unknown): boolean {
+  if (value == null) return true;
+  if (typeof value === "string") return value.trim() === "";
+  return Array.isArray(value) && value.length === 0;
 }
 
 // A heading or text block between the questions, for context.

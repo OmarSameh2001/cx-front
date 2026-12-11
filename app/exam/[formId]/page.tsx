@@ -376,9 +376,11 @@ export default function ExamPage({
     });
   }
 
-  // --- section pages (questionnaires with sections), following the routes ---
+  // --- section pages (questionnaires with sections, and exams that route
+  // between theirs, T2.10.23), following the routes ---
   const paged =
-    form?.type === "questionnaire" && (form.sections?.length ?? 0) > 0;
+    (form?.sections?.length ?? 0) > 0 &&
+    (form?.type === "questionnaire" || (form?.sections ?? []).some((s) => (s.routes?.length ?? 0) > 0));
   const pager = useSectionPager(
     paged ? form!.sections! : null,
     logicPath,

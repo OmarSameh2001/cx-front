@@ -1,0 +1,173 @@
+"use client";
+
+// The organisation's own Slack webhook (E2.10): alerts for responses go to
+// this organisation's channel only. Admin only. The address is stored
+// encrypted and never shown again, only its last characters.
+
+import { useEffect, useState } from "react";
+import { Loader2, Save, Send, Trash2 } from "lucide-react";
+import { useTranslations } from "next-intl";
+
+import { useAuth } from "@/app/_providers/auth-provider";
+import { LoadingLabel } from "@/components/loading/loading-label";
+import type { SlackSettings } from "@/dto/slack/slack";
+import { SlackService } from "@/services/slack/slack";
+import {
+  showConfirmToast,
+  showErrorToast,
+  showLoadingError,
+  showLoadingSuccess,
+  showLoadingToast,
+  showSuccessToast,
+} from "@/utils/toaster/toaster";
+
+const service = new SlackService();
+
+const inputCls =
+  "w-full px-3 py-2 rounded-md border border-border bg-background outline-none focus:border-primary text-sm text-foreground disabled:opacity-60";
+const buttonCls =
+  "inline-flex items-center gap-1.5 px-4 py-2 rounded-md text-sm font-medium disabled:opacity-50";
+
+export default function SlackPanel() {
+  const t = useTranslations("organisation.slack");
+  const tc = useTranslations("common");
+  const { isAdmin, user } = useAuth();
+  const allowed = isAdmin || !!user?.is_platform_admin;
+  const [settings, setSettings] = useState<SlackSettings | null>(null);
+  const [url, setUrl] = useState("");
+  const [busy, setBusy] = useState<"save" | "test" | "clear" | null>(null);
+
+  useEffect(() => {
+    if (!allowed) return;
+    service
+      .getSettings()
+      .then(setSettings)
+      .catch((e) => showErrorToast(e instanceof Error ? e.message : t("loadFailed")));
+  }, [allowed, t]);
+
+  if (!allowed) return null;
+
+  async function save() {
+    const toastId = showLoadingToast(tc("saving"));
+    setBusy("save");
+    try {
+      setSettings(await service.setWebhook(url.trim()));
+      setUrl("");
+      showLoadingSuccess(toastId, t("saved"));
+    } catch (e) {
+      showLoadingError(toastId, e instanceof Error ? e.message : t("saveFailed"));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function test() {
+    setBusy("test");
+    try {
+      const result = await service.test();
+      if (result.ok) showSuccessToast(t("testOk"));
+      else showErrorToast(t(result.error === "unreachable" ? "testUnreachable" : "testRejected"));
+    } catch (e) {
+      showErrorToast(e instanceof Error ? e.message : t("testFailed"));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  function clear() {
+    showConfirmToast({
+      title: t("clearTitle"),
+      message: t("clearBody"),
+      confirmText: tc("remove"),
+      cancelText: tc("cancel"),
+      onConfirm: async () => {
+        const toastId = showLoadingToast(tc("deleting"));
+        setBusy("clear");
+        try {
+          setSettings(await service.clearWebhook());
+          showLoadingSuccess(toastId, t("cleared"));
+        } catch (e) {
+          showLoadingError(toastId, e instanceof Error ? e.message : t("clearFailed"));
+        } finally {
+          setBusy(null);
+        }
+      },
+    });
+  }
+
+  return (
+    <section
+      aria-labelledby="slack-title"
+      className="rounded-lg bg-card text-card-foreground border border-border shadow-sm p-5 flex flex-col gap-3"
+    >
+      <div>
+        <h2 id="slack-title" className="text-base font-semibold text-foreground">
+          {t("title")}
+        </h2>
+        <p className="text-xs text-muted-foreground">{t("hint")}</p>
+      </div>
+
+      {settings === null ? (
+        <LoadingLabel label={tc("loading")} />
+      ) : (
+        <>
+          <p className="text-sm text-foreground">
+            {settings.configured ? t("current", { masked: settings.webhook_masked ?? "" }) : t("none")}
+          </p>
+          <form
+            className="flex flex-wrap items-end gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (url.trim() && !busy) void save();
+            }}
+          >
+            <label className="flex flex-col gap-1 text-xs text-muted-foreground flex-1 min-w-64">
+              {settings.configured ? t("replace") : t("webhook")}
+              <input
+                type="url"
+                dir="ltr"
+                autoComplete="off"
+                value={url}
+                placeholder="https://hooks.slack.com/services/..."
+                onChange={(e) => setUrl(e.target.value)}
+                disabled={busy !== null}
+                className={inputCls}
+              />
+            </label>
+            <button
+              type="submit"
+              disabled={busy !== null || !url.trim()}
+              className={`${buttonCls} bg-primary text-primary-foreground hover:bg-primary/90`}
+            >
+              {busy === "save" ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Save className="h-4 w-4" aria-hidden="true" />}
+              {busy === "save" ? tc("saving") : tc("save")}
+            </button>
+            {settings.configured && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => void test()}
+                  disabled={busy !== null}
+                  className={`${buttonCls} border border-border bg-background text-foreground hover:bg-accent`}
+                >
+                  {busy === "test" ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Send className="h-4 w-4" aria-hidden="true" />}
+                  {busy === "test" ? t("testing") : t("test")}
+                </button>
+                <button
+                  type="button"
+                  onClick={clear}
+                  disabled={busy !== null}
+                  className={`${buttonCls} border border-border bg-background text-destructive hover:bg-accent`}
+                >
+                  {busy === "clear" ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Trash2 className="h-4 w-4" aria-hidden="true" />}
+                  {tc("remove")}
+                </button>
+              </>
+            )}
+          </form>
+          <p className="text-xs text-muted-foreground">{t("secretHint")}</p>
+        </>
+      )}
+    </section>
+  );
+}

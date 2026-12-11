@@ -29,6 +29,7 @@ import {
   Loader2,
   Lock,
   Plus,
+  Printer,
   Redo2,
   RefreshCw,
   Trash2,
@@ -177,6 +178,7 @@ export default function FormEditPage({
 }) {
   const { id } = use(params);
   const t = useTranslations("builder");
+  const tp = useTranslations("print");
   const tc = useTranslations("common");
   const branchLabels = useBranchLabels();
   const typeDefaults = useTypeDefaults();
@@ -369,7 +371,7 @@ export default function FormEditPage({
     nextFields: FormField[],
     clearedMessage: string
   ) => {
-    const cleaned = sanitizeLogic(formType, nextSections, nextFields, hiddenKeys);
+    const cleaned = sanitizeLogic(nextSections, nextFields, hiddenKeys);
     setSections(cleaned.sections);
     setFields(cleaned.fields);
     if (cleaned.changed) showInfoToast(clearedMessage);
@@ -470,19 +472,14 @@ export default function FormEditPage({
   const changeFormType = (next: FormType) => {
     if (typeLocked) return;
     setFormType(next);
-    // exams can't branch; questionnaires are graded only with scoring on
-    const cleaned =
-      next === "exam"
-        ? sanitizeLogic(next, sections, fields, hiddenKeys)
-        : cleanGrading(next, isScored(next, scoring), sections, fields);
+    // exams keep their rules and routes (T2.10.23) and are always graded;
+    // questionnaires are graded only with scoring on
+    if (next === "exam") return;
+    const cleaned = cleanGrading(next, isScored(next, scoring), sections, fields);
     if (!cleaned.changed) return;
     setSections(cleaned.sections);
     setFields(cleaned.fields);
-    showInfoToast(
-      next === "exam"
-        ? t("branchingRemovedExam")
-        : t(gradingClearedMessage(next))
-    );
+    showInfoToast(t(gradingClearedMessage(next)));
   };
 
   const toggleSubmitter = (v: SubmitterType) => {
@@ -552,7 +549,7 @@ export default function FormEditPage({
 
     // last guards: drop branching rules and correct answers the backend would
     // reject (e.g. on emptied options); unscored questionnaires carry no grading
-    const branched = sanitizeLogic(formType, hasSections ? sections : [], fields, hiddenKeys);
+    const branched = sanitizeLogic(hasSections ? sections : [], fields, hiddenKeys);
     const cleaned = cleanGrading(formType, scored, branched.sections, branched.fields);
     if (branched.changed || cleaned.changed) {
       setSections(cleaned.sections);
@@ -804,7 +801,7 @@ export default function FormEditPage({
   return (
     <MediaScope links={form?.media}>
     <LogicScope
-      enabled={formType === "questionnaire"}
+      enabled
       sections={hasSections ? sections : []}
       fields={fields}
       hiddenFields={behaviour.hidden_fields ?? []}
@@ -836,6 +833,15 @@ export default function FormEditPage({
             >
               <ClipboardList className="h-3.5 w-3.5" />
               {t("viewSubmissions")}
+            </Link>
+          )}
+          {form && (
+            <Link
+              href={`/form/${id}/print`}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs border border-border bg-card hover:bg-muted/60 text-foreground"
+            >
+              <Printer className="h-3.5 w-3.5" aria-hidden="true" />
+              {tp("print")}
             </Link>
           )}
           {canManage && (
@@ -1170,11 +1176,7 @@ export default function FormEditPage({
                         maxWeight={scoringMode === "percentage" ? 100 - (totalSectionWeight - section.score_weight) : undefined}
                         position={idx + 1}
                         totalSections={sections.length}
-                        branchTargets={
-                          formType === "questionnaire"
-                            ? sectionBranchTargets(sections, section.id, branchLabels)
-                            : undefined
-                        }
+                        branchTargets={sectionBranchTargets(sections, section.id, branchLabels)}
                         activeFieldId={activeId}
                         onUpdateSection={(patch) =>
                           updateSection(section.id, patch)

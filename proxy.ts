@@ -11,9 +11,19 @@ const APP_HOSTS = (process.env.APP_HOSTS ?? "")
 
 const ON_ANY_HOST = /^\/public\/form\/[^/]+\/?$/;
 
+/** forms.acme.com from "forms.acme.com:443"; [::1] stays bracketed. */
+function hostname(header: string | null): string | null {
+  const value = header?.trim().toLowerCase();
+  if (!value) return null;
+  if (value.startsWith("[")) return value.slice(0, value.indexOf("]") + 1) || null;
+  return value.split(":")[0] || null;
+}
+
 export function proxy(request: NextRequest) {
   if (APP_HOSTS.length === 0) return NextResponse.next();
-  const host = request.nextUrl.hostname.toLowerCase();
+  // the Host header, not nextUrl: under `next start` nextUrl.hostname is the
+  // server's own name (localhost) whatever host the browser asked for
+  const host = hostname(request.headers.get("host")) ?? request.nextUrl.hostname.toLowerCase();
   if (APP_HOSTS.includes(host) || ON_ANY_HOST.test(request.nextUrl.pathname)) {
     return NextResponse.next();
   }

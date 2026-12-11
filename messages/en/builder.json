@@ -11,7 +11,6 @@
   "branchingClearedDeleted": "Branching rules that pointed to the deleted section were cleared.",
   "branchingClearedOrder": "Branching rules that no longer point to a later section were cleared.",
   "aiDraftLoaded": "AI draft loaded. Review it, then save the form.",
-  "branchingRemovedExam": "Branching was removed because exams don't support it.",
   "gradingClearedExam": "Correct answers that no longer matched their options were cleared.",
   "gradingClearedQuestionnaire": "Correct answers and scores were removed because scoring is off for this questionnaire.",
   "fillRequired": "Please fill the form name, at least one submitter type, and all questions.",

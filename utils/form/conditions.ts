@@ -7,7 +7,7 @@
 // builder wrote. Any other rule (from the API or the assistant) is kept as
 // it is and shown as a custom rule.
 
-import type { FormSection, FormType, SectionRoute } from "@/dto/form/form";
+import type { FormSection, SectionRoute } from "@/dto/form/form";
 import { isDisplayType, type FormField } from "@/dto/form/form-field";
 import type { Rule } from "@/utils/rules/engine";
 import { equal } from "@/utils/rules/engine";
@@ -414,21 +414,19 @@ export function withRoutes(
 }
 
 /**
- * Drops rules the backend would refuse: on exams, rules reading questions
- * that no longer come before them (moved, deleted) or hidden fields no
+ * Drops rules the backend would refuse, on questionnaires and exams alike
+ * (T2.10.23): rules reading questions that no longer come before them (moved, deleted) or hidden fields no
  * longer declared, and routes to sections that are gone or no longer later.
  */
 export function sanitizeLogic(
-  formType: FormType,
   sections: FormSection[],
   fields: FormField[],
   hiddenKeys: Set<string>,
 ): { sections: FormSection[]; fields: FormField[]; changed: boolean } {
   let changed = false;
-  const exam = formType === "exam";
   const nextFields = fields.map((f) => {
     if (f.visible_if == null) return f;
-    if (!exam && readsOnly(f.visible_if, readableBefore(sections, fields, f), hiddenKeys)) return f;
+    if (readsOnly(f.visible_if, readableBefore(sections, fields, f), hiddenKeys)) return f;
     changed = true;
     return { ...f, visible_if: null };
   });
@@ -439,13 +437,11 @@ export function sanitizeLogic(
     if (routes.length === 0) return s;
     const here = position.get(s.id)!;
     const readable = readableForSection(sections, fields, s.id);
-    const kept = exam
-      ? []
-      : routes.filter(
-          (r) =>
-            (r.to === "end" || (position.has(r.to) && position.get(r.to)! > here)) &&
-            readsOnly(r.when, readable, hiddenKeys),
-        );
+    const kept = routes.filter(
+      (r) =>
+        (r.to === "end" || (position.has(r.to) && position.get(r.to)! > here)) &&
+        readsOnly(r.when, readable, hiddenKeys),
+    );
     if (kept.length === routes.length) return s;
     changed = true;
     return { ...s, routes: kept.length > 0 ? kept : null };
@@ -453,7 +449,7 @@ export function sanitizeLogic(
   const nextNext = nextSections.map((s) => {
     const target = s.next_section_id ?? null;
     if (target == null || target === "end") return s;
-    if (!exam && position.has(target) && position.get(target)! > position.get(s.id)!) return s;
+    if (position.has(target) && position.get(target)! > position.get(s.id)!) return s;
     changed = true;
     return { ...s, next_section_id: null };
   });

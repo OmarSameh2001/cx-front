@@ -112,6 +112,8 @@
       "created": "إنشاء مؤسسة",
       "updated": "تعديل مؤسسة",
       "deleted": "حذف مؤسسة",
+      "slack_changed": "تغيير webhook الخاص بـ Slack",
+      "retention_changed": "تغيير إعدادات الاحتفاظ بالبيانات",
       "sign_in_settings_changed": "تغيير إعدادات تسجيل الدخول"
     },
     "form": {
@@ -144,10 +146,22 @@
     "customer": {
       "created": "أُضيف عميل",
       "updated": "عُدّل عميل",
-      "deleted": "حُذف عميل"
+      "deleted": "حُذف عميل",
+      "exported": "تصدير بيانات العميل",
+      "erased": "محو بيانات العميل"
+    },
+    "retention": {
+      "applied": "حذف الردود القديمة أو إخفاء هويتها"
     },
     "import": {
       "completed": "استُورد جدول بيانات"
+    },
+    "connector": {
+      "created": "أُضيف اتصال بنظام خارجي",
+      "updated": "تغيّر اتصال بنظام خارجي",
+      "deleted": "أُزيل اتصال بنظام خارجي",
+      "secret_changed": "استُبدلت بيانات اعتماد الاتصال",
+      "link_retried": "أُعيد إرسال رد فاشل"
     }
   },
   "fields": {
@@ -181,11 +195,18 @@
     "contact_info": "بيانات التواصل",
     "subscription_plan_id": "خطة الاشتراك",
     "subscription_end": "نهاية الاشتراك",
+    "retention_days": "مدة الاحتفاظ (أيام)",
+    "retention_action": "إجراء الاحتفاظ",
     "settings": "الإعدادات",
     "permissions": "الصلاحيات",
     "question": "السؤال",
     "options": "الخيارات",
-    "head_employee_id": "رئيس الوحدة"
+    "head_employee_id": "رئيس الوحدة",
+    "enabled": "مفعّل",
+    "base_url": "العنوان",
+    "form_ids": "النماذج المشمولة",
+    "provider": "النظام",
+    "config": "الإعدادات"
   },
   "change": {
     "hidden": "تغيّر (القيمة غير معروضة)",

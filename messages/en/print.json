@@ -1,0 +1,22 @@
+{
+  "print": "Print",
+  "printHint": "To keep a PDF, choose \"Save as PDF\" in the print window.",
+  "back": "Back",
+  "loadFailed": "Couldn't load it for printing",
+  "name": "Name",
+  "date": "Date",
+  "required": "Required",
+  "onlyIf": "Answer only if it applies to you",
+  "chooseOne": "Choose one",
+  "chooseAny": "Choose all that apply",
+  "rankThem": "Number them in order, 1 first",
+  "attach": "Attach your files with this sheet",
+  "other": "Other:",
+  "notApplicable": "Not applicable",
+  "response": "Response #{id}",
+  "respondent": "Respondent: {name}",
+  "submitted": "Submitted: {date}",
+  "score": "Score: {score}",
+  "files": "Files: {names}",
+  "notRevealed": "The answers are shown once the results are revealed."
+}

@@ -112,6 +112,8 @@
       "created": "Organisation created",
       "updated": "Organisation changed",
       "deleted": "Organisation deleted",
+      "slack_changed": "Slack webhook changed",
+      "retention_changed": "Data retention settings changed",
       "sign_in_settings_changed": "Sign-in settings changed"
     },
     "form": {
@@ -144,10 +146,22 @@
     "customer": {
       "created": "Customer added",
       "updated": "Customer changed",
-      "deleted": "Customer removed"
+      "deleted": "Customer removed",
+      "exported": "Customer's data exported",
+      "erased": "Customer's data erased"
+    },
+    "retention": {
+      "applied": "Old responses deleted or anonymised"
     },
     "import": {
       "completed": "Spreadsheet imported"
+    },
+    "connector": {
+      "created": "Connection to an outside system added",
+      "updated": "Connection to an outside system changed",
+      "deleted": "Connection to an outside system removed",
+      "secret_changed": "Connection credential replaced",
+      "link_retried": "Failed response sent again"
     }
   },
   "fields": {
@@ -181,11 +195,18 @@
     "contact_info": "Contact info",
     "subscription_plan_id": "Subscription plan",
     "subscription_end": "Subscription end",
+    "retention_days": "Retention period (days)",
+    "retention_action": "Retention action",
     "settings": "Settings",
     "permissions": "Permissions",
     "question": "Question",
     "options": "Options",
-    "head_employee_id": "Unit head"
+    "head_employee_id": "Unit head",
+    "enabled": "On",
+    "base_url": "Address",
+    "form_ids": "Forms covered",
+    "provider": "System",
+    "config": "Settings"
   },
   "change": {
     "hidden": "changed (value not shown)",

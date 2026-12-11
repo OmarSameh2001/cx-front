@@ -218,11 +218,12 @@ test("rules that no longer fit the form are dropped before saving", () => {
     builderField({ id: "c", key: "c", section_id: 1, order: 1, visible_if: { var: "q.b" } }), // reads later
     builderField({ id: "d", key: "d", section_id: 2, order: 1, visible_if: { var: "hidden.gone" } }),
   ];
-  const out = sanitizeLogic("questionnaire", sections, fields, new Set());
+  const out = sanitizeLogic(sections, fields, new Set());
   expect(out.changed).toBe(true);
   expect(out.fields.map((f) => f.visible_if ?? null)).toEqual([null, { var: "q.a" }, null, null]);
   // section 1 reads a later question; section 2 goes backwards
   expect(out.sections.map((s) => s.routes ?? null)).toEqual([null, null]);
-  const exam = sanitizeLogic("exam", sections, fields.slice(0, 2), new Set());
-  expect(exam.fields[1].visible_if).toBeNull();
+  // exams keep the rules that fit, as questionnaires do (T2.10.23)
+  const kept = sanitizeLogic(sections, fields.slice(0, 2), new Set());
+  expect(kept.fields[1].visible_if).toEqual({ var: "q.a" });
 });

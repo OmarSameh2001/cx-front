@@ -15,6 +15,9 @@ import { SignInSettingsPanel } from "@/components/auth/sign-in-settings";
 import LookupListsPanel from "@/components/organisation/lookup-lists-panel";
 import CustomDomainsPanel from "@/components/organisation/custom-domains-panel";
 import KiosksPanel from "@/components/organisation/kiosks-panel";
+import RetentionPanel from "@/components/organisation/retention-panel";
+import SlackPanel from "@/components/organisation/slack-panel";
+import ConnectorsPanel from "@/components/organisation/connectors-panel";
 import { PermissionGate } from "@/components/protection/authorization";
 import LogoUpload from "@/components/file/logo-upload";
 import {
@@ -374,6 +377,15 @@ export default function OrganisationPage() {
 
       {/* kiosk tablets at branches (T2.10.18); shown to those who may read them */}
       <KiosksPanel />
+
+      {/* connections to other systems such as Odoo (T2.10.20); admins only */}
+      <ConnectorsPanel />
+
+      {/* the organisation's own Slack webhook; admins only */}
+      <SlackPanel />
+
+      {/* how long responses are kept (T2.10.24); admins only */}
+      <RetentionPanel />
 
       {/* Organisations table */}
       <Table
