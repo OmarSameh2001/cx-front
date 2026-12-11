@@ -151,7 +151,9 @@ test.describe("platform admin", () => {
     await expect(page.getByRole("img", { name: "Organisation logo" })).toBeVisible({ timeout: 30_000 });
 
     const saved = page.waitForResponse((r) => r.url().endsWith(`/organisations/${org.id}`) && r.request().method() === "PATCH");
-    await page.getByRole("button", { name: "Save", exact: true }).click();
+    // the edit dialog's Save (the page's Slack and retention panels have their own)
+    const dialog = page.locator("div.fixed", { has: page.getByRole("heading", { name: "Edit Organisation" }) });
+    await dialog.getByRole("button", { name: "Save", exact: true }).click();
     const res = await saved;
     expect(res.status(), await res.text()).toBe(200);
 

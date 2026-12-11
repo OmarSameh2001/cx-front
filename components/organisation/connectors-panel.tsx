@@ -272,8 +272,8 @@ export default function ConnectorsPanel() {
       aria-labelledby="connectors-title"
       className="rounded-lg bg-card text-card-foreground border border-border shadow-sm p-5 flex flex-col gap-3"
     >
-      <div className="flex items-start gap-2">
-        <div className="flex-1">
+      <div className="flex flex-wrap items-start gap-2">
+        <div className="grow basis-40 min-w-0">
           <h2 id="connectors-title" className="text-base font-semibold text-foreground">
             {t("title")}
           </h2>

@@ -81,10 +81,11 @@ test.afterAll(async () => {
   await admin?.dispose();
 });
 
-// message keys that reached the page ("submissions.columns.form")
+// message keys that reached the page ("submissions.columns.form"); a web
+// address such as the domains panel's example forms.yourcompany.com isn't one
 const CATEGORIES =
   "common|auth|validation|navigation|home|dashboard|forms|builder|submissions|exam|employees|organisation|roles|profile|publicForm|notifications|audit|files|table|results|customers|imports";
-const RAW_KEY = new RegExp(`\\b(${CATEGORIES})\\.[a-z][a-zA-Z_]+(\\.[a-zA-Z_]+)*\\b`);
+const RAW_KEY = new RegExp(`\\b(?![\\w.]+\\.(?:com|net|org|io)\\b)(${CATEGORIES})\\.[a-z][a-zA-Z_]+(\\.[a-zA-Z_]+)*\\b`);
 
 async function visit(page: Page, lang: Lang, path: string, quiet: string[]): Promise<void> {
   await page.setViewportSize({ width: 1280, height: 800 });

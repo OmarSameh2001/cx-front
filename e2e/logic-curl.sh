@@ -75,7 +75,9 @@ expect 422 "a rule reading an undeclared hidden field"; error_is forms.rule_unkn
 form questionnaire null "[{\"key\":\"$HAPPY\",\"question\":\"First\",\"type\":\"text\",\"order\":0},{\"question\":\"Second\",\"type\":\"text\",\"order\":1,\"visible_if\":{\"var\":{\"if\":[true,\"q.$HAPPY\",\"x\"]}}}]"
 expect 422 "a rule whose question is worked out"; error_is forms.rule_dynamic_reference "  its code"
 form exam null "[{\"key\":\"$HAPPY\",\"question\":\"Pick\",\"type\":\"single_choice\",\"options\":[\"A\",\"B\"],\"right_answer\":\"A\",\"score_weight\":1,\"order\":0},{\"question\":\"Why?\",\"type\":\"text\",\"order\":1,\"visible_if\":{\"==\":[{\"var\":\"q.$HAPPY\"},\"B\"]}}]"
-expect 422 "a rule on an exam"; error_is forms.logic_questionnaires_only "  its code"
+# exams take rules since E2.10 (T2.10.23 exam branching)
+expect 201 "a rule on an exam is kept"; EXAM_FORM=$(echo "$BODY" | js d.id)
+truthy "d.fields.some(f=>f.visible_if)" "  with its rule"
 form questionnaire '[{"id":1,"title":"One","order":0,"routes":[{"when":true,"to":1}]}]' '[{"question":"Q","type":"text","section_id":1}]'
 expect 422 "a route that goes back"; error_is forms.branching_backwards "  its code"
 
@@ -103,7 +105,7 @@ echo "  form $FORM"
 COPY=""
 cleanup() {
   if [ "${KEEP:-}" != 1 ]; then
-    for f in $FORM $COPY; do
+    for f in $FORM $COPY ${EXAM_FORM:-}; do
       call admin POST "/forms/$f/deactivate"; call admin DELETE "/forms/$f/public-token"
       call admin PATCH "/forms/$f" '{"is_archived":true}'
     done

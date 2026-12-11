@@ -121,7 +121,7 @@ export default function SlackPanel() {
               if (url.trim() && !busy) void save();
             }}
           >
-            <label className="flex flex-col gap-1 text-xs text-muted-foreground flex-1 min-w-64">
+            <label className="flex flex-col gap-1 text-xs text-muted-foreground flex-1 min-w-full sm:min-w-64">
               {settings.configured ? t("replace") : t("webhook")}
               <input
                 type="url"
@@ -165,7 +165,7 @@ export default function SlackPanel() {
               </>
             )}
           </form>
-          <p className="text-xs text-muted-foreground">{t("secretHint")}</p>
+          <p className="text-xs text-muted-foreground break-words">{t("secretHint")}</p>
         </>
       )}
     </section>

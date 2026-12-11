@@ -273,24 +273,21 @@ test.describe("exams", () => {
     await expect(formCard(page, form.name)).toContainText("2/2");
   });
 
-  test("need an answer that can be marked, and can't have logic", async () => {
+  test("need an answer that can be marked, and may have logic", async () => {
     const bad = await admin.post("/forms", {
       data: { name: "E2E bad exam", type: "exam", submitter_type: ["employee"], fields: [{ question: "Only a date", type: "date", order: 0 }] },
     });
     expect(bad.status()).toBe(422);
+    // exams take rules since E2.10 (T2.10.23 exam branching)
     const key = "d".repeat(32);
-    await refused(
-      await admin.post("/forms", {
-        data: {
-          name: "E2E bad exam", type: "exam", submitter_type: ["employee"],
-          fields: [
-            { key, question: "A", type: "boolean", right_answer: "true", score_weight: 1, order: 0 },
-            { question: "B", type: "text", order: 1, visible_if: { "==": [{ var: `q.${key}` }, true] } },
-          ],
-        },
-      }),
-      422, "forms.logic_questionnaires_only"
-    );
+    const withLogic = await shelf.make({
+      type: "exam", submitter_type: ["employee"],
+      fields: [
+        { key, question: "A", type: "boolean", right_answer: "true", score_weight: 1, order: 0 },
+        { question: "B", type: "text", order: 1, visible_if: { "==": [{ var: `q.${key}` }, true] } },
+      ],
+    });
+    expect(withLogic.body.fields.some((f: { visible_if?: unknown }) => f.visible_if)).toBe(true);
   });
 });
 

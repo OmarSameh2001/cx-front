@@ -103,7 +103,7 @@ export default function CustomDomainsPanel() {
         <h2 id="custom-domains-title" className="text-base font-semibold text-foreground">
           {t("title")}
         </h2>
-        <p className="text-xs text-muted-foreground">{t("hint")}</p>
+        <p className="text-xs text-muted-foreground break-words">{t("hint")}</p>
       </div>
 
       <form
@@ -113,7 +113,7 @@ export default function CustomDomainsPanel() {
           void add();
         }}
       >
-        <label className="flex flex-col gap-1 text-xs text-muted-foreground flex-1 min-w-48">
+        <label className="flex flex-col gap-1 text-xs text-muted-foreground flex-1 min-w-full sm:min-w-48">
           {t("hostname")}
           <input
             dir="ltr"

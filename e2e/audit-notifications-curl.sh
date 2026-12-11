@@ -200,10 +200,20 @@ call - GET /notifications; expect 401 "signed out: no bell"
 call agent GET /notifications/channels; expect 403 "channels are for organisation admins"
 call agent POST /notifications/test '{"channels":["in_app"]}'; expect 403 "and so are tests"
 call admin GET /notifications/channels; expect 200 "the admin sees the channels"
-truthy "d.channels.find(c=>c.channel==='email').enabled && d.channels.find(c=>c.channel==='email').providers.join()==='log' && !d.channels.find(c=>c.channel==='whatsapp').enabled" "email on (log), WhatsApp off"
+EMAIL_ON=$(echo "$BODY" | js "d.channels.find(c=>c.channel==='email').enabled")
+if [ "$EMAIL_ON" = true ]; then
+  truthy "d.channels.find(c=>c.channel==='email').providers.join()==='log' && !d.channels.find(c=>c.channel==='whatsapp').enabled" "email on (log), WhatsApp off"
+else
+  echo "  (no email provider on this API: start it with EMAIL_PROVIDERS=log to check sending an email)"
+  truthy "!d.channels.find(c=>c.channel==='email').providers.length && !d.channels.find(c=>c.channel==='whatsapp').enabled" "email and WhatsApp off, with no provider"
+fi
 truthy "d.channels.find(c=>c.channel==='email').available.includes('resend') && d.channels.find(c=>c.channel==='sms').available.includes('unifonic')" "every provider is listed"
 call admin POST /notifications/test '{"channels":["in_app","email","whatsapp"]}'; expect 200 "send the admin a test"
-truthy "d.results.find(r=>r.channel==='in_app').status==='sent' && d.results.find(r=>r.channel==='email').status==='sent' && d.results.find(r=>r.channel==='email').provider==='log'" "in-app and email (log) sent at once"
+if [ "$EMAIL_ON" = true ]; then
+  truthy "d.results.find(r=>r.channel==='in_app').status==='sent' && d.results.find(r=>r.channel==='email').status==='sent' && d.results.find(r=>r.channel==='email').provider==='log'" "in-app and email (log) sent at once"
+else
+  truthy "d.results.find(r=>r.channel==='in_app').status==='sent' && d.results.find(r=>r.channel==='email').status==='skipped'" "in-app sent, email skipped (no provider)"
+fi
 truthy "d.results.find(r=>r.channel==='whatsapp').status==='skipped'" "a channel that's off is skipped"
 call admin POST /notifications/test '{"channels":["fax"]}'; expect 422 "unknown channels are refused"
 call admin GET "/notifications?limit=5"; expect 200 "the admin's bell"
