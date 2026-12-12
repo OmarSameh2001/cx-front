@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Pencil, Save, X, Loader2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useAuth } from "@/app/_providers/auth-provider";
+import { ChangePassword } from "@/components/auth/change-password";
 import { SignInMethods } from "@/components/auth/sign-in-methods";
 import { EmployeeService } from "@/services/employee/employee";
 import type {
@@ -116,11 +117,17 @@ export default function ProfilePage() {
   }
 
   if (!employee) {
+    // the details need employees:read; the password and sign-in methods are
+    // everyone's own, so they stay available without it
     return (
-      <div className="min-h-[60vh] flex items-center justify-center px-4">
-        <p className="text-destructive text-sm text-center">
-          {error ?? t("unavailable")}
-        </p>
+      <div className="min-h-screen bg-background text-foreground px-4 py-6 sm:px-6 sm:py-10">
+        <div className="mx-auto w-full max-w-2xl space-y-6">
+          <p className="text-destructive text-sm text-center">
+            {error ?? t("unavailable")}
+          </p>
+          <ChangePassword />
+          <SignInMethods />
+        </div>
       </div>
     );
   }
@@ -230,6 +237,8 @@ export default function ProfilePage() {
             ))}
           </div>
         </section>
+
+        <ChangePassword />
 
         <SignInMethods />
 

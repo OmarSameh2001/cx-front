@@ -104,7 +104,7 @@ export default function SideBar() {
         // z-40: sticky makes the sidebar its own stacking layer, so the bell's
         // dropdown only shows above the page if the sidebar is; dialogs (z-50)
         // still cover it
-        <div className="sticky top-0 z-40 flex h-screen flex-col justify-between border-e border-border bg-background text-foreground max-w-xs print:hidden">
+        <div className="sticky top-[var(--subscription-banner-h,0px)] z-40 flex h-[calc(100vh-var(--subscription-banner-h,0px))] flex-col justify-between border-e border-border bg-background text-foreground max-w-xs print:hidden">
             <div className="px-1 sm:px-4 py-3 sm:py-6 flex flex-col justify-center items-center">
                 <Link href="/" className="flex flex-col sm:flex-row h-10 sm:w-32 gap-2 justify-center items-center rounded-lg bg-background/500 text-xs text-foreground transition-colors hover:bg-accent">
                     <UserRound />

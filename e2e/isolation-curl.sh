@@ -72,9 +72,10 @@ listing() {
 reading() {
   local out; out="$(call B POST "$1" "$2")"; local code="${out##*$'\n'}" body="${out%$'\n'*}"
   checks=$((checks+1))
-  if [[ "$code" == 403 || "$code" == 404 || "$code" == 422 ]]; then printf '  ok    %s POST %s\n' "$code" "$1"; return; fi
-  if [[ "$code" == 200 && "$body" != *"$SECRET"* ]]; then printf '  ok    %s POST %s (nothing of A'"'"'s)\n' "$code" "$1"
-  else findings=$((findings+1)); printf '  LEAK  %s POST %s :: %s\n' "$code" "$1" "$(echo "$body" | head -c 200)"; fi
+  # A's form is not B's to read: 404/403 only. A 422 would mean the request was malformed
+  # (the check proved nothing), and a 200 means B got an answer about A's form.
+  if [[ "$code" == 403 || "$code" == 404 ]]; then printf '  ok    %s POST %s\n' "$code" "$1"; return; fi
+  findings=$((findings+1)); printf '  LEAK  %s POST %s :: %s\n' "$code" "$1" "$(echo "$body" | head -c 200)"
 }
 cleanup() {
   [ "${KEEP:-}" = 1 ] || (cd "$API_DIR" && "$PY" scripts.py e2e:isolation --remove --tag "$TAG" >/dev/null 2>&1)
@@ -210,7 +211,7 @@ attack GET "/audit/records/form/$FORM"
 attack DELETE "/forms/$FORM"
 reading /results/summary "{\"form_id\":$FORM}"
 reading /results/query "{\"form_id\":$FORM}"
-reading /results/overview "{\"form_ids\":[$FORM]}"
+reading /results/overview "{\"form_id\":$FORM}"
 reading /results/export "{\"form_id\":$FORM,\"format\":\"csv\"}"
 
 echo "B goes after A's responses"

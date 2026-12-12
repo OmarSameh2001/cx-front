@@ -7,6 +7,7 @@ import { RecordHistory } from "@/components/audit/record-history";
 import { UnitsMultiSelect } from "@/components/units-multi-select";
 import { EmployeePicker, type PickedEmployee } from "@/components/employee-picker";
 import { ImportDialog } from "@/components/import/import-dialog";
+import { SendResetLink } from "@/components/employees/send-reset-link";
 import { PermissionGate } from "@/components/protection/authorization";
 import { LoadingLabel } from "@/components/loading/loading-label";
 import { EmployeeService } from "@/services/employee/employee";
@@ -113,7 +114,8 @@ export default function EmployeesPage() {
     try {
       const [rolesRes, unitsRes] = await Promise.all([
         lookupService.roles(),
-        lookupService.units(),
+        // only the units an employee can be put in: the API refuses the others
+        lookupService.units(undefined, 100, undefined, "assignable"),
       ]);
       setRoles(rolesRes);
       setUnits(unitsRes);
@@ -336,6 +338,7 @@ export default function EmployeesPage() {
           />
           {editId !== null && (
             <div className="mt-4 space-y-4">
+              <SendResetLink key={`reset-${editId}`} employeeId={editId} email={editForm.email ?? ""} />
               <ReportingLine key={`line-${editId}`} employeeId={editId} />
               <RecordHistory key={editId} entityType="employee" entityId={editId} />
             </div>
@@ -580,6 +583,7 @@ function EmployeeForm({
               </option>
             ))}
           </select>
+          <p className="mt-1 text-xs text-muted-foreground">{t("unitHint")}</p>
         </Field>
         <Field label={t("manager")} className="sm:col-span-2">
           <EmployeePicker

@@ -168,6 +168,9 @@ sso m1 microsoft / email=agent@acme.com account=personal
 lands "$APP/sso/complete" "agent signs in with Outlook.com"
 
 echo "linking from the profile"
+# only the newest sessions stay valid; the SSO sign-ins above pushed the first ones out
+login admin admin@acme.com; need 200 "admin login"
+login agent agent@acme.com; need 200 "agent login"
 call admin POST /auth/sso/microsoft/link '{"password":"wrong"}'
 expect 403 "the password is asked again"
 truthy "d.error==='auth.wrong_password'" "wrong password"
@@ -194,6 +197,9 @@ call admin POST /auth/sso/microsoft/link "{\"password\":\"$PASSWORD\"}"
 expect 409 "a second Microsoft account can't be linked"
 
 echo "organisation sign-in settings"
+# only the newest sessions stay valid; the SSO sign-ins above pushed the first ones out
+login admin admin@acme.com; need 200 "admin login"
+login agent agent@acme.com; need 200 "agent login"
 call agent GET /auth/sso/settings
 expect 403 "only admins read them"
 call admin PUT /auth/sso/settings '{"providers":{"microsoft":{"enabled":false}}}'

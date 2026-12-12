@@ -1,4 +1,5 @@
 import { Permission } from "../permission/permissions";
+import type { SubscriptionStatus } from "../subscription/subscription";
 
 export type UserResponse = {
   id: number;
@@ -16,6 +17,8 @@ export type UserResponse = {
   is_platform_admin?: boolean;
   // the language saved on the account (null: not chosen yet)
   locale?: string | null;
+  // where the organisation's subscription stands
+  subscription?: SubscriptionStatus | null;
 };
 
 export type LoginResponse = {

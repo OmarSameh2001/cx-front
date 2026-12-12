@@ -84,6 +84,10 @@
       "login_blocked": "Sign-in to a disabled account",
       "logout": "Signed out",
       "logout_all": "Signed out everywhere",
+      "password_reset_requested": "Password reset link requested",
+      "password_reset_link_sent": "Password reset link sent by an admin",
+      "password_reset": "Password reset with an emailed link",
+      "password_changed": "Password changed",
       "identity_linked": "Sign-in account linked",
       "identity_unlinked": "Sign-in account removed",
       "identity_link_failed": "Linking a sign-in account failed"

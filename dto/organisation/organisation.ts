@@ -1,9 +1,12 @@
+import type { PlanSummary, SubscriptionStatus } from "../subscription/subscription";
+
 export type OrganisationSummary = {
   id: number;
   name: string;
   industry: string | null;
   subscription_end: string | null;
   subscription_plan_id: number | null;
+  subscription?: SubscriptionStatus | null;
 };
 
 // the organisation's colours on its respondent pages (T2.10.16)
@@ -24,6 +27,9 @@ export type OrganisationRead = {
   contact_info: string | null;
   subscription_end: string | null;
   subscription_plan_id: number | null;
+  // the plan's name and benefits, and where the subscription stands
+  subscription_plan?: PlanSummary | null;
+  subscription?: SubscriptionStatus | null;
   branding: OrganisationBranding;
 };
 

@@ -45,5 +45,18 @@
       "unavailable": "This sign-in method isn't available right now.",
       "rate_limited": "Too many attempts. Please wait a moment and try again."
     }
+  },
+  "password": {
+    "title": "Password",
+    "subtitle": "Change the password you sign in with. You stay signed in here and are signed out of your other devices.",
+    "current": "Current password",
+    "new": "New password",
+    "confirm": "Confirm new password",
+    "mismatch": "The two passwords don't match.",
+    "submit": "Change password",
+    "saving": "Saving...",
+    "changed": "Password changed. Your other devices were signed out.",
+    "tooMany": "Too many wrong attempts. Please wait a while and try again.",
+    "tooShort": "The new password must be at least 8 characters."
   }
 }

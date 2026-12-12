@@ -7,6 +7,7 @@ import SideBar from "@/components/navigation/sidebar/sidebar";
 import { HttpMessages } from "@/components/http-messages";
 import { directionOf } from "@/i18n/locales";
 import { AuthProvider } from "./_providers/auth-provider";
+import { SubscriptionBanner } from "@/components/subscription/subscription-banner";
 import { CXThemeProvider } from "./_providers/theme-provider";
 import { NavigationGuardProvider } from "./_providers/navigation-guard-provider";
 import { Toaster } from "react-hot-toast";
@@ -55,6 +56,7 @@ export default async function RootLayout({
             <Toaster position={dir === "rtl" ? "top-left" : "top-right"} reverseOrder={false} />
             <NavigationGuardProvider>
               <AuthProvider>
+                <SubscriptionBanner />
                 <SideBar />
                 {children}
               </AuthProvider>

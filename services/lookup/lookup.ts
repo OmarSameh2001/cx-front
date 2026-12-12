@@ -10,9 +10,10 @@ function buildQuery(search?: string, limit = 20, extra: Record<string, string | 
 }
 
 export class LookupService extends HttpService {
-  // type "branch": branches only (T2.5.2)
-  async units(search?: string, limit = 20, type?: string) {
-    return this.get<UnitLookupResult[]>(`/lookups/units?${buildQuery(search, limit, { type })}`);
+  // type "branch": branches only (T2.5.2); scope "assignable": only the units
+  // the caller may put an employee in (their own unit and those under it)
+  async units(search?: string, limit = 20, type?: string, scope?: "visible" | "assignable") {
+    return this.get<UnitLookupResult[]>(`/lookups/units?${buildQuery(search, limit, { type, scope })}`);
   }
 
   async forms(search?: string, limit = 20) {

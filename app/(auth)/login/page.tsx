@@ -10,6 +10,7 @@ import { HttpError } from "@/services/http";
 import { AuthValidator, ValidationKey } from "@/utils/validator/auth";
 import { Loader2 } from "lucide-react";
 import { useTranslations } from "next-intl";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { showErrorToast, showSuccessToast } from "@/utils/toaster/toaster";
@@ -121,6 +122,14 @@ export default function LoginForm() {
                                 {passwordError && (
                                     <p className="mt-1 text-sm text-destructive">{tv(passwordError)}</p>
                                 )}
+                                <div className="mt-2">
+                                    <Link
+                                        href="/forgot-password"
+                                        className="-ms-2 inline-block rounded-md px-2 py-1 text-sm font-medium text-primary transition-colors hover:bg-accent"
+                                    >
+                                        {t('forgotLink')}
+                                    </Link>
+                                </div>
                             </div>
 
                         </div>

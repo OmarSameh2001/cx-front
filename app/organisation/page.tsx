@@ -18,6 +18,10 @@ import KiosksPanel from "@/components/organisation/kiosks-panel";
 import RetentionPanel from "@/components/organisation/retention-panel";
 import SlackPanel from "@/components/organisation/slack-panel";
 import ConnectorsPanel from "@/components/organisation/connectors-panel";
+import PlansPanel from "@/components/organisation/plans-panel";
+import SubscriptionPanel from "@/components/organisation/subscription-panel";
+import { PlanService } from "@/services/subscription/plan";
+import type { Plan } from "@/dto/subscription/subscription";
 import { PermissionGate } from "@/components/protection/authorization";
 import LogoUpload from "@/components/file/logo-upload";
 import {
@@ -39,6 +43,7 @@ import { UNIT_TYPES, type UnitCreate, type UnitSummary, type UnitUpdate } from "
 
 const orgService = new OrganisationService();
 const unitService = new UnitService();
+const planService = new PlanService();
 
 // ─── Organisations columns ───────────────────────────────────────────────────
 
@@ -69,13 +74,25 @@ export default function OrganisationPage() {
   const tc = useTranslations("common");
   const { permissions, isAdmin, user } = useAuth();
 
+  const isPlatform = !!user?.is_platform_admin;
+  // the plan catalogue: platform admins choose a plan for an organisation
+  const [plans, setPlans] = useState<Plan[]>([]);
+  const loadPlans = useCallback(() => {
+    if (!isPlatform) return;
+    planService.list().then(setPlans).catch(() => {});
+  }, [isPlatform]);
+  useEffect(() => {
+    loadPlans();
+  }, [loadPlans]);
+
   const ORG_COLUMNS = [
     { key: "id", name: "#", type: "text" },
     { key: "name", name: t("columns.name"), type: "text" },
     { key: "industry", name: t("columns.industry"), type: "text" },
+    ...(isPlatform ? [{ key: "plan", name: t("columns.plan"), type: "text" }] : []),
     { key: "subscription_end", name: t("columns.subscriptionEnd"), type: "text" },
+    { key: "subscription_state", name: t("columns.subscriptionState"), type: "text" },
   ];
-
   const canReadOrg = isAdmin || !!permissions["organisations:read"];
   const canReadUnit = isAdmin || !!permissions["units:read"];
 
@@ -191,7 +208,10 @@ export default function OrganisationPage() {
     setEditOrgForm({
       name: org.name,
       industry: org.industry ?? undefined,
-      subscription_end: org.subscription_end ?? undefined,
+      // null clears them (a platform admin's edit); an organisation admin's form
+      // only echoes what is stored, which the API accepts
+      subscription_end: org.subscription_end ?? null,
+      subscription_plan_id: org.subscription_plan_id ?? null,
     });
     setEditOrgLogo(null);
     setEditOrgOpen(true);
@@ -327,6 +347,12 @@ export default function OrganisationPage() {
     ...o,
     industry: o.industry ?? "—",
     subscription_end: o.subscription_end ?? "—",
+    plan: plans.find((p) => p.id === o.subscription_plan_id)?.name ?? "—",
+    subscription_state: !o.subscription?.end
+      ? t("subscription.statusNoEnd")
+      : o.subscription.expired
+        ? t("subscription.statusExpired")
+        : t("subscription.statusActive"),
   }));
 
   const unitTree = useMemo(() => buildTree(units), [units]);
@@ -366,6 +392,12 @@ export default function OrganisationPage() {
 
   return (
     <div className="flex-1 min-w-0 min-h-screen p-6 flex flex-col gap-6">
+      {/* the caller's own organisation: its plan and last day */}
+      <SubscriptionPanel />
+
+      {/* the platform's plans; platform admins only */}
+      <PlansPanel onChanged={loadPlans} />
+
       {/* the caller's own organisation: who may sign in with Google, Microsoft... */}
       {(isAdmin || user?.is_platform_admin) && <SignInSettingsPanel />}
 
@@ -539,6 +571,8 @@ export default function OrganisationPage() {
             onChange={setCreateOrgForm}
             onSubmit={handleCreateOrg}
             onCancel={() => setCreateOrgOpen(false)}
+            plans={plans}
+            canEditBilling={isPlatform}
             submitting={creatingOrg}
             submitLabel={tc("create")}
           />
@@ -552,6 +586,8 @@ export default function OrganisationPage() {
             onChange={setEditOrgForm}
             onSubmit={handleUpdateOrg}
             onCancel={() => setEditOrgOpen(false)}
+            plans={plans}
+            canEditBilling={isPlatform}
             submitting={updatingOrg}
             submitLabel={tc("save")}
             logo={
@@ -790,6 +826,8 @@ function OrgForm({
   submitLabel,
   logo,
   branding,
+  plans,
+  canEditBilling,
 }: {
   values: OrganisationCreate | OrganisationUpdate;
   onChange: (v: any) => void;
@@ -801,6 +839,10 @@ function OrgForm({
   logo?: React.ReactNode;
   // the colours its forms take (T2.10.16), likewise
   branding?: React.ReactNode;
+  // the plans to pick from, and whether this person may change the plan and
+  // the last day (platform admins only; others see them as they are)
+  plans: Plan[];
+  canEditBilling: boolean;
 }) {
   const t = useTranslations("organisation.fields");
   const v = values as Record<string, any>;
@@ -837,10 +879,30 @@ function OrgForm({
           <input
             type="date"
             value={v.subscription_end ?? ""}
+            disabled={!canEditBilling}
             onChange={(e) => set("subscription_end", e.target.value || null)}
-            className={inputCls}
+            className={`${inputCls} disabled:opacity-60`}
           />
+          <span className="text-xs text-muted-foreground">
+            {canEditBilling ? t("subscriptionEndHint") : t("billingPlatformOnly")}
+          </span>
         </Field>
+        {canEditBilling && (
+          <Field label={t("subscriptionPlan")}>
+            <select
+              value={v.subscription_plan_id ?? ""}
+              onChange={(e) => set("subscription_plan_id", e.target.value ? Number(e.target.value) : null)}
+              className={inputCls}
+            >
+              <option value="">{t("noPlan")}</option>
+              {plans.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
         <Field label={t("contactInfo")} className="sm:col-span-2">
           <textarea
             rows={2}

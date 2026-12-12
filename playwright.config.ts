@@ -50,6 +50,10 @@ const PUBLIC_LIMITS_ENV = {
   // the specs share each user's saved session, and a refresh token works
   // once: the access token outlives the run instead
   ACCESS_TOKEN_EXPIRE_MINUTES: "120",
+  // e2e/password-reset.spec.ts asks for reset links again and again from this
+  // one machine; the limits themselves are tested in cx-api/tests
+  PASSWORD_FORGOTS_PER_HOUR_PER_IP: "1000",
+  PASSWORD_RESETS_PER_MINUTE_PER_IP: "1000",
 };
 
 export default defineConfig({

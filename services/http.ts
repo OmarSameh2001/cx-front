@@ -1,6 +1,7 @@
 import { HTTP_ENV } from "@/utils/config/http-env";
 import { currentLocale } from "@/i18n/client";
 import { httpMessages } from "./http-messages";
+import { announceSubscriptionExpired } from "@/components/subscription/announce";
 
 // Next.js extends RequestInit with `next` for server-side cache control.
 type RequestOptions = Omit<RequestInit, "body"> & {
@@ -87,7 +88,7 @@ function isRetryable(status: number, method: string): boolean {
 const NO_REFRESH_PATHS = ["/auth/employee/login", "/auth/refresh", "/auth/logout"];
 
 // Pages that work without signing in; a dead session must not leave them.
-const PUBLIC_PAGES = ["/login", "/sso/", "/public/", "/kiosk"];
+const PUBLIC_PAGES = ["/login", "/forgot-password", "/reset-password", "/sso/", "/public/", "/kiosk"];
 
 // The session is over on the server (refresh token expired, revoked, or
 // pushed out by sign-ins elsewhere): forget the saved user, so the app
@@ -220,6 +221,10 @@ export class HttpService {
 
       if (!res.ok) {
         lastError = await toHttpError(res, httpMessages().server);
+        // an ended subscription refuses every write: say so wherever it happens
+        if (res.status === 403 && (lastError as HttpError).code === "organisations.subscription_expired") {
+          announceSubscriptionExpired(lastError.message);
+        }
 
         if (!isRetryable(res.status, (init.method ?? "GET").toUpperCase())) {
           throw lastError;

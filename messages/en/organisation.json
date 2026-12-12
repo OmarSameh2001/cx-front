@@ -9,7 +9,9 @@
     "type": "Type",
     "parent": "Parent",
     "active": "Active",
-    "head": "Head"
+    "head": "Head",
+    "plan": "Plan",
+    "subscriptionState": "Subscription"
   },
   "loadOrgsFailed": "Failed to load organisations.",
   "loadUnitsFailed": "Failed to load units.",
@@ -59,7 +61,11 @@
     "brandColours": "Colours on its forms",
     "brandPrimary": "Buttons and selections",
     "brandBackground": "Page background",
-    "brandHint": "Respondents see the logo, the name and these colours on the organisation's forms. A form's own colours win over them."
+    "brandHint": "Respondents see the logo, the name and these colours on the organisation's forms. A form's own colours win over them.",
+    "subscriptionPlan": "Subscription plan",
+    "noPlan": "No plan",
+    "subscriptionEndHint": "The last day. Empty means no end. After it the organisation is read-only.",
+    "billingPlatformOnly": "Only a platform administrator can change this."
   },
   "signIn": {
     "title": "Sign-in settings",
@@ -291,5 +297,44 @@
       "unexpected_error": "unexpected error",
       "no_contact": "the customer has no email or phone and no lead was due"
     }
+  },
+  "subscription": {
+    "title": "Subscription",
+    "loading": "Loading subscription…",
+    "loadFailed": "Failed to load the subscription.",
+    "plan": "Plan",
+    "noPlan": "No plan",
+    "lastDay": "Last day",
+    "noEnd": "No end date",
+    "status": "Status",
+    "statusNoEnd": "No end date",
+    "statusActive": "Active",
+    "statusExpired": "Ended",
+    "platformOnly": "Only a platform administrator can change the plan or the last day.",
+    "expiredTitle": "Subscription ended.",
+    "expiredBody": "This organisation's subscription ended on {date}, so it is read-only: you can view and export your data but not change it. Contact your platform administrator to renew.",
+    "endingTitle": "Subscription ending soon.",
+    "endingBody": "Your organisation's subscription ends on {date} ({days, plural, one {# day} other {# days}} left). After that it becomes read-only. Contact your platform administrator to renew.",
+    "endingToday": "Your organisation's subscription ends today ({date}). After that it becomes read-only. Contact your platform administrator to renew."
+  },
+  "plans": {
+    "title": "Subscription plans",
+    "hint": "The plans an organisation can be put on. Only platform administrators see this.",
+    "loading": "Loading plans…",
+    "loadFailed": "Failed to load plans.",
+    "new": "New plan",
+    "name": "Name",
+    "benefits": "What it includes",
+    "nameRequired": "A name is required.",
+    "saved": "Plan saved.",
+    "saveFailed": "Failed to save the plan.",
+    "deleteTitle": "Delete plan",
+    "deleteBody": "Delete \"{name}\"?",
+    "deleted": "Plan deleted.",
+    "deleteFailed": "Failed to delete the plan.",
+    "empty": "No plans yet.",
+    "usedBy": "{count, plural, one {# organisation} other {# organisations}}",
+    "edit": "Edit {name}",
+    "delete": "Delete {name}"
   }
 }

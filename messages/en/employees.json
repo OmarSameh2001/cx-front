@@ -33,6 +33,7 @@
     "noRole": "No Role",
     "unit": "Unit",
     "noUnit": "No Unit",
+    "unitHint": "Only your unit and the units under it are listed. A unit made since you signed in appears within 15 minutes, or when you sign in again.",
     "active": "Active",
     "manager": "Manager",
     "noManager": "No manager"
@@ -45,5 +46,12 @@
     "none": "None",
     "loading": "Loading…",
     "failed": "Couldn't load the reporting line"
+  },
+  "resetLink": {
+    "button": "Send password reset link",
+    "sending": "Sending...",
+    "hint": "Emails this employee a link to choose their own password, so nobody has to share one.",
+    "sent": "A reset link was emailed to {email}.",
+    "failed": "Couldn't send the reset link."
   }
 }
