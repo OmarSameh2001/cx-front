@@ -171,6 +171,10 @@ test.describe("roles, units and employees", () => {
     await expect(add).toHaveCount(0);
     await expect(page.locator("tbody tr", { hasText: EMP.last })).toBeVisible();
 
+    // the API session was signed in before the unit existed: sign in again so its
+    // token covers the new unit (the employees list is limited to the admin's units)
+    await A.dispose();
+    A = await signedIn(fx.A.email);
     const list = await ok(await A.get("/employees?limit=200"));
     const made = itemsOf<Named>(list).find((e) => e.email === EMP.email);
     expect(made, "the employee is in the API").toBeTruthy();
