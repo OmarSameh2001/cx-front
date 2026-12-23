@@ -175,9 +175,9 @@ call - GET "/public/forms/$RC_TOKEN"; truthy "d.email_receipt===true&&d.anonymou
 RADDR="e211b-$S-receipt@example.com"
 call - POST "/public/forms/$RC_TOKEN/submit" "{\"customer\":{\"email\":\"$RADDR\",\"first_name\":\"Ann\",\"last_name\":\"Lee\"},\"answers\":{\"$Q1\":\"B\",\"$Q2\":[\"Red\"]},\"locale\":\"en\"}"; expect 201 "a response with an address"
 count_receipts() { (cd "$API_DIR" && "$PY" -c "
-from db import SessionLocal
+from db import SystemSession
 from sqlalchemy import text
-db=SessionLocal()
+db=SystemSession()
 print(db.execute(text(\"select count(*) from notification_deliveries where template='form.receipt' and lower(address)=lower(:a) and organisation_id=:o\"),{'a':'$1','o':$2}).scalar())
 print('|'.join(r[0] for r in db.execute(text(\"select params->>'answers' from notification_deliveries where template='form.receipt' and lower(address)=lower(:a)\"),{'a':'$1'})))
 " 2>/dev/null); }

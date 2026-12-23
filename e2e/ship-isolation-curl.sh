@@ -266,6 +266,13 @@ else ok "GET /submissions: east manager doesn't list west's response"; fi
 out="$(call mgr GET "/submissions/$WSUB/detail")"
 if [[ "$(code_of "$out")" == 200 ]]; then bug "GET /submissions/$WSUB/detail: east manager reads west's answers"
 else ok "$(code_of "$out") GET /submissions/$WSUB/detail refused for east manager"; fi
+# asking for west by its unit gives an empty page with a total of 0, and the export has no west row
+out="$(call mgr GET "/submissions?form_id=$EFORM&unit_id=$C2")"
+if [[ "$(code_of "$out")" == 200 && "$(body_of "$out" | js "d.total===0&&d.items.length===0")" == true ]]; then ok "200 GET /submissions?unit_id=west is empty for east manager"
+else bug "$(code_of "$out") GET /submissions?unit_id=west (east manager) :: $(body_of "$out" | head -c 200)"; fi
+out="$(call mgr POST /results/export "{\"form_id\":$EFORM,\"format\":\"csv\"}")"
+if [[ "$(code_of "$out")" == 200 && "$out" != *"west answer"* ]]; then ok "200 POST /results/export: no west answer in east manager's file"
+else bug "$(code_of "$out") POST /results/export: east manager's file :: $(body_of "$out" | head -c 200)"; fi
 # employees stay unit-scoped
 out="$(call mgr GET "/employees/$W")"; [[ "$(code_of "$out")" == 404 ]] && ok "404 GET /employees/west (east manager)" || bug "$(code_of "$out") GET /employees/west (east manager)"
 
@@ -313,6 +320,9 @@ newbie wrv "$C2" "$WREV_ROLE" >/dev/null
 out="$(call wrv GET "/submissions?form_id=$EFORM")"
 if [[ "$(body_of "$out" | js "(d.items||d).some(s=>s.id===$WSUB)")" == true ]]; then ok "GET /submissions: west reviewer lists west's response"
 else bug "GET /submissions: west reviewer doesn't list west's response :: $(body_of "$out" | head -c 200)"; fi
+out="$(call wrv POST /results/export "{\"form_id\":$EFORM,\"format\":\"csv\"}")"
+if [[ "$(code_of "$out")" == 200 && "$out" == *"west answer"* ]]; then ok "200 POST /results/export: west reviewer's file has west's answer"
+else bug "$(code_of "$out") POST /results/export: west reviewer's file lacks west's answer :: $(body_of "$out" | head -c 200)"; fi
 out="$(call wrv GET "/submissions/$WSUB/detail")"
 [[ "$(code_of "$out")" == 200 ]] && ok "200 GET /submissions/west/detail (west reviewer)" || bug "$(code_of "$out") GET /submissions/west/detail (west reviewer)"
 out="$(call B GET "/submissions/$WSUB/detail")"

@@ -93,8 +93,8 @@ PYEOF
 PHOTO_SIZE=$(wc -c < "$TMP/photo.jpg"); LOGO_SIZE=$(wc -c < "$TMP/logo.png")
 
 FAILED_BEFORE=$( (cd "$API_DIR" && "$PY" -c "
-from sqlalchemy import text; from db import engine
-with engine.connect() as c: print(c.execute(text('select count(*) from failed_jobs')).scalar())"))
+from sqlalchemy import text; from db import system_engine
+with system_engine.connect() as c: print(c.execute(text('select count(*) from failed_jobs')).scalar())"))
 
 echo "fixture"
 FX="$(cd "$API_DIR" && "$PY" scripts.py e2e:isolation | tail -1)"
@@ -279,12 +279,12 @@ call - POST /internal/jobs/tick; expect 401 "tick without the secret"
 tick; expect 200 "tick with the secret"
 truthy "['files.cleanup','events.relay','submissions.expire_abandoned_attempts'].every(n=>d.ran.some(r=>r.name===n && r.ok))" "cleanup, relay and expiry sweep all ran"
 LEFT=$(cd "$API_DIR" && "$PY" -c "
-from sqlalchemy import text; from db import engine
-with engine.connect() as c: print(c.execute(text(\"select count(*) from files where organisation_id=$A_ORG and status='deleted'\")).scalar())")
+from sqlalchemy import text; from db import system_engine
+with system_engine.connect() as c: print(c.execute(text(\"select count(*) from files where organisation_id=$A_ORG and status='deleted'\")).scalar())")
 same "$LEFT" 0 "cleanup removed every deleted file and its bytes"
 same "$( (cd "$API_DIR" && "$PY" -c "
-from sqlalchemy import text; from db import engine
-with engine.connect() as c: print(c.execute(text('select count(*) from failed_jobs')).scalar())"))" "$FAILED_BEFORE" "no new failed jobs"
+from sqlalchemy import text; from db import system_engine
+with system_engine.connect() as c: print(c.execute(text('select count(*) from failed_jobs')).scalar())"))" "$FAILED_BEFORE" "no new failed jobs"
 
 echo "rate limit (Redis)"
 codes=""

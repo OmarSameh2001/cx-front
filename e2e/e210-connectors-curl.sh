@@ -98,7 +98,7 @@ pipeline() { # pipeline ORG PRIV
   (cd "$API_DIR" && PIPELINE_LOG="$TMP/pipeline.log" CONNECTORS_ALLOW_PRIVATE_URLS="$2" "$PY" -c "
 import sys, json
 import models
-from db import SessionLocal
+from db import system_session
 from modules.events import service as events
 from modules.connectors import service
 import os, time
@@ -107,7 +107,7 @@ log = open(os.environ.get('PIPELINE_LOG', os.devnull), 'a')
 # the response's event is written in its own transaction: wait until it is there
 waited = 0.0
 while len(sys.argv) > 2 and waited < 60:
-    with SessionLocal() as db:
+    with system_session() as db:
         found = db.execute(text(\"select count(*) from event_outbox where aggregate_type = 'submission' and aggregate_id = :s and event_type in ('submission.submitted', 'submission.late')\"), {'s': int(sys.argv[2])}).scalar()
     if found:
         break
@@ -115,12 +115,12 @@ while len(sys.argv) > 2 and waited < 60:
 print('waited for the event', waited, file=log, flush=True)
 # the relay is global and each run is time-limited: go on until the outbox is empty
 for _ in range(40):
-    with SessionLocal() as db:
+    with system_session() as db:
         counts = events.relay(db)
     print('relay', counts, file=log, flush=True)
     if not any(counts.values()):
         break
-with SessionLocal() as db:
+with system_session() as db:
     out = service.deliver_due(db, organisation_id=int(sys.argv[1]))
 print('deliver', out, file=log, flush=True)
 print(json.dumps(out))
@@ -131,8 +131,8 @@ print(json.dumps(out))
 due_now() { (cd "$API_DIR" && "$PY" -c "
 import sys
 from sqlalchemy import text
-from db import SessionLocal
-with SessionLocal() as db:
+from db import system_session
+with system_session() as db:
     db.execute(text(\"update connector_links set next_attempt_at = now() - interval '1 second' where connection_id = :c and status in ('pending','sending')\"), {'c': int(sys.argv[1])})
     db.commit()
 " "$1"); }
@@ -142,8 +142,8 @@ import sys, json
 import models
 from sqlalchemy import text
 from common.services import secrets
-from db import SessionLocal
-with SessionLocal() as db:
+from db import system_session
+with system_session() as db:
     row = db.execute(text('select organisation_id, secret_encrypted from connections where id = :c'), {'c': int(sys.argv[1])}).one()
 org, token = row
 key = sys.argv[2]

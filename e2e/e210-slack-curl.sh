@@ -87,23 +87,23 @@ pipeline() { # pipeline SUBMISSION_ID ORG_ID...
 import sys, time, json
 import models
 from sqlalchemy import text, select
-from db import SessionLocal
+from db import system_session
 from modules.events import service as events
 from modules.notifications import service as notifications
 from modules.notifications.model import NotificationDelivery
 sub = int(sys.argv[1]); orgs = [int(x) for x in sys.argv[2:]]
 waited = 0
 while waited < 60:
-    with SessionLocal() as db:
+    with system_session() as db:
         found = db.execute(text(\"select count(*) from event_outbox where aggregate_type = 'submission' and aggregate_id = :s and event_type in ('submission.submitted', 'submission.late')\"), {'s': sub}).scalar()
     if found: break
     time.sleep(1); waited += 1
 for _ in range(40):
-    with SessionLocal() as db:
+    with system_session() as db:
         counts = events.relay(db)
     if not any(counts.values()): break
 sent = 0
-with SessionLocal() as db:
+with system_session() as db:
     rows = db.execute(select(NotificationDelivery).where(
         NotificationDelivery.organisation_id.in_(orgs), NotificationDelivery.channel == 'slack',
         NotificationDelivery.status == 'pending')).scalars().all()

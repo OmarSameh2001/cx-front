@@ -80,17 +80,17 @@ wait_for() { # wait_for URL SECONDS
 age() { (cd "$API_DIR" && "$PY" -c "
 import sys
 from sqlalchemy import text
-from db import SessionLocal
-with SessionLocal() as db:
+from db import system_session
+with system_session() as db:
     db.execute(text(\"update submissions set submitted_at = now() - interval '400 days', started_at = now() - interval '400 days' where id = any(:ids)\"), {'ids': [int(x) for x in sys.argv[1:]]})
     db.commit()
 " "$@"); }
 run_job() { (cd "$API_DIR" && "$PY" -c "
 import sys, json
 import models
-from db import SessionLocal
+from db import system_session
 from modules.retention import service
-with SessionLocal() as db:
+with system_session() as db:
     print(json.dumps(service.apply_for_organisation(db, int(sys.argv[1])).model_dump()))
 " "$1" | tail -1); }
 
