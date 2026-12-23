@@ -21,7 +21,9 @@
 # Starts its own cx-api on $PORT (default 8025) and a stand-in Vercel, and
 # stops both at the end.
 # Writes: the two organisations of the isolation fixture (tag rlscurl) and
-# everything in them, removed at the end (KEEP=1 keeps them).
+# everything in them, removed at the end (KEEP=1 keeps them). isolation-curl.sh
+# does the same with its own two (tag isocurl), so any kept from before are
+# replaced: don't run it at the same time.
 # Not called: the AI routes and linking an outside account (they need an
 # outside provider), and the jobs tick (it works for every organisation).
 #   Usage: bash e2e/rls-curl.sh          one line per check; exits 1 on any finding
@@ -191,6 +193,10 @@ echo "  the API signs in as cx_app, and as cx_system for work across organisatio
   || { echo "setup failed: SECRETS_KEY isn't in cx-api/.env"; exit 2; }
 
 echo "start the stand-in Vercel and the API"
+# whatever answers there already would be tested in place of this API
+for url in "$API/docs" "$VERCEL/health"; do
+  curl -s -o /dev/null --max-time 5 "$url" && { echo "setup failed: something already answers at $url"; exit 2; }
+done
 trap cleanup EXIT
 MOCK_VERCEL_PORT=$VPORT node "$HERE/mock-vercel.mjs" > "$TMP/vercel.log" 2>&1 & VERCEL_PID=$!
 wait_for "$VERCEL/health" 15
@@ -579,6 +585,7 @@ A, B = int(sys.argv[1]), int(sys.argv[2])
 # Postgres checks the policy before the columns that can't be null, so a row
 # with only its owner is enough to see which one refuses it
 POLICY, RIGHT, NO_FORM = "row-level security", "permission denied for table", "form that does not exist"
+INCOMPLETE = [f"violates {kind} constraint" for kind in ("not-null", "check", "unique", "foreign key")]
 
 
 def attempt(organisation, sql, **params):
@@ -672,9 +679,10 @@ def probe(table):
     if "INSERT" in can:
         got = attempt(B, add, v=value[A])
         check(refused(got, wrong_owner), f"{table}: B can't add a row for A", got)
-        # the same row for itself gets past the policy (and may lack other columns)
+        # the same row for itself gets past the policy, and is saved or lacks
+        # something a constraint asks for. Any other error proves nothing
         got = attempt(B, add, v=value[B])
-        check(not refused(got, POLICY, NO_FORM, "permission denied"), f"{table}: B can add its own", got)
+        check(got[1] is None or refused(got, *INCOMPLETE), f"{table}: B can add its own", got)
         got = attempt(None, add, v=value[A])
         check(refused(got, wrong_owner), f"{table}: nor can anyone with no organisation set", got)
     else:

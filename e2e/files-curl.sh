@@ -95,6 +95,7 @@ PHOTO_SIZE=$(wc -c < "$TMP/photo.jpg"); LOGO_SIZE=$(wc -c < "$TMP/logo.png")
 FAILED_BEFORE=$( (cd "$API_DIR" && "$PY" -c "
 from sqlalchemy import text; from db import system_engine
 with system_engine.connect() as c: print(c.execute(text('select count(*) from failed_jobs')).scalar())"))
+case "${FAILED_BEFORE%$'\r'}" in ''|*[!0-9]*) echo "setup failed: failed_jobs can't be counted"; exit 2;; esac
 
 echo "fixture"
 FX="$(cd "$API_DIR" && "$PY" scripts.py e2e:isolation | tail -1)"
