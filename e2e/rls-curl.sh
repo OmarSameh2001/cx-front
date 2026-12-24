@@ -442,7 +442,7 @@ make() {
   call "$J" GET "/customers/${ID[$J.customer2]}"; expect 404 "$N:   they're gone"
 
   # what no route here can make: linked accounts, a response waiting for a connection, a
-  # tenant, an email (none is queued while email is off) and a workflow's run. The email is
+  # tenant, an email (none is queued while email is off) and a workflow's run with a task. The email is
   # already "skipped" and the run "completed", so no job ever picks them up
   api_py - "$O" "$ME" "${ID[$J.emp]}" "${ID[$J.connection]}" "${ID[$J.ksub]}" "$W" <<'PYEOF' || stop "$N's extra rows"
 import sys
@@ -463,6 +463,10 @@ with system_session() as db:
     db.execute(text("insert into workflow_instances (organisation_id, workflow_id, version_id, submission_id, status, current_node_id) "
                     "select w.organisation_id, w.id, w.current_version_id, :s, 'completed', 'e' from workflows w "
                     "where w.organisation_id = :o and w.name = :n"), {"o": o, "s": submission, "n": word})
+    db.execute(text("insert into workflow_tasks (organisation_id, instance_id, node_id, title, round, position, kind, status, "
+                    "assignee_id, decided_by, outcome, decided_at) select i.organisation_id, i.id, 'e', :n, 1, 0, 'task', 'done', :e, :e, 'done', now() "
+                    "from workflow_instances i where i.organisation_id = :o and i.submission_id = :s"),
+               {"o": o, "s": submission, "n": word, "e": me})
     db.commit()
 PYEOF
   call "$J" GET /auth/sso/identities; truthy "d.length===1&&d[0].email==='$W@example.com'" "$N: sees its linked account"
@@ -516,6 +520,7 @@ read_all() {
     "/employees?limit=200" "/employees/${ID[$J.emp]}" "/employees/${ID[$J.me]}/reports" "/lookups/employees?scope=organisation" \
     "/roles?limit=200" "/roles/${ID[$J.role]}" "/lookups/roles" "/assignments?limit=200" "/assignments/${ID[$J.assignment]}" \
     "/customers?limit=200" "/customers/${ID[$J.customer]}" "/lookups/customers" "/lookup-lists" \
+    "/workflow-tasks?scope=all&status=done" "/workflow-tasks?status=done" \
     "/data-tables" "/data-tables/${ID[$J.table]}" "/data-tables/${ID[$J.table]}/rows" "/data-tables/${ID[$J.table]}/rows/${ID[$J.row]}" "/lookup-lists/${ID[$J.list]}" \
     "/forms?limit=100" "/forms/$F" "/lookups/forms" "/forms/$F/versions/1" "/forms/$F/lookup-options/${ID[$J.where]}" \
     "/forms/$F/customer-assignments" "/submissions?limit=100" "/submissions?form_id=$F" "/submissions/mine" \

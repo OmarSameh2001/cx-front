@@ -316,18 +316,18 @@ const links = [["t", "next", "c"], ["c", "long", "act"], ["c", "default", "no"],
 console.log(JSON.stringify({ schema: "workflow/1.0", nodes, edges: links.map(([source, port, target], i) => ({ id: "e" + i, source, port, target })) }));
 ' "$1" "$S"
 }
-# stuck_doc FORM EMPLOYEE: a task, which nothing runs before E3.5
+# stuck_doc FORM: a wait, which nothing runs before M4
 stuck_doc() {
   node -e '
-const [form, employee] = process.argv.slice(1);
+const [form] = process.argv.slice(1);
 const nodes = [
   { id: "t", type: "trigger", config: { form_id: +form, events: ["submission.submitted", "submission.graded"] } },
-  { id: "todo", type: "task", config: { assignees: [{ kind: "employee", employee_id: +employee }], instructions: "Update the roster" } },
+  { id: "todo", type: "wait", config: { duration: { amount: 1, unit: "days" } } },
   { id: "e", type: "end" },
 ];
 const edges = [{ id: "e0", source: "t", target: "todo" }, { id: "e1", source: "todo", target: "e" }];
 console.log(JSON.stringify({ schema: "workflow/1.0", nodes, edges }));
-' "$1" "$2"
+' "$1"
 }
 
 echo "setup"
@@ -338,7 +338,7 @@ need 201 "A's employee"
 login sender "$EMAIL" secret123; need 200 "A's employee signs in"
 make_form A
 publish A "Leave" "$(leave_doc "$FORM")"; LEAVE=$WF
-publish A "Stuck" "$(stuck_doc "$FORM" "$A_ADMIN")"; STUCK=$WF
+publish A "Stuck" "$(stuck_doc "$FORM")"; STUCK=$WF
 for v in B_FORM B_WF FORM DAYS WHY LEAVE STUCK; do [[ "${!v}" =~ ^[0-9]+$ ]] || stop "$v='${!v}'"; done
 
 # --- a response starts each workflow once --------------------------------------------------
@@ -375,7 +375,7 @@ truthy "(r=>r.length===1&&r[0].actor_id===null&&r[0].data.workflow_instance_id==
 
 echo "the step nothing runs yet"
 call A GET "/audit/records/workflow_instance/$STUCK_RUN"; expect 200 "A reads the failed run's history"
-truthy "(f=>f.data.error==='node_not_supported'&&f.data.node==='todo'&&f.data.node_type==='task'&&f.severity==='warning')(d.items.find(i=>i.action==='workflow.instance_failed'))" "  it names the reason and the step"
+truthy "(f=>f.data.error==='node_not_supported'&&f.data.node==='todo'&&f.data.node_type==='wait'&&f.severity==='warning')(d.items.find(i=>i.action==='workflow.instance_failed'))" "  it names the reason and the step"
 truthy "d.items.length===2" "  and it was not tried again"
 
 # --- and never again -----------------------------------------------------------------------

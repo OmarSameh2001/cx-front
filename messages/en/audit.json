@@ -187,6 +187,10 @@
       "retired": "Workflow retired",
       "instance_started": "Workflow started for a response",
       "step": "Workflow step done",
+      "task_claimed": "Workflow task claimed",
+      "task_decided": "Workflow task decided",
+      "task_resubmitted": "Returned response sent again",
+      "task_reassigned": "Workflow task given to someone else",
       "instance_finished": "Workflow finished",
       "instance_failed": "Workflow stopped on an error"
     }
