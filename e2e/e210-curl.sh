@@ -283,12 +283,16 @@ call admin POST /results/summary "{\"form_id\":$PFORM}"; truthy "(q=>q.labels.SA
 
 echo "T2.10.13: review status"
 login agent agent@acme.com; AGENT_ID=$(echo "$BODY" | js d.user.id)
-# the reviewer must be someone who could review: a manager (submissions:read), not an agent
+# the reviewer must be someone who could open it: not an agent (can't review), nor a manager
+# (submissions:read) whose units don't include the branch it is about
 login manager manager@acme.com; MANAGER_ID=$(echo "$BODY" | js d.user.id)
+login admin admin@acme.com; ADMIN_ID=$(echo "$BODY" | js d.user.id)
 call admin PUT "/submissions/$PSUB/review" '{"status":"approved"}'; expect 409 "nothing reviewed yet can't be approved"
 call admin PUT "/submissions/$PSUB/review" "{\"status\":\"in_review\",\"assignee_id\":$AGENT_ID}"; expect 422 "an agent can't be given the review (they can't review)"
-call admin PUT "/submissions/$PSUB/review" "{\"status\":\"in_review\",\"assignee_id\":$MANAGER_ID,\"due_at\":\"2030-01-01T09:00:00Z\"}"; expect 200 "in review, with someone to review it"
-truthy "d.review.status==='in_review'&&d.review.assignee_id===$MANAGER_ID&&d.review.overdue===false" "the review says so"
+call manager GET "/submissions/$PSUB/detail"; expect 404 "the manager can't open another unit's response"
+call admin PUT "/submissions/$PSUB/review" "{\"status\":\"in_review\",\"assignee_id\":$MANAGER_ID}"; expect 422 "so they can't be given its review"
+call admin PUT "/submissions/$PSUB/review" "{\"status\":\"in_review\",\"assignee_id\":$ADMIN_ID,\"due_at\":\"2030-01-01T09:00:00Z\"}"; expect 200 "in review, with someone to review it"
+truthy "d.review.status==='in_review'&&d.review.assignee_id===$ADMIN_ID&&d.review.overdue===false" "the review says so"
 call admin PUT "/submissions/$PSUB/review" '{"status":"rejected"}'; expect 422 "rejecting needs a reason"
 call admin PUT "/submissions/$PSUB/review" '{"status":"rejected","reason":"Wrong branch"}'; expect 200 "rejected with a reason"
 call admin GET "/submissions?form_id=$PFORM&review_in=rejected"; truthy "d.items.some(s=>s.id===$PSUB)" "the list filters by review"

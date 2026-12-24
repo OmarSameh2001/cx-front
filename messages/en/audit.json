@@ -55,6 +55,7 @@
   "loadFailed": "Could not load the audit log",
   "loadMoreFailed": "Could not load more",
   "areas": {
+    "data_table": "Data tables",
     "auth": "Sign-in",
     "role": "Roles",
     "permission": "Permission catalogue",
@@ -69,6 +70,7 @@
     "workflow": "Workflows"
   },
   "entityTypes": {
+    "data_table": "data table",
     "employee": "employee",
     "role": "role",
     "unit": "unit",
@@ -77,9 +79,18 @@
     "submission": "submission",
     "permission": "permission",
     "customer": "Customer",
-    "workflow": "workflow"
+    "workflow": "workflow",
+    "workflow_instance": "workflow run"
   },
   "actions": {
+    "data_table": {
+      "created": "Data table created",
+      "updated": "Data table changed",
+      "deleted": "Data table deleted",
+      "row_created": "Data table row added",
+      "row_updated": "Data table row changed",
+      "row_deleted": "Data table row deleted"
+    },
     "auth": {
       "login": "Signed in",
       "login_failed": "Sign-in failed",
@@ -173,7 +184,11 @@
       "created": "Workflow created",
       "updated": "Workflow draft changed",
       "published": "Workflow published",
-      "retired": "Workflow retired"
+      "retired": "Workflow retired",
+      "instance_started": "Workflow started for a response",
+      "step": "Workflow step done",
+      "instance_finished": "Workflow finished",
+      "instance_failed": "Workflow stopped on an error"
     }
   },
   "fields": {

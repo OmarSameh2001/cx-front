@@ -55,6 +55,7 @@
   "loadFailed": "تعذّر تحميل سجل التدقيق",
   "loadMoreFailed": "تعذّر تحميل المزيد",
   "areas": {
+    "data_table": "جداول البيانات",
     "auth": "تسجيل الدخول",
     "role": "الأدوار",
     "permission": "قائمة الصلاحيات",
@@ -69,6 +70,7 @@
     "workflow": "سير العمل"
   },
   "entityTypes": {
+    "data_table": "جدول بيانات",
     "employee": "موظف",
     "role": "دور",
     "unit": "وحدة",
@@ -77,9 +79,18 @@
     "submission": "رد",
     "permission": "صلاحية",
     "customer": "عميل",
-    "workflow": "سير عمل"
+    "workflow": "سير عمل",
+    "workflow_instance": "تشغيل سير عمل"
   },
   "actions": {
+    "data_table": {
+      "created": "تم إنشاء جدول بيانات",
+      "updated": "تم تغيير جدول بيانات",
+      "deleted": "تم حذف جدول بيانات",
+      "row_created": "تمت إضافة صف إلى جدول بيانات",
+      "row_updated": "تم تغيير صف في جدول بيانات",
+      "row_deleted": "تم حذف صف من جدول بيانات"
+    },
     "auth": {
       "login": "تسجيل دخول",
       "login_failed": "فشل تسجيل الدخول",
@@ -173,7 +184,11 @@
       "created": "إنشاء سير عمل",
       "updated": "تعديل مسودة سير عمل",
       "published": "نشر سير عمل",
-      "retired": "إيقاف سير عمل"
+      "retired": "إيقاف سير عمل",
+      "instance_started": "بدأ سير عمل لأحد الردود",
+      "step": "اكتملت خطوة في سير العمل",
+      "instance_finished": "اكتمل سير العمل",
+      "instance_failed": "توقف سير العمل بسبب خطأ"
     }
   },
   "fields": {

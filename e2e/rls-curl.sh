@@ -306,6 +306,16 @@ make() {
   call "$J" POST /workflows "{\"name\":\"$W\",\"document\":{\"nodes\":[{\"id\":\"t\",\"type\":\"trigger\",\"config\":{\"form_id\":$F}},{\"id\":\"e\",\"type\":\"end\"}],\"edges\":[{\"id\":\"e1\",\"source\":\"t\",\"target\":\"e\"}]}}"
   expect 201 "$N: adds a workflow"; local FLOW; FLOW=$(echo "$BODY" | js d.id)
   call "$J" POST "/workflows/$FLOW/publish" "" -H "If-Match: $(echo "$BODY" | js d.draft_etag)"; expect 200 "$N:   and publishes it"
+  # a data table and a row, so both tables get one; a spare of each goes again
+  local cols='"definition":{"columns":[{"key":"note","type":"text"}]}'
+  call "$J" POST /data-tables "{\"name\":\"Table $W\",$cols}"; made table "adds a data table"
+  call "$J" PATCH "/data-tables/${ID[$J.table]}" "{\"description\":\"About $W\"}" -H "If-Match: $(echo "$BODY" | js d.etag)"; expect 200 "$N: changes it"
+  call "$J" POST "/data-tables/${ID[$J.table]}/rows" "{\"data\":{\"note\":\"$W\"}}"; made row "adds a row"
+  call "$J" PATCH "/data-tables/${ID[$J.table]}/rows/${ID[$J.row]}" "{\"data\":{\"note\":\"again $W\"}}"; expect 200 "$N: changes it"
+  call "$J" POST "/data-tables/${ID[$J.table]}/rows" '{"data":{}}'; made spare "adds a spare row"
+  call "$J" DELETE "/data-tables/${ID[$J.table]}/rows/${ID[$J.spare]}"; expect 204 "$N: deletes it"
+  call "$J" POST /data-tables "{\"name\":\"Spare $W\",$cols}"; made spare "adds a spare table"
+  call "$J" DELETE "/data-tables/${ID[$J.spare]}"; expect 204 "$N: deletes it"
   call "$J" POST "/forms/$F/dry-run" "{\"answers\":{}}"; expect 200 "$N: tries its logic"
   call "$J" GET "/forms/$F/logic-check"; expect 200 "$N: checks its logic"
   call "$J" POST "/forms/$F/prefill-links" "{\"hidden\":{\"source\":\"x\"},\"subject_unit_id\":${ID[$J.branch]}}"; expect 201 "$N: makes a prefilled link"
@@ -432,8 +442,8 @@ make() {
   call "$J" GET "/customers/${ID[$J.customer2]}"; expect 404 "$N:   they're gone"
 
   # what no route here can make: linked accounts, a response waiting for a connection, a
-  # tenant, and an email (none is queued while email is off). The email is already
-  # "skipped", which the delivery job never picks up
+  # tenant, an email (none is queued while email is off) and a workflow's run. The email is
+  # already "skipped" and the run "completed", so no job ever picks them up
   api_py - "$O" "$ME" "${ID[$J.emp]}" "${ID[$J.connection]}" "${ID[$J.ksub]}" "$W" <<'PYEOF' || stop "$N's extra rows"
 import sys
 from sqlalchemy import text
@@ -450,6 +460,9 @@ with system_session() as db:
     db.execute(text("insert into notification_deliveries (organisation_id, recipient_id, channel, address, template, locale, status) "
                     "values (:o, :e, 'email', :m, 'system.test', 'en', 'skipped')"),
                {"o": o, "e": me, "m": f"{word}@example.com"})
+    db.execute(text("insert into workflow_instances (organisation_id, workflow_id, version_id, submission_id, status, current_node_id) "
+                    "select w.organisation_id, w.id, w.current_version_id, :s, 'completed', 'e' from workflows w "
+                    "where w.organisation_id = :o and w.name = :n"), {"o": o, "s": submission, "n": word})
     db.commit()
 PYEOF
   call "$J" GET /auth/sso/identities; truthy "d.length===1&&d[0].email==='$W@example.com'" "$N: sees its linked account"
@@ -502,7 +515,8 @@ read_all() {
   spread 2 shows "/organisations" "/organisations/${ID[$J.org]}" "/units?limit=200" "/units/${ID[$J.child]}" "/lookups/units?limit=50" \
     "/employees?limit=200" "/employees/${ID[$J.emp]}" "/employees/${ID[$J.me]}/reports" "/lookups/employees?scope=organisation" \
     "/roles?limit=200" "/roles/${ID[$J.role]}" "/lookups/roles" "/assignments?limit=200" "/assignments/${ID[$J.assignment]}" \
-    "/customers?limit=200" "/customers/${ID[$J.customer]}" "/lookups/customers" "/lookup-lists" "/lookup-lists/${ID[$J.list]}" \
+    "/customers?limit=200" "/customers/${ID[$J.customer]}" "/lookups/customers" "/lookup-lists" \
+    "/data-tables" "/data-tables/${ID[$J.table]}" "/data-tables/${ID[$J.table]}/rows" "/data-tables/${ID[$J.table]}/rows/${ID[$J.row]}" "/lookup-lists/${ID[$J.list]}" \
     "/forms?limit=100" "/forms/$F" "/lookups/forms" "/forms/$F/versions/1" "/forms/$F/lookup-options/${ID[$J.where]}" \
     "/forms/$F/customer-assignments" "/submissions?limit=100" "/submissions?form_id=$F" "/submissions/mine" \
     "/submissions/${ID[$J.sub]}/detail" "/submissions/${ID[$J.sub]}/form" "/submissions/${ID[$J.pub]}/detail" "/submissions/${ID[$J.ksub]}/detail" \
