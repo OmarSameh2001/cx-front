@@ -302,6 +302,10 @@ make() {
   call "$J" PATCH "/forms/$F" "$(echo "$BODY" | reworded "Why exactly")"; expect 200 "$N: changes a question"
   call "$J" PATCH "/forms/$F" "{\"description\":\"About $W\"}"; expect 200 "$N: and the description"
   call "$J" POST "/forms/$F/publish"; expect 200 "$N: publishes it"
+  # a workflow on it, published: both its tables get a row
+  call "$J" POST /workflows "{\"name\":\"$W\",\"document\":{\"nodes\":[{\"id\":\"t\",\"type\":\"trigger\",\"config\":{\"form_id\":$F}},{\"id\":\"e\",\"type\":\"end\"}],\"edges\":[{\"id\":\"e1\",\"source\":\"t\",\"target\":\"e\"}]}}"
+  expect 201 "$N: adds a workflow"; local FLOW; FLOW=$(echo "$BODY" | js d.id)
+  call "$J" POST "/workflows/$FLOW/publish" "" -H "If-Match: $(echo "$BODY" | js d.draft_etag)"; expect 200 "$N:   and publishes it"
   call "$J" POST "/forms/$F/dry-run" "{\"answers\":{}}"; expect 200 "$N: tries its logic"
   call "$J" GET "/forms/$F/logic-check"; expect 200 "$N: checks its logic"
   call "$J" POST "/forms/$F/prefill-links" "{\"hidden\":{\"source\":\"x\"},\"subject_unit_id\":${ID[$J.branch]}}"; expect 201 "$N: makes a prefilled link"

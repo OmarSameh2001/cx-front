@@ -65,7 +65,8 @@
     "submission": "الردود",
     "audit": "سجل التدقيق",
     "customer": "العملاء",
-    "import": "الاستيراد"
+    "import": "الاستيراد",
+    "workflow": "سير العمل"
   },
   "entityTypes": {
     "employee": "موظف",
@@ -75,7 +76,8 @@
     "form": "نموذج",
     "submission": "رد",
     "permission": "صلاحية",
-    "customer": "عميل"
+    "customer": "عميل",
+    "workflow": "سير عمل"
   },
   "actions": {
     "auth": {
@@ -166,6 +168,12 @@
       "deleted": "أُزيل اتصال بنظام خارجي",
       "secret_changed": "استُبدلت بيانات اعتماد الاتصال",
       "link_retried": "أُعيد إرسال رد فاشل"
+    },
+    "workflow": {
+      "created": "إنشاء سير عمل",
+      "updated": "تعديل مسودة سير عمل",
+      "published": "نشر سير عمل",
+      "retired": "إيقاف سير عمل"
     }
   },
   "fields": {

@@ -65,7 +65,8 @@
     "submission": "Submissions",
     "audit": "Audit log",
     "customer": "Customers",
-    "import": "Imports"
+    "import": "Imports",
+    "workflow": "Workflows"
   },
   "entityTypes": {
     "employee": "employee",
@@ -75,7 +76,8 @@
     "form": "form",
     "submission": "submission",
     "permission": "permission",
-    "customer": "Customer"
+    "customer": "Customer",
+    "workflow": "workflow"
   },
   "actions": {
     "auth": {
@@ -166,6 +168,12 @@
       "deleted": "Connection to an outside system removed",
       "secret_changed": "Connection credential replaced",
       "link_retried": "Failed response sent again"
+    },
+    "workflow": {
+      "created": "Workflow created",
+      "updated": "Workflow draft changed",
+      "published": "Workflow published",
+      "retired": "Workflow retired"
     }
   },
   "fields": {
