@@ -1,4 +1,4 @@
-export type NotificationChannel = "in_app" | "email" | "sms" | "whatsapp" | "slack";
+export type NotificationChannel = "in_app" | "email" | "sms" | "whatsapp" | "slack" | "teams";
 
 export interface NotificationItem {
   id: number;

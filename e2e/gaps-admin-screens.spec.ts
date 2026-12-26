@@ -7,7 +7,7 @@ import enRoles from "../messages/en/roles.json";
 import enTable from "../messages/en/table.json";
 import { ok } from "./forms-e29";
 import { createIsolationFixture, removeIsolationFixture, signedIn, type IsoFixture } from "./isolation-fixture";
-import { PASSWORD } from "./users";
+import { API_URL, PASSWORD } from "./users";
 
 // The admin screens that create and change things, driven through the real
 // pages, each checked in the API afterwards:
@@ -261,6 +261,25 @@ test.describe("organisation panels", () => {
     await confirm(page, S.clearTitle);
     await expect(page.getByText(S.cleared)).toBeVisible();
     expect((await ok(await A.get("/slack"))).configured).toBe(false);
+  });
+
+  test("a Slack setting that can't be loaded is told, and can be asked for again", async ({ page }) => {
+    const before = await A.get("/slack");
+    test.skip(before.status() !== 200, `Slack isn't set up on this API (${before.status()})`);
+    await signIn(page);
+    await page.route(`${API_URL}/slack`, (route) => route.fulfill({ status: 500, json: { detail: "The server fell over" } }));
+    await page.goto("/organisation");
+    const panel = page.getByRole("region", { name: S.title });
+    const again = panel.getByRole("button", { name: enCommon.retry, exact: true });
+    await expect(panel.getByText(S.loadFailed)).toBeVisible({ timeout: 15_000 });
+    await expect(panel.getByText(enCommon.loading)).toHaveCount(0);
+    await expect(panel.getByText(S.none)).toHaveCount(0); // not the same as "not set"
+
+    await page.unroute(`${API_URL}/slack`);
+    await again.click();
+    await expect(panel.getByText(S.none)).toBeVisible();
+    await expect(panel.getByText(S.loadFailed)).toHaveCount(0);
+    await expect(again).toHaveCount(0);
   });
 
   test("an Odoo connection is added, turned off and removed", async ({ page }) => {

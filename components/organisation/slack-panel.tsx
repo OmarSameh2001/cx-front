@@ -4,8 +4,8 @@
 // this organisation's channel only. Admin only. The address is stored
 // encrypted and never shown again, only its last characters.
 
-import { useEffect, useState } from "react";
-import { Loader2, Save, Send, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { Loader2, RotateCw, Save, Send, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import { useAuth } from "@/app/_providers/auth-provider";
@@ -36,16 +36,32 @@ export default function SlackPanel() {
   const [settings, setSettings] = useState<SlackSettings | null>(null);
   const [url, setUrl] = useState("");
   const [busy, setBusy] = useState<"save" | "test" | "clear" | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [retrying, setRetrying] = useState(false);
+
+  const load = useCallback(
+    () =>
+      service
+        .getSettings()
+        .then(setSettings)
+        .catch((e) => {
+          setFailed(true);
+          showErrorToast(e instanceof Error ? e.message : t("loadFailed"));
+        }),
+    [t],
+  );
 
   useEffect(() => {
-    if (!allowed) return;
-    service
-      .getSettings()
-      .then(setSettings)
-      .catch((e) => showErrorToast(e instanceof Error ? e.message : t("loadFailed")));
-  }, [allowed, t]);
+    if (allowed) void load();
+  }, [allowed, load]);
 
   if (!allowed) return null;
+
+  async function retry() {
+    setRetrying(true);
+    await load();
+    setRetrying(false);
+  }
 
   async function save() {
     const toastId = showLoadingToast(tc("saving"));
@@ -107,7 +123,20 @@ export default function SlackPanel() {
         <p className="text-xs text-muted-foreground">{t("hint")}</p>
       </div>
 
-      {settings === null ? (
+      {settings === null && failed ? (
+        <div className="flex flex-col items-start gap-2">
+          <p className="text-sm text-destructive">{t("loadFailed")}</p>
+          <button
+            type="button"
+            onClick={() => void retry()}
+            disabled={retrying}
+            className={`${buttonCls} border border-border bg-background text-foreground hover:bg-accent`}
+          >
+            {retrying ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <RotateCw className="h-4 w-4" aria-hidden="true" />}
+            {tc("retry")}
+          </button>
+        </div>
+      ) : settings === null ? (
         <LoadingLabel label={tc("loading")} />
       ) : (
         <>

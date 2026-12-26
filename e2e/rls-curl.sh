@@ -233,6 +233,7 @@ make() {
   call "$J" PUT /auth/me/preferences '{"locale":"en"}'; expect 200 "$N: saves its language"
   call "$J" PUT /auth/sso/settings '{}'; expect 200 "$N: saves the sign-in settings"
   call "$J" PATCH "/organisations/$O" "{\"industry\":\"$W\",\"branding\":{\"primary_color\":\"#0F766E\"}}"; expect 200 "$N: changes its organisation"
+  call "$J" PUT /business-calendar "{\"timezone\":\"Africa/Cairo\",\"weekend_days\":[5,6],\"work_start\":\"09:00\",\"work_end\":\"17:00\",\"holidays\":[{\"date\":\"2027-01-07\",\"name\":\"$W\"}]}"; expect 200 "$N: sets its business calendar"
 
   call "$J" POST /units "{\"name\":\"Child $W\",\"organisation_id\":$O,\"parent_unit_id\":$U}"; made child "adds a unit"
   call "$J" POST /units "{\"name\":\"Branch $W\",\"type\":\"branch\",\"organisation_id\":$O,\"parent_unit_id\":$U}"; made branch "adds a branch"
@@ -527,7 +528,7 @@ read_all() {
     "/submissions/${ID[$J.sub]}/detail" "/submissions/${ID[$J.sub]}/form" "/submissions/${ID[$J.pub]}/detail" "/submissions/${ID[$J.ksub]}/detail" \
     "/kiosks" "/kiosks/${ID[$J.kiosk]}" "/connectors" "/files?limit=100" "/files/${ID[$J.file]}" \
     "/audit/events?limit=100" \
-    "/custom-domains|rls-$J-$S.cx-e2e.test" "/customers/${ID[$J.customer]}/form-assignments|\"form_id\":$F" \
+    "/business-calendar" "/custom-domains|rls-$J-$S.cx-e2e.test" "/customers/${ID[$J.customer]}/form-assignments|\"form_id\":$F" \
     "/results/forms/$F/filter-options|Branch $W" "/audit/records/form/$F|\"form.published\"" \
     "/employees/${ID[$J.emp]}/chain|\"id\":${ID[$J.me]}" "/notifications|\"id\":" "/submissions/${ID[$J.pub]}|\"form_id\":$F"
   spread 2 opens /auth/me /auth/session /auth/sso/settings /forms/assigned-to-me "/customers/${ID[$J.customer]}/responses" /connectors/providers \
@@ -559,7 +560,7 @@ closed() { call - GET "$1"; expect 401 "GET $1"; }
 spread 4 closed /auth/me /auth/session /organisations /units /employees /roles /roles/permissions /assignments /customers /lookup-lists \
   /forms "/forms/${ID[a.form]}" /forms/assigned-to-me /submissions /submissions/mine "/submissions/${ID[a.sub]}/detail" \
   "/results/forms/${ID[a.form]}/filter-options" /kiosks /connectors /custom-domains /files "/files/${ID[a.file]}/link" /audit/events \
-  /notifications /retention/settings /slack /lookups/employees /lookups/customers /subscription-plans
+  /notifications /business-calendar /retention/settings /slack /lookups/employees /lookups/customers /subscription-plans
 call - POST /results/query "{\"form_id\":${ID[a.form]}}"; expect 401 "POST /results/query"
 call - POST /results/export "{\"form_id\":${ID[a.form]},\"format\":\"csv\"}"; expect 401 "POST /results/export"
 

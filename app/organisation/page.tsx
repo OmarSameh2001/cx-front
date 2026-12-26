@@ -17,6 +17,7 @@ import CustomDomainsPanel from "@/components/organisation/custom-domains-panel";
 import KiosksPanel from "@/components/organisation/kiosks-panel";
 import RetentionPanel from "@/components/organisation/retention-panel";
 import SlackPanel from "@/components/organisation/slack-panel";
+import TeamsPanel from "@/components/organisation/teams-panel";
 import ConnectorsPanel from "@/components/organisation/connectors-panel";
 import PlansPanel from "@/components/organisation/plans-panel";
 import SubscriptionPanel from "@/components/organisation/subscription-panel";
@@ -415,6 +416,9 @@ export default function OrganisationPage() {
 
       {/* the organisation's own Slack webhook; admins only */}
       <SlackPanel />
+
+      {/* the organisation's own Teams webhook; admins only */}
+      <TeamsPanel />
 
       {/* how long responses are kept (T2.10.24); admins only */}
       <RetentionPanel />

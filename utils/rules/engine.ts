@@ -59,6 +59,7 @@ export const ARITY: Readonly<Record<string, readonly [number, number | null]>> =
   empty: [1, 1],
   lower: [1, 1],
   days_between: [2, 2],
+  working_days_between: [2, 2],
 });
 
 export const OPERATORS: readonly string[] = Object.freeze(Object.keys(ARITY));
@@ -197,6 +198,41 @@ function parseDate(v: unknown): number | null {
     return null; // 2026-02-30 and the like
   }
   return Math.round(date.getTime() / DAY_MS);
+}
+
+/** ISO weekday (1 Monday to 7 Sunday) of a parsed date: day 0 was a Thursday. */
+const weekdayOf = (day: number) => ((((day + 3) % 7) + 7) % 7) + 1;
+
+/** The weekend and holidays of data.calendar; null unless it is whole: a list
+ *  of ISO weekdays and a list of dates. */
+function calendarOf(data: unknown): { weekend: Set<unknown>; holidays: number[] } | null {
+  if (!isObject(data) || !Object.hasOwn(data, "calendar")) return null;
+  const found = data.calendar;
+  if (!isObject(found) || !Object.hasOwn(found, "weekend") || !Object.hasOwn(found, "holidays")) return null;
+  const { weekend, holidays } = found;
+  if (!Array.isArray(weekend) || !Array.isArray(holidays)) return null;
+  if (!weekend.every((d) => isNumber(d) && Number.isInteger(d) && d >= 1 && d <= 7)) return null;
+  const days = holidays.map(parseDate);
+  if (days.some((d) => d === null)) return null;
+  return { weekend: new Set(weekend), holidays: days as number[] };
+}
+
+/** Working days from start to end, both included; 0 when end is earlier.
+ *  Counted by whole weeks, so the span's length doesn't matter. */
+function workingDays(start: number, end: number, weekend: Set<unknown>, holidays: number[]): number {
+  if (end < start) return 0;
+  const works = (day: number) => !weekend.has(weekdayOf(day));
+  const total = end - start + 1;
+  const rest = total % 7;
+  let perWeek = 0;
+  let count = 0;
+  for (let i = 0; i < 7; i++) {
+    if (!works(start + i)) continue;
+    perWeek += 1;
+    if (i < rest) count += 1;
+  }
+  const lost = new Set(holidays.filter((h) => h >= start && h <= end && works(h)));
+  return count + ((total - rest) / 7) * perWeek - lost.size;
 }
 
 const asList = (v: unknown): unknown[] => (Array.isArray(v) ? v : [v]);
@@ -385,6 +421,13 @@ const OPS: Record<string, Op> = {
     const start = parseDate(ev(args[0]));
     const end = parseDate(ev(args[1]));
     return start === null || end === null ? null : num(end - start);
+  },
+  working_days_between: (args, data, ev) => {
+    const start = parseDate(ev(args[0]));
+    const end = parseDate(ev(args[1]));
+    const calendar = calendarOf(data);
+    if (start === null || end === null || calendar === null) return null;
+    return num(workingDays(start, end, calendar.weekend, calendar.holidays));
   },
 };
 

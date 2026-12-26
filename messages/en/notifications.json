@@ -42,7 +42,7 @@
     "via": "via {provider}",
     "sending": "Sending…",
     "send": "Send me a test",
-    "names": { "in_app": "In-app", "email": "Email", "sms": "SMS", "whatsapp": "WhatsApp", "slack": "Slack" },
+    "names": { "in_app": "In-app", "email": "Email", "sms": "SMS", "whatsapp": "WhatsApp", "slack": "Slack", "teams": "Teams" },
     "results": { "sent": "sent", "skipped": "skipped", "failed": "failed", "queued": "queued" }
   }
 }

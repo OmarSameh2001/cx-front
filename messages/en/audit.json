@@ -129,7 +129,9 @@
       "created": "Organisation created",
       "updated": "Organisation changed",
       "deleted": "Organisation deleted",
+      "calendar_changed": "Business calendar changed",
       "slack_changed": "Slack webhook changed",
+      "teams_changed": "Teams webhook changed",
       "retention_changed": "Data retention settings changed",
       "sign_in_settings_changed": "Sign-in settings changed"
     },
@@ -191,6 +193,8 @@
       "task_decided": "Workflow task decided",
       "task_resubmitted": "Returned response sent again",
       "task_reassigned": "Workflow task given to someone else",
+      "deadline_reminded": "Workflow deadline reminder sent",
+      "deadline_passed": "Workflow deadline passed",
       "instance_finished": "Workflow finished",
       "instance_failed": "Workflow stopped on an error"
     }

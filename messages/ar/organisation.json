@@ -196,6 +196,28 @@
     "cleared": "تمت إزالة webhook الخاص بـ Slack.",
     "clearFailed": "تعذّرت إزالة webhook الخاص بـ Slack."
   },
+  "teams": {
+    "title": "رسائل Teams",
+    "hint": "انشر الرسائل التي تستخدم قناة Teams في قناة Microsoft Teams الخاصة بك. لا تذهب إلا إلى webhook هذه المؤسسة.",
+    "current": "تم ضبط الـ webhook: {masked}",
+    "none": "لم يتم ضبط webhook لـ Teams، لذلك لا يُنشر شيء في Teams.",
+    "webhook": "عنوان webhook الخاص بـ Teams",
+    "replace": "عنوان webhook جديد",
+    "secretHint": "في Teams، افتح تطبيق Workflows وأنشئ سير عمل ينشر في قناة عند استلام طلب webhook، ثم الصق العنوان الذي يعطيك إياه كاملاً. يُخزَّن مشفّراً ولا يمكن قراءته لاحقاً، بل استبداله فقط.",
+    "saved": "تم حفظ webhook الخاص بـ Teams.",
+    "saveFailed": "تعذّر حفظ webhook الخاص بـ Teams.",
+    "loadFailed": "تعذّر تحميل إعداد Teams.",
+    "test": "إرسال رسالة تجريبية",
+    "testing": "جارٍ الإرسال...",
+    "testOk": "تم إرسال الرسالة التجريبية إلى Teams.",
+    "testRejected": "رفض Teams الرسالة التجريبية. تحقق من الـ webhook.",
+    "testUnreachable": "تعذّر الوصول إلى Teams. حاول لاحقاً.",
+    "testFailed": "تعذّر إرسال الرسالة التجريبية.",
+    "clearTitle": "إزالة webhook الخاص بـ Teams؟",
+    "clearBody": "لن يتم نشر الرسائل في Teams بعد الآن.",
+    "cleared": "تمت إزالة webhook الخاص بـ Teams.",
+    "clearFailed": "تعذّرت إزالة webhook الخاص بـ Teams."
+  },
   "retention": {
     "title": "الاحتفاظ بالبيانات",
     "hint": "تُحذف الردود الأقدم من هذا العدد من الأيام أو تُجهَّل هويتها مرة كل يوم. اتركه فارغًا للاحتفاظ بها دائمًا.",

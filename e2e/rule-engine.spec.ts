@@ -47,6 +47,9 @@ function check(outcomes: Outcome[]) {
 
 test("the shared file has cases, uniquely named", () => {
   expect(cases.length).toBeGreaterThan(100);
+  // those of the calendar (E3.6) too, which the browser runs below
+  const working = cases.filter((c) => JSON.stringify(c.rule).includes("working_days_between"));
+  expect(working.length).toBeGreaterThanOrEqual(30);
   expect(new Set(cases.map((c) => c.name)).size).toBe(cases.length);
 });
 

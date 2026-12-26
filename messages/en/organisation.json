@@ -196,6 +196,28 @@
     "cleared": "Slack webhook removed.",
     "clearFailed": "Couldn't remove the Slack webhook."
   },
+  "teams": {
+    "title": "Teams messages",
+    "hint": "Post messages that use the Teams channel to your own Microsoft Teams channel. They only ever go to this organisation's webhook.",
+    "current": "Webhook set: {masked}",
+    "none": "No Teams webhook is set, so nothing is posted to Teams.",
+    "webhook": "Teams webhook address",
+    "replace": "New webhook address",
+    "secretHint": "In Teams, open the Workflows app, create a flow that posts to a channel when a webhook request is received, and paste the whole address it gives. It is stored encrypted and can't be read back, only replaced.",
+    "saved": "Teams webhook saved.",
+    "saveFailed": "Couldn't save the Teams webhook.",
+    "loadFailed": "Couldn't load the Teams setting.",
+    "test": "Send test message",
+    "testing": "Sending...",
+    "testOk": "Test message sent to Teams.",
+    "testRejected": "Teams refused the test message. Check the webhook.",
+    "testUnreachable": "Couldn't reach Teams. Try again later.",
+    "testFailed": "Couldn't send the test message.",
+    "clearTitle": "Remove the Teams webhook?",
+    "clearBody": "Messages will no longer be posted to Teams.",
+    "cleared": "Teams webhook removed.",
+    "clearFailed": "Couldn't remove the Teams webhook."
+  },
   "retention": {
     "title": "Data retention",
     "hint": "Responses older than this many days are deleted or anonymised once a day. Leave it empty to keep them for ever.",

@@ -129,7 +129,9 @@
       "created": "إنشاء مؤسسة",
       "updated": "تعديل مؤسسة",
       "deleted": "حذف مؤسسة",
+      "calendar_changed": "تغيير تقويم العمل",
       "slack_changed": "تغيير webhook الخاص بـ Slack",
+      "teams_changed": "تغيير webhook الخاص بـ Teams",
       "retention_changed": "تغيير إعدادات الاحتفاظ بالبيانات",
       "sign_in_settings_changed": "تغيير إعدادات تسجيل الدخول"
     },
@@ -191,6 +193,8 @@
       "task_decided": "تم البت في مهمة في سير العمل",
       "task_resubmitted": "أُعيد إرسال رد مُرجَع",
       "task_reassigned": "أُسندت مهمة في سير العمل إلى شخص آخر",
+      "deadline_reminded": "أُرسل تذكير بموعد خطوة في سير العمل",
+      "deadline_passed": "انقضى موعد خطوة في سير العمل",
       "instance_finished": "اكتمل سير العمل",
       "instance_failed": "توقف سير العمل بسبب خطأ"
     }
