@@ -1,0 +1,85 @@
+import type { FieldType } from "@/dto/form/form-field";
+import type { QuestionConfig } from "@/dto/form/question-config";
+import type { WorkflowDocument } from "./document";
+
+export type WorkflowStatus = "draft" | "live" | "retired";
+
+export interface WorkflowSummary {
+  id: number;
+  name: string;
+  description: string | null;
+  status: WorkflowStatus;
+  // the version that runs, or ran before it was retired
+  version: number | null;
+  created_by: number | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface WorkflowRead extends WorkflowSummary {
+  document: WorkflowDocument;
+  // sent back as If-Match to save or publish; an older one is a 409
+  draft_etag: string;
+  has_unpublished_changes: boolean;
+}
+
+export interface WorkflowCreate {
+  name: string;
+  description?: string | null;
+  document?: WorkflowDocument;
+}
+
+export interface WorkflowUpdate {
+  name?: string;
+  description?: string | null;
+  document?: WorkflowDocument;
+}
+
+export interface WorkflowVersionSummary {
+  number: number;
+  published_at: string;
+  published_by: number | null;
+  // null once they are deleted
+  published_by_name: string | null;
+}
+
+export interface WorkflowVersionRead extends WorkflowVersionSummary {
+  document: WorkflowDocument;
+}
+
+/** Something to fix before publishing, and where. */
+export interface WorkflowIssue {
+  code: string;
+  node_id: string | null;
+  edge_id: string | null;
+  // a dotted path inside the node, e.g. "config.approvers.0.role_id"
+  field: string | null;
+  // already in the page's language
+  message: string;
+}
+
+// The names of what a document refers to by id, keyed by id. One that was
+// deleted, or never was the organisation's, is missing.
+export interface WorkflowReferences {
+  forms: Record<string, string>;
+  roles: Record<string, string>;
+  units: Record<string, string>;
+  employees: Record<string, string>;
+  workflows: Record<string, string>;
+}
+
+// The questions and hidden fields of a form's published version: what a
+// workflow's rules may read, and what the check before publishing knows.
+export interface WorkflowFormFields {
+  form_id: number;
+  name: string;
+  // in the order they are asked; pictures, texts and other display blocks are left out
+  questions: {
+    key: string;
+    question: string;
+    type: FieldType;
+    options: string[] | null;
+    config: QuestionConfig | null;
+  }[];
+  hidden_fields: { key: string; label: string | null }[];
+}

@@ -39,7 +39,9 @@ export type RespondentName = "unit" | "role";
 export type Source =
   | { kind: "q"; key: string; row?: number }
   | { kind: "hidden"; name: string }
-  | { kind: "respondent"; name: RespondentName };
+  | { kind: "respondent"; name: RespondentName }
+  // something only the caller knows (OtherSource), by its whole path
+  | { kind: "path"; path: string };
 
 export interface Condition {
   source: Source;
@@ -71,6 +73,22 @@ export type ValueKind =
   | "hidden"
   | "unit"
   | "role";
+
+/** Something a rule may read besides a form's answers and hidden values: a
+ * workflow's rules read the score, the requester's unit, earlier decisions...
+ * (components/workflow/settings/sources.ts). */
+export interface OtherSource {
+  /** what `var` holds, e.g. "submission.score" */
+  path: string;
+  label: string;
+  kind: ValueKind;
+  /** the values it can have, for the kinds "choice" and "multi" */
+  choices?: { value: string; label: string }[];
+}
+
+/** Which paths besides q.* and hidden.* a rule may read. With it,
+ * respondent.* isn't one of them: only a form's own rules read that. */
+export type ReadsPath = (path: string) => boolean;
 
 const TEXT_INPUT_TYPES = new Set(["text", "long_text", "email", "phone_number", "lookup"]);
 const NUMBER_TYPES = new Set(["number", "currency", "slider", "scale", "nps", "rating"]);
@@ -150,23 +168,25 @@ export function optionsOf(field: FormField | undefined, row?: number): string[] 
   return other ? [...options, OTHER] : options;
 }
 
-export function kindOf(source: Source, field?: FormField): ValueKind {
+export function kindOf(source: Source, field?: FormField, other?: OtherSource): ValueKind {
   if (source.kind === "hidden") return "hidden";
+  if (source.kind === "path") return other?.kind ?? "text";
   if (source.kind === "respondent") return source.name;
   return (field && valueKind(field, source.kind === "q" ? source.row : undefined)) ?? "text";
 }
 
-export function conditionFor(source: Source, field?: FormField, ids: number[] = []): Condition {
+export function conditionFor(source: Source, field?: FormField, ids: number[] = [], other?: OtherSource): Condition {
   // a grid is asked about one row at a time
   const s: Source =
     source.kind === "q" && field && ["likert", "choice_grid", "checkbox_grid"].includes(field.type)
       ? { ...source, row: source.row ?? 0 }
       : source;
-  const kind = kindOf(s, field);
+  const kind = kindOf(s, field, other);
   const op = opsFor(kind, field)[0];
   // a unit or role starts on the first one listed
   if (isIdKind(kind)) return { source: s, op, value: ids[0] ?? 0 };
-  return { source: s, op, value: defaultValue(op, kind, optionsOf(field, s.kind === "q" ? s.row : undefined)) };
+  const options = other?.choices?.map((c) => c.value) ?? optionsOf(field, s.kind === "q" ? s.row : undefined);
+  return { source: s, op, value: defaultValue(op, kind, options) };
 }
 
 /** A first condition: on the question just before (the likeliest to depend
@@ -201,6 +221,7 @@ export function starterRule(
 function pathOf(source: Source): string {
   if (source.kind === "hidden") return `hidden.${source.name}`;
   if (source.kind === "respondent") return `respondent.${source.name}`;
+  if (source.kind === "path") return source.path;
   return source.row != null ? `q.${source.key}.${source.row}` : `q.${source.key}`;
 }
 
@@ -265,11 +286,13 @@ function single(node: unknown): [string, unknown[]] | null {
   return [keys[0], Array.isArray(raw) ? raw : [raw]];
 }
 
-function sourceOf(node: unknown): Source | null {
+function sourceOf(node: unknown, reads?: ReadsPath): Source | null {
   const op = single(node);
   if (!op || op[0] !== "var" || op[1].length !== 1 || typeof op[1][0] !== "string") return null;
+  if (reads?.(op[1][0])) return { kind: "path", path: op[1][0] };
   try {
     const [ref] = references(node);
+    if (ref.kind === "respondent" && reads) return null;
     if (ref.kind === "respondent") return { kind: "respondent", name: ref.name as RespondentName };
     return ref.kind === "hidden"
       ? { kind: "hidden", name: ref.name }
@@ -290,51 +313,51 @@ function lowerOf(node: unknown): unknown | undefined {
   return op && op[0] === "lower" && op[1].length === 1 ? op[1][0] : undefined;
 }
 
-function parseContains(node: unknown): Condition | null {
+function parseContains(node: unknown, reads?: ReadsPath): Condition | null {
   const op = single(node);
   if (!op || op[0] !== "in" || op[1].length !== 2) return null;
   const value = lowerOf(op[1][0]);
   const inner = lowerOf(op[1][1]);
-  const source = inner === undefined ? null : sourceOf(inner);
+  const source = inner === undefined ? null : sourceOf(inner, reads);
   if (!source || typeof value !== "string") return null;
   return { source, op: "contains", value };
 }
 
-export function parseCondition(node: unknown): Condition | null {
+export function parseCondition(node: unknown, reads?: ReadsPath): Condition | null {
   const op = single(node);
   if (!op) return null;
   const [name, args] = op;
   if (name === "not" && args.length === 1) {
     const inner = single(args[0]);
     if (inner?.[0] === "empty" && inner[1].length === 1) {
-      const source = sourceOf(inner[1][0]);
+      const source = sourceOf(inner[1][0], reads);
       return source && { source, op: "answered" };
     }
     if (inner?.[0] === "any_of") {
-      const c = parseCondition(args[0]);
+      const c = parseCondition(args[0], reads);
       return c && c.op === "any_of" ? { ...c, op: "none_of" } : null;
     }
-    const contains = parseContains(args[0]);
+    const contains = parseContains(args[0], reads);
     return contains && { ...contains, op: "not_contains" };
   }
   if (name === "empty" && args.length === 1) {
-    const source = sourceOf(args[0]);
+    const source = sourceOf(args[0], reads);
     return source && { source, op: "not_answered" };
   }
-  if (name === "in") return parseContains(node);
+  if (name === "in") return parseContains(node, reads);
   if ((name === "any_of" || name === "all_of") && args.length === 2) {
-    const source = sourceOf(args[0]);
+    const source = sourceOf(args[0], reads);
     return source && isLiteralList(args[1]) ? { source, op: name, value: args[1] } : null;
   }
   if (name === "<=" && args.length === 3) {
-    const source = sourceOf(args[1]);
+    const source = sourceOf(args[1], reads);
     return source && isLiteral(args[0]) && isLiteral(args[2])
       ? { source, op: "between", value: [args[0], args[2]] }
       : null;
   }
   const binary: Record<string, Op> = { "==": "eq", "!=": "neq", "<": "lt", "<=": "lte", ">": "gt", ">=": "gte" };
   if (name in binary && args.length === 2) {
-    const source = sourceOf(args[0]);
+    const source = sourceOf(args[0], reads);
     if (!source || !isLiteral(args[1])) return null;
     if (name === "==" && args[1] === true) return { source, op: "yes" };
     if (name === "==" && args[1] === false) return { source, op: "no" };
@@ -347,8 +370,9 @@ export function parseCondition(node: unknown): Condition | null {
   return null;
 }
 
-/** The builder's view of a rule, or null when it isn't one the builder wrote. */
-export function parseSet(rule: unknown): ConditionSet | null {
+/** The builder's view of a rule, or null when it isn't one the builder wrote.
+ * `reads`: which other paths the rule may read, where it isn't a form's own. */
+export function parseSet(rule: unknown, reads?: ReadsPath): ConditionSet | null {
   const top = single(rule);
   if (!top || (top[0] !== "and" && top[0] !== "or")) return null;
   const groups: Group[] = [];
@@ -357,7 +381,7 @@ export function parseSet(rule: unknown): ConditionSet | null {
     if (!inner || (inner[0] !== "and" && inner[0] !== "or")) return null;
     const conditions: Condition[] = [];
     for (const c of inner[1]) {
-      const parsed = parseCondition(c);
+      const parsed = parseCondition(c, reads);
       if (!parsed) return null;
       conditions.push(parsed);
     }

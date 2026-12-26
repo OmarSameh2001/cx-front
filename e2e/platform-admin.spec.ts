@@ -11,7 +11,14 @@ function modal(page: Page, title: string) {
 }
 
 function orgTable(page: Page) {
-  return page.locator("div").filter({ has: page.getByRole("heading", { name: "Organisations" }) }).locator("table").first();
+  // the innermost box with that heading and a table: other panels have tables too
+  return page
+    .locator("div")
+    .filter({ has: page.getByRole("heading", { name: "Organisations", exact: true }) })
+    .filter({ has: page.locator("table") })
+    .last()
+    .locator("table")
+    .first();
 }
 
 test.describe("organisation admin", () => {

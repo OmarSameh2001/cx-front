@@ -1,0 +1,299 @@
+{
+  "label": "Settings: {type}",
+  "name": "Name of the step",
+  "notRunnable": "Workflows can't run this kind of step yet. One that reaches it stops there as failed.",
+  "notAvailable": "Not available (#{id})",
+  "numberRange": "Enter a whole number from {min} to {max}.",
+  "ruleTooBig": "That rule is too big. Remove some conditions first.",
+  "ruleUnit": "Unit to compare with",
+  "ruleRole": "Role to compare with",
+  "customRule": "This was written outside this panel, so it can't be edited here. It still applies.",
+  "otherAnswer": "Other (own answer)",
+  "formState": {
+    "none": "Choose a form in the trigger to use its answers here.",
+    "unknown": "The questions of the trigger's form aren't loaded. It may not be published."
+  },
+  "picker": {
+    "choose": "Choose…",
+    "clear": "Clear",
+    "search": "Search by name",
+    "loading": "Loading…",
+    "failed": "The list couldn't be loaded",
+    "none": "Nothing found",
+    "more": "Search to find others.",
+    "denied": "You don't have permission to see this list.",
+    "formsDenied": "You need permission to read forms to choose one."
+  },
+  "source": {
+    "field": "Field: {name}",
+    "decision": "Outcome of: {step}",
+    "comment": "Comment on: {step}",
+    "score": "Score (0-100)",
+    "status": "Status of the response",
+    "attempt": "Attempt number",
+    "requesterUnit": "Unit of who sent it",
+    "requesterRole": "Role of who sent it",
+    "subjectUnit": "Unit it is about",
+    "unit": "Unit it counts for",
+    "unitType": "Type of the unit it counts for",
+    "unitName": "Name of the unit it counts for"
+  },
+  "outcome": {
+    "approved": "Approved",
+    "rejected": "Rejected",
+    "done": "Done"
+  },
+  "people": {
+    "nobody": "Nobody yet.",
+    "person": "Person {number}",
+    "turn": "Turn {number}",
+    "who": "Who",
+    "add": "Add a person",
+    "choose": "Choose a person",
+    "max": "At most {max}.",
+    "remove": "Remove person {number}",
+    "removeOne": "Remove",
+    "moveUp": "Move person {number} up",
+    "moveDown": "Move person {number} down",
+    "kind": {
+      "manager": "A manager",
+      "unit_head": "The head of a unit",
+      "role": "Whoever has a role",
+      "employee": "A named employee",
+      "requester": "Who sent the response"
+    },
+    "of": {
+      "requester": "Who sent the response",
+      "subject": "Who the response is about"
+    },
+    "managerOf": "Manager of",
+    "levels": "Which manager",
+    "level": "{count, plural, one {Their direct manager} other {# levels up}}",
+    "unit": "In which unit",
+    "ownUnit": "The person's own unit",
+    "unitOf": "Own unit of",
+    "role": "Role",
+    "chooseRole": "Choose a role",
+    "employee": "Employee",
+    "notChosen": "Not chosen yet",
+    "ownUnitsOnly": "You can choose people of your own units."
+  },
+  "deadline": {
+    "on": "Set a deadline",
+    "off": "Without one, the step waits as long as it takes.",
+    "amount": "Time allowed",
+    "unit": "Unit of time",
+    "units": {
+      "minutes": "Minutes",
+      "hours": "Hours",
+      "days": "Days"
+    },
+    "amounts": {
+      "minutes": "{count, plural, one {# minute} other {# minutes}}",
+      "hours": "{count, plural, one {# hour} other {# hours}}",
+      "days": "{count, plural, one {# day} other {# days}}"
+    },
+    "clock": "What counts",
+    "clocks": {
+      "business": "Working hours",
+      "calendar": "Every hour"
+    },
+    "clockHints": {
+      "business": "Only the organisation's working hours count, and a day is one working day.",
+      "calendar": "Nights, weekends and holidays count too."
+    },
+    "remind": "Send a reminder before it passes",
+    "remindAt": "Remind at (% of the time)",
+    "remindAtHint": "75 reminds once three quarters of the time are gone.",
+    "escalation": "When it passes",
+    "escalations": {
+      "asked": "Tell those asked that it is overdue",
+      "notify": "Notify other people",
+      "reassign": "Give it to the head of a unit"
+    },
+    "reassignVotes": "When everyone or most must approve, a late approval can't be given to one person. Choose another way before publishing.",
+    "recipients": "Who to notify",
+    "noChannels": "Choose at least one channel below, or nobody can be notified."
+  },
+  "channels": {
+    "title": "Channels",
+    "in_app": "In the app",
+    "email": "Email",
+    "sms": "SMS",
+    "whatsapp": "WhatsApp",
+    "slack": "Slack",
+    "teams": "Microsoft Teams",
+    "shared": "Slack and Teams messages go to the organisation's shared channel, not to the person.",
+    "none": "No channel is chosen, so nobody is told."
+  },
+  "trigger": {
+    "events": "Starts when a response is",
+    "submitted": "Submitted",
+    "late": "Submitted late",
+    "graded": "Graded",
+    "noEvents": "None is chosen, so only another workflow can start this one.",
+    "form": "Form",
+    "formHint": "Its published version is what the workflow reads.",
+    "chooseForm": "Choose a form",
+    "filter": "Only when",
+    "filterHint": "Without conditions, every response starts it."
+  },
+  "fields": {
+    "title": "Fields",
+    "hint": "Values worked out once, when the workflow starts. Later steps read them by name.",
+    "add": "Add a field",
+    "addWorkingDays": "Add the working days between two dates",
+    "max": "At most {max} fields.",
+    "remove": "Remove {name}",
+    "name": "Name",
+    "nameHint": "English letters, digits and _, starting with a letter.",
+    "nameProblem": {
+      "empty": "Give it a name that starts with an English letter. The last one is kept until then.",
+      "invalid": "Use English letters, digits and _, starting with a letter.",
+      "taken": "Another field has this name. The last one is kept until you change it."
+    },
+    "usedBy": "Read by: {steps}. If you rename or remove it, change it there too.",
+    "gone": "{steps} still reads {name}, which isn't set here any more.",
+    "comma": ", ",
+    "value": "Value",
+    "choose": "Choose…",
+    "empty": "Choose what it holds.",
+    "kind": {
+      "question": "The answer to a question",
+      "hidden": "A hidden value",
+      "working_days": "Working days between two dates",
+      "days": "Calendar days between two dates",
+      "score": "The score",
+      "fixed": "A fixed value",
+      "custom": "A custom rule"
+    },
+    "question": "Question",
+    "hidden": "Hidden value",
+    "row": "Row",
+    "rowGone": "Row {number} (not in the form)",
+    "place": "Place {number}",
+    "notThere": "{name} (not in the form)",
+    "from": "From",
+    "to": "To",
+    "dateMissing": "Choose a date question. Until then the field stays empty.",
+    "explain": {
+      "working_days": "Both dates count. Weekends and holidays in the organisation's calendar don't.",
+      "days": "The same day is 0, and the next day is 1. It is negative when the second date is earlier."
+    },
+    "fixedType": "Kind of value",
+    "fixedTypes": {
+      "text": "Text",
+      "number": "Number",
+      "boolean": "Yes or no"
+    },
+    "fixed": "Fixed value",
+    "numberInvalid": "Enter a number.",
+    "yes": "Yes",
+    "no": "No"
+  },
+  "branches": {
+    "title": "Branches",
+    "hint": "Checked from the top: the first one that holds is taken.",
+    "number": "Branch {number}",
+    "label": "Label",
+    "labelPlaceholder": "More than 3 days",
+    "when": "Taken when",
+    "add": "Add a branch",
+    "remove": "Remove branch {number}",
+    "moveUp": "Move branch {number} up",
+    "moveDown": "Move branch {number} down",
+    "max": "At most {max} branches.",
+    "otherwise": "Otherwise",
+    "otherwiseHint": "Taken when no branch above holds. It is always last."
+  },
+  "approval": {
+    "approvers": "Who approves",
+    "approversHint": "Whoever sent the response never approves it.",
+    "mode": "How they decide",
+    "modes": {
+      "any": "Any one of them",
+      "all": "All of them",
+      "majority": "Most of them",
+      "sequential": "One after the other"
+    },
+    "modeHints": {
+      "any": "The first to decide settles it.",
+      "all": "Everyone must approve. One rejection rejects it.",
+      "majority": "More than half must approve. A tie isn't enough.",
+      "sequential": "Each is asked once the one before approves, in the order above. One rejection rejects it."
+    },
+    "onReject": "When it is rejected",
+    "rejects": {
+      "route": "Go on by \"rejected\"",
+      "return": "Return it to who sent it"
+    },
+    "rejectHints": {
+      "route": "The workflow takes the step's \"rejected\" way out.",
+      "return": "They change the response and send it again, and the workflow starts over. The step then has no \"rejected\" way out."
+    },
+    "commentRequired": "A rejection needs a comment",
+    "channelsHint": "How they are asked, reminded and told it is overdue."
+  },
+  "task": {
+    "assignees": "Who does it",
+    "assigneesHint": "The first to mark it as done has done it for all.",
+    "instructions": "Instructions",
+    "instructionsHint": "{count} of {max} characters",
+    "channelsHint": "How they are asked, reminded and told it is overdue."
+  },
+  "form": {
+    "form": "Form to answer",
+    "chooseForm": "Choose a form",
+    "assignee": "Who answers it"
+  },
+  "action": {
+    "status": "Set the review status to",
+    "statusHint": "Of the response that started the workflow.",
+    "statuses": {
+      "in_review": "In review",
+      "approved": "Approved",
+      "rejected": "Rejected"
+    }
+  },
+  "notify": {
+    "recipients": "Who is notified",
+    "recipientsHint": "If nobody is found, the workflow goes on.",
+    "otherTemplate": "This step doesn't send a text message of its own yet.",
+    "useText": "Write the message here"
+  },
+  "message": {
+    "title": "Title",
+    "body": "Message",
+    "kind": "{part}: what to send",
+    "kinds": {
+      "text": "A text you write",
+      "value": "A value from the workflow",
+      "custom": "A custom rule"
+    },
+    "notThere": "{name} (not available here)"
+  },
+  "end": {
+    "outcome": "Outcome",
+    "outcomes": {
+      "completed": "Completed",
+      "approved": "Approved",
+      "rejected": "Rejected"
+    },
+    "outcomeHints": {
+      "completed": "Tells nobody. Add a notification before it if someone should know.",
+      "approved": "Tells who sent the response that it was approved.",
+      "rejected": "Tells who sent the response that it was rejected."
+    },
+    "channelsHint": "How the sender is told."
+  },
+  "wait": {
+    "for": "Waits for {time}.",
+    "until": "Waits until the date this rule gives:",
+    "nothing": "It isn't set how long it waits."
+  },
+  "subWorkflow": {
+    "workflow": "Workflow it runs",
+    "inputs": "Values it passes on",
+    "nothing": "Not chosen"
+  }
+}

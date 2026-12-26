@@ -20,6 +20,7 @@ import SlackPanel from "@/components/organisation/slack-panel";
 import TeamsPanel from "@/components/organisation/teams-panel";
 import ConnectorsPanel from "@/components/organisation/connectors-panel";
 import PlansPanel from "@/components/organisation/plans-panel";
+import WorkerHealthPanel from "@/components/organisation/worker-health-panel";
 import SubscriptionPanel from "@/components/organisation/subscription-panel";
 import { PlanService } from "@/services/subscription/plan";
 import type { Plan } from "@/dto/subscription/subscription";
@@ -398,6 +399,9 @@ export default function OrganisationPage() {
 
       {/* the platform's plans; platform admins only */}
       <PlansPanel onChanged={loadPlans} />
+
+      {/* the background worker; platform admins only (the panel hides itself for others) */}
+      <WorkerHealthPanel />
 
       {/* the caller's own organisation: who may sign in with Google, Microsoft... */}
       {(isAdmin || user?.is_platform_admin) && <SignInSettingsPanel />}

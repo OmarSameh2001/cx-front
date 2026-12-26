@@ -77,7 +77,8 @@ drain() {
 # --- test files ---
 printf '%%PDF-1.4 e2e report one\n' > "$TMP/one.pdf"
 printf '%%PDF-1.4 e2e report two, replaced\n' > "$TMP/two.pdf"
-head -c 1572864 /dev/zero > "$TMP/big.pdf"   # 1.5 MB
+{ printf '%%PDF-1.4
+'; head -c 1572855 /dev/zero; } > "$TMP/big.pdf"   # 1.5 MB, and a PDF by its first bytes
 "$PY" - "$TMP" <<'PYEOF'
 import sys
 from io import BytesIO

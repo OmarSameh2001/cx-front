@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { ChevronDown, X } from "lucide-react";
 import type { PersonLookupResult } from "@/dto/lookup/lookup";
@@ -33,6 +33,12 @@ export function EmployeePicker({
 }) {
   const t = useTranslations("common.employeePicker");
   const [open, setOpen] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  // the list goes with what has the focus in it
+  const close = () => {
+    setOpen(false);
+    button.current?.focus();
+  };
   const [search, setSearch] = useState("");
   const [results, setResults] = useState<PersonLookupResult[]>([]);
   const [loading, setLoading] = useState(false);
@@ -63,9 +69,15 @@ export function EmployeePicker({
   }, [open, search, excludeId, scope]);
 
   return (
-    <div className="relative">
+    <div className="relative" onKeyDown={(e) => {
+      if (e.key !== "Escape" || !open) return;
+      // only the list closes, not what it may be in
+      e.stopPropagation();
+      close();
+    }}>
       <div className="flex items-center gap-1">
         <button
+          ref={button}
           id={id}
           type="button"
           onClick={() => setOpen((v) => !v)}
@@ -77,7 +89,10 @@ export function EmployeePicker({
         {value && (
           <button
             type="button"
-            onClick={() => onChange(null)}
+            onClick={() => {
+              onChange(null);
+              button.current?.focus();
+            }}
             aria-label={t("clear")}
             title={t("clear")}
             className="p-2 rounded-md border border-border text-muted-foreground hover:bg-accent hover:text-destructive"
@@ -89,7 +104,7 @@ export function EmployeePicker({
 
       {open && (
         <>
-          <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
+          <div className="fixed inset-0 z-10" onClick={close} />
           <div className="absolute inset-x-0 top-full mt-1 z-20 rounded-md border border-border bg-card text-foreground shadow-lg overflow-hidden">
             <div className="p-2 border-b border-border">
               <input
@@ -117,7 +132,7 @@ export function EmployeePicker({
                       type="button"
                       onClick={() => {
                         onChange({ id: p.id, name: p.name });
-                        setOpen(false);
+                        close();
                       }}
                       className="w-full text-start px-3 py-2 hover:bg-accent flex flex-col"
                     >

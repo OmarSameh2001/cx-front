@@ -358,5 +358,48 @@
     "usedBy": "{count, plural, one {# organisation} other {# organisations}}",
     "edit": "Edit {name}",
     "delete": "Delete {name}"
+  },
+  "workerHealth": {
+    "title": "Background worker",
+    "hint": "How the jobs behind reminders, escalations and deliveries are doing, across all organisations. Only platform administrators see this.",
+    "refresh": "Refresh",
+    "refreshing": "Refreshing...",
+    "loading": "Loading...",
+    "loadFailed": "Couldn't read the worker's health.",
+    "okTitle": "The worker is fine",
+    "okBody": "Jobs are being picked up and the deadline job is running on time.",
+    "lateTitle": "The deadline job is late",
+    "lateBody": "Reminders and escalations are not being sent, so approvals and tasks past their deadline go unnoticed. Check that the worker is running.",
+    "lastRun": "Deadline job last finished",
+    "lastRunUnknown": "Not known yet",
+    "lastRunAgo": "{time} ago",
+    "justNow": "just now",
+    "checkedAt": "Checked",
+    "runner": "Runs jobs",
+    "runnerKind": {
+      "inline": "inside the API (no separate worker)",
+      "celery": "in a separate worker"
+    },
+    "queues": "Queues",
+    "queueName": {
+      "events": "Events",
+      "workflow_steps": "Workflow steps",
+      "deadlines": "Deadlines",
+      "deliveries": "Deliveries"
+    },
+    "columns": {
+      "queue": "Queue",
+      "depth": "Waiting",
+      "oldest": "Oldest has waited"
+    },
+    "empty": "nothing waiting",
+    "failed": "Failed jobs in the last 24 hours",
+    "failedNone": "none",
+    "duration": {
+      "seconds": "{count, plural, one {# second} other {# seconds}}",
+      "minutes": "{count, plural, one {# minute} other {# minutes}}",
+      "hours": "{count, plural, one {# hour} other {# hours}}",
+      "days": "{count, plural, one {# day} other {# days}}"
+    }
   }
 }

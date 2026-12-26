@@ -1,5 +1,5 @@
 "use client"
-import { Building, ChartColumn, ClipboardList, Form, History, LayoutDashboard, Loader2, LogOut, UserCog, UserLock, UserRound, UserRoundCheck, UserStar, Workflow } from "lucide-react";
+import { Building, ChartColumn, ClipboardList, Form, History, Inbox, LayoutDashboard, Loader2, LogOut, UserCog, UserLock, UserRound, UserRoundCheck, UserStar, Workflow } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { Messages } from "@/i18n/messages";
 import { AuthService } from "@/services/auth/auth";
@@ -33,6 +33,13 @@ const navItems: NavItem[] = [
         permission: "",
     },
     {
+        // approvals and tasks waiting for me: everyone has an inbox
+        label: "tasks",
+        icon: <Inbox />,
+        href: "/tasks",
+        permission: "",
+    },
+    {
         label: "form",
         icon: <Form />,
         href: "/form",
@@ -45,7 +52,7 @@ const navItems: NavItem[] = [
     {
         label: "workflow",
         icon: <Workflow />,
-        href: '#',//"/workflow",
+        href: "/workflow",
         permission: "workflows",
     },
     { label: "organisation", permission: "organisations", href: "/organisation", icon: <Building /> },

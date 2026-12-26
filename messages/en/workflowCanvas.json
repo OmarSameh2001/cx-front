@@ -1,0 +1,182 @@
+{
+  "header": {
+    "back": "All workflows",
+    "name": "Name of the workflow",
+    "nameless": "Workflow without a name",
+    "description": "Description (optional)",
+    "version": "Version {number}",
+    "readOnly": "You can look at this workflow but not change it.",
+    "undo": "Undo",
+    "redo": "Redo",
+    "versions": "Version history",
+    "check": "Check",
+    "publish": "Publish",
+    "publishing": "Publishing...",
+    "retire": "Retire",
+    "retiring": "Retiring..."
+  },
+  "load": {
+    "failed": "Couldn't load the workflow",
+    "namesFailed": "Couldn't load the names of the forms and people this workflow uses. They show as not available until you reload the page.",
+    "formFailed": "Couldn't load the questions of the form."
+  },
+  "gone": {
+    "notFoundTitle": "This workflow isn't here",
+    "notFoundBody": "It doesn't exist, or it is no longer available.",
+    "forbiddenTitle": "You can't open this workflow",
+    "forbiddenBody": "Your account doesn't have permission to see it.",
+    "accountTitle": "The signed-in account changed",
+    "accountBody": "Someone signed in or out in another tab of this browser. Reload the page to go on with the account that is signed in now.",
+    "accountReload": "Reload the page"
+  },
+  "leave": {
+    "title": "Leave without saving?",
+    "body": "Your latest edits aren't saved yet. Leaving now loses them.",
+    "leave": "Leave without saving",
+    "stay": "Stay"
+  },
+  "save": {
+    "saved": "All changes saved",
+    "saving": "Saving...",
+    "unsaved": "Not saved yet",
+    "notSaved": "Couldn't save",
+    "stopped": "Saving has stopped",
+    "nameless": "Give the workflow a name so it can be saved",
+    "failed": "Something went wrong.",
+    "failedWhy": "Your latest edits couldn't be saved: {reason} They are still on this page, and saving is tried again after your next edit."
+  },
+  "conflict": {
+    "title": "Someone else changed this workflow.",
+    "body": "What you see is no longer the newest, and nothing you change here is saved.",
+    "bodyUnsaved": "Your latest edits aren't saved, and saving has stopped so that their work isn't overwritten. Loading the newest loses your unsaved edits.",
+    "load": "Load the newest",
+    "keep": "Keep looking",
+    "loseTitle": "Load the newest and lose your edits?",
+    "loseBody": "Your edits since the last save will be gone for good."
+  },
+  "palette": {
+    "title": "Add a step",
+    "hint": "Click a step to add it, or drag it onto the canvas.",
+    "add": "Add: {type}",
+    "addNotRunnable": "Add: {type} (can't run yet)",
+    "notRunnable": "This kind of step can't run yet.",
+    "full": "A workflow has {max} steps at most.",
+    "secondTrigger": "A workflow has one trigger only."
+  },
+  "panel": {
+    "settings": "Settings",
+    "settingsOf": "Settings: {name}",
+    "close": "Close",
+    "hint": "Select a step or a connection to see its settings.",
+    "selected": "{count, plural, one {# item selected} other {# items selected}}",
+    "deleteStep": "Delete the step",
+    "deleteSelected": "Delete what is selected"
+  },
+  "port": {
+    "approved": "Approved",
+    "rejected": "Rejected",
+    "otherwise": "Otherwise",
+    "branch": "Branch {number}"
+  },
+  "connections": {
+    "title": "Where it goes next",
+    "next": "Next step",
+    "none": "Not connected",
+    "itself": "{name} (this step again)",
+    "goesBack": "{count, plural, one {Goes back once at most} other {Goes back # times at most}}",
+    "full": "A workflow has {max} connections at most."
+  },
+  "edge": {
+    "title": "Connection",
+    "from": "From",
+    "when": "When",
+    "to": "To",
+    "passes": "{count, plural, one {once at most} other {# times at most}}",
+    "maxPasses": "How often it may be taken",
+    "maxPassesHint": "This connection leads back, so it needs a limit. When it has been taken this often and is needed again, the workflow stops there as failed.",
+    "times": "{count, plural, one {# time} other {# times}}",
+    "choose": "Choose a limit",
+    "noLimit": "No limit",
+    "delete": "Delete the connection"
+  },
+  "notRunnable": "This step can't run yet. A workflow that reaches it stops here.",
+  "empty": "Nothing here yet. Start with a trigger, then add the steps that follow and connect them.",
+  "emptyReadOnly": "This workflow has no steps yet.",
+  "summary": {
+    "notAvailable": "Not available ({id})",
+    "byWorkflow": "Only another workflow starts it",
+    "noForm": "No form chosen",
+    "noWorkflow": "No workflow chosen",
+    "branches": "{count, plural, =0 {No branches yet} one {# branch} other {# branches}}",
+    "approvers": "{count, plural, =0 {No approvers yet} one {# approver} other {# approvers}}",
+    "assignees": "{count, plural, =0 {Assigned to nobody yet} one {# person or role} other {# people or roles}}",
+    "recipients": "{count, plural, =0 {No recipients yet} one {# recipient} other {# recipients}}",
+    "status": {
+      "in_review": "Marks the response as in review",
+      "approved": "Marks the response as approved",
+      "rejected": "Marks the response as rejected"
+    },
+    "noAction": "No action chosen",
+    "wait": {
+      "minutes": "{count, plural, one {# minute} other {# minutes}}",
+      "hours": "{count, plural, one {# hour} other {# hours}}",
+      "days": "{count, plural, one {# day} other {# days}}"
+    },
+    "waitUntil": "Until a date",
+    "noWait": "No time chosen",
+    "outcome": {
+      "completed": "Ends as completed",
+      "approved": "Ends as approved",
+      "rejected": "Ends as rejected"
+    }
+  },
+  "issues": {
+    "title": "To fix before publishing",
+    "checking": "Checking...",
+    "count": "{count, plural, =0 {Nothing to fix} one {# thing to fix} other {# things to fix}}",
+    "stale": "From before your latest edits. Checked again once they are saved.",
+    "none": "Nothing to fix. The workflow can be published.",
+    "failed": "Couldn't check the workflow.",
+    "notThere": "That step or connection is no longer there.",
+    "close": "Close the list"
+  },
+  "publish": {
+    "confirmTitle": "Publish your changes?",
+    "confirmBody": "They replace version {number}, which is live now. What is already running stays on the version it started with.",
+    "done": "The workflow is published and live.",
+    "refused": "It can't be published yet. See what to fix.",
+    "nothing": "There is nothing new to publish.",
+    "unsaved": "The latest edits couldn't be saved, so nothing else was done.",
+    "failed": "Couldn't publish the workflow."
+  },
+  "retire": {
+    "title": "Retire this workflow?",
+    "body": "It stops starting new runs. What is already running goes on until it finishes.",
+    "done": "The workflow was retired.",
+    "failed": "Couldn't retire the workflow."
+  },
+  "aria": {
+    "canvas": "Workflow canvas",
+    "step": "{type}: {name}.",
+    "stepRole": "step",
+    "edge": "From {from} to {to}.",
+    "edgeFromPort": "From {from}, {port}, to {to}.",
+    "edgeRole": "connection",
+    "issues": "{count, plural, one {# thing to fix} other {# things to fix}}.",
+    "stepHelp": "Press Enter or Space to select the step and see its settings and connections. Then move it with the arrow keys, delete it with Delete, or leave it with Escape.",
+    "stepHelpReadOnly": "Press Enter or Space to select the step and see its settings, and Escape to leave it.",
+    "edgeHelp": "Press Enter or Space to select the connection. Then delete it with Delete, or leave it with Escape.",
+    "edgeHelpReadOnly": "Press Enter or Space to select the connection, and Escape to leave it.",
+    "moved": "The step moved {direction}. It is now at {x}, {y}.",
+    "direction": {
+      "up": "up",
+      "down": "down",
+      "left": "left",
+      "right": "right"
+    },
+    "controls": "Zoom",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "fitView": "Show the whole workflow"
+  }
+}

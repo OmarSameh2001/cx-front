@@ -410,6 +410,12 @@
     "questionOption": "Q{number}. {question}",
     "untitled": "Untitled question",
     "unknownQuestion": "A question that is gone",
+    "source": "What to compare",
+    "unknownSource": "{name} (not available here)",
+    "opValue": {
+      "answered": "has a value",
+      "not_answered": "has no value"
+    },
     "custom": "This condition was written outside the builder, so it can't be edited here. It still applies.",
     "customReplace": "Replace with new conditions",
     "noOptions": "This question has no options yet.",

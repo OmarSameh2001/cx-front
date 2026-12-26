@@ -4,7 +4,11 @@ import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, ChevronLeft, ChevronRight, Clock, Loader2 } from "lucide-react";
 import { SubmissionService } from "@/services/submission/submission";
+import { useAuth } from "@/app/_providers/auth-provider";
+import { AccountChangedNotice, AccountWatch } from "@/components/workflow/tasks/account-gate";
+import { WorkflowTaskService } from "@/services/workflow/tasks";
 import type { FormFieldRead } from "@/dto/form/form";
+import type { TaskRead } from "@/dto/workflow/task";
 import type {
   RespondentField,
   RespondentForm,
@@ -42,6 +46,7 @@ import { translated } from "@/i18n/dynamic";
 import { LoadingLabel } from "@/components/loading/loading-label";
 
 const submissionService = new SubmissionService();
+const taskService = new WorkflowTaskService();
 
 const AUTO_SAVE_MS = 15_000;
 // when sending a timed attempt fails as its time runs out, how soon to try again
@@ -77,15 +82,34 @@ export default function ExamPage({
   const router = useRouter();
 
   // ?edit=<submission id>: change a submitted response (T2.2.11);
+  // ?task=<task id>: change a response that a workflow returned to its sender
+  // and send it again (E3.7), like ?edit but through the task;
   // ?prefill=<token>: a prefilled link (T2.2.7). Read once, through the
   // router: coming from another page of the app, the browser's own address
   // is still that page's when this one first renders.
   const searchParams = useSearchParams();
   const [link] = useState(() => {
     const edit = Number(searchParams.get("edit"));
-    return { edit: Number.isInteger(edit) && edit > 0 ? edit : null, prefill: searchParams.get("prefill") };
+    const task = Number(searchParams.get("task"));
+    return {
+      edit: Number.isInteger(edit) && edit > 0 ? edit : null,
+      task: Number.isInteger(task) && task > 0 ? task : null,
+      prefill: searchParams.get("prefill"),
+    };
   });
-  const editing = link.edit != null;
+  // a returned response is changed like an edited one: no draft, consent or timer
+  const editing = link.edit != null || link.task != null;
+  // why the workflow returned it, from the history of the task
+  const [returnReason, setReturnReason] = useState<string | null>(null);
+  // what was last sent, and its key: a repeat of the same answers (after a
+  // lost connection) sends the same key; changed answers get a new one
+  const resubmitSent = useRef<{ body: string; key: string } | null>(null);
+  // another person signed in from another tab: nothing of the task stays
+  const { user } = useAuth();
+  const [accountChanged, setAccountChanged] = useState(false);
+  // the loading effect depends on the language, except for a returned
+  // response, where reloading would lose what was typed
+  const tDep = link.task != null ? null : t;
   // after submitting: the ending earned (T2.2.2)
   const [finished, setFinished] = useState<{ id: number; ending: EndingRead | null } | null>(null);
 
@@ -141,20 +165,42 @@ export default function ExamPage({
       try {
         // start (or resume) first: the questions come with the attempt, and
         // without the correct answers. An edit loads the submitted response.
-        const s = link.edit != null
-          ? await submissionService.getById(link.edit)
-          : await submissionService.start({ form_id: Number(formId), prefill: link.prefill });
+        // a returned response: the task says which response, and may say no
+        let returned: TaskRead | null = null;
+        if (link.task != null) {
+          returned = await taskService.getById(link.task);
+          if (!returned.can_resubmit || returned.submission_id == null) {
+            if (!cancelled) setError(t("notReturned"));
+            return;
+          }
+        }
+        const s = returned
+          ? await submissionService.getById(returned.submission_id!)
+          : link.edit != null
+            ? await submissionService.getById(link.edit)
+            : await submissionService.start({ form_id: Number(formId), prefill: link.prefill });
         if (cancelled) return;
+        if (returned && s.form_id !== Number(formId)) {
+          setError(t("notReturned"));
+          return;
+        }
         if (link.edit != null && (s.form_id !== Number(formId) || !s.editable_until)) {
           setError(t("notEditable"));
           return;
         }
-        if (s.status !== "in_progress" && link.edit == null) {
+        if (s.status !== "in_progress" && link.edit == null && link.task == null) {
           // already finalized — go view it
           router.replace(`/submissions/${s.id}`);
           return;
         }
-        const f = await submissionService.getForm(s.id);
+        const f = link.task != null ? await taskService.form(link.task) : await submissionService.getForm(s.id);
+        if (cancelled) return;
+        if (link.task != null) {
+          // the reason is a comfort: the page works without it
+          const history = await taskService.history(link.task).catch(() => []);
+          const rejected = history.filter((h) => h.outcome === "rejected" && h.comment);
+          if (!cancelled) setReturnReason(rejected.length ? rejected[rejected.length - 1].comment : null);
+        }
         if (cancelled) return;
         setForm(f);
         setSubmission(s);
@@ -170,7 +216,8 @@ export default function ExamPage({
     return () => {
       cancelled = true;
     };
-  }, [formId, router, t, link]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [formId, router, tDep, link]);
 
   // --- live clock for countdown ---
   useEffect(() => {
@@ -361,6 +408,24 @@ export default function ExamPage({
     if (!s) return;
     setSubmitting(true);
     try {
+      if (link.task != null) {
+        const body = JSON.stringify(answersRef.current);
+        if (resubmitSent.current?.body !== body) resubmitSent.current = { body, key: crypto.randomUUID() };
+        try {
+          await taskService.resubmit(link.task, { answers: answersRef.current, decision_key: resubmitSent.current.key });
+        } catch (e) {
+          if (e instanceof HttpError && e.code === "workflow_tasks.already_decided") {
+            // it was sent already (the answer was lost): say so and show the task
+            showWarningToast(e.message);
+            router.replace(`/tasks/${link.task}`);
+            return;
+          }
+          throw e;
+        }
+        showSuccessToast(t("returnedSent"));
+        router.replace(`/tasks/${link.task}`);
+        return;
+      }
       const saved = await submissionService.edit(s.id, { answers: answersRef.current });
       showSuccessToast(t("changesSaved"));
       router.replace(`/submissions/${saved.id}`);
@@ -479,6 +544,7 @@ export default function ExamPage({
     doSubmit(false);
   }
 
+  if (accountChanged) return <AccountChangedNotice />;
   if (loading) {
     return (
       <div className="flex-1 min-w-0 min-h-screen bg-muted/40 flex items-center justify-center text-sm text-muted-foreground">
@@ -523,6 +589,7 @@ export default function ExamPage({
 
   return (
     <MediaScope links={form.media}>
+    {link.task != null && user && <AccountWatch key={user.id} userId={user.id} onChange={setAccountChanged} />}
     <ThemedPage theme={form.theme} brand={form.brand}>
       <div className="max-w-3xl mx-auto px-4 py-8 flex flex-col gap-4">
         <div className="flex items-center justify-between">
@@ -533,7 +600,7 @@ export default function ExamPage({
                 showWarningToast(leaveMessage);
                 return;
               }
-              router.push("/dashboard");
+              router.push(link.task != null ? `/tasks/${link.task}` : "/dashboard");
             }}
             className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
           >
@@ -563,7 +630,13 @@ export default function ExamPage({
               <span>{t("timeLimit", { count: form.time_limit_minutes })}</span>
             )}
           </div>
-          {editing && <p className="text-xs text-muted-foreground mt-2">{tp("editingResponse")}</p>}
+          {link.task != null && (
+            <div role="note" className="mt-3 rounded-md border border-warning/40 bg-warning/10 px-4 py-3 text-sm text-foreground">
+              <p className="font-medium">{t("returnedTitle")}</p>
+              {returnReason && <p dir="auto" className="mt-1 whitespace-pre-line break-words">{returnReason}</p>}
+            </div>
+          )}
+          {editing && link.task == null && <p className="text-xs text-muted-foreground mt-2">{tp("editingResponse")}</p>}
           {form.anonymous && !editing && <p className="text-xs text-muted-foreground mt-2">{tp("anonymousNote")}</p>}
           {form.email_receipt && !form.anonymous && !editing && (
             <p className="text-xs text-muted-foreground mt-2">{tf("emailReceiptNote")}</p>

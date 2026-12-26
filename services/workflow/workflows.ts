@@ -1,0 +1,72 @@
+import { HttpService } from "../http";
+import type { Page } from "@/dto/common/page";
+import type {
+  WorkflowCreate,
+  WorkflowFormFields,
+  WorkflowIssue,
+  WorkflowRead,
+  WorkflowReferences,
+  WorkflowStatus,
+  WorkflowSummary,
+  WorkflowUpdate,
+  WorkflowVersionRead,
+  WorkflowVersionSummary,
+} from "@/dto/workflow/workflow";
+
+export class WorkflowService extends HttpService {
+  async list(params: { status?: WorkflowStatus; q?: string; limit?: number; offset?: number } = {}) {
+    const search = new URLSearchParams();
+    for (const [key, value] of Object.entries(params)) {
+      if (value !== undefined && value !== "") search.set(key, String(value));
+    }
+    const query = search.toString();
+    return this.get<Page<WorkflowSummary>>(`/workflows${query ? `?${query}` : ""}`);
+  }
+
+  async getById(id: number) {
+    return this.get<WorkflowRead>(`/workflows/${id}`);
+  }
+
+  async create(payload: WorkflowCreate) {
+    return this.post<WorkflowRead>("/workflows", payload);
+  }
+
+  // `etag`: the draft_etag last read; a save over a newer draft is refused (409)
+  async update(id: number, payload: WorkflowUpdate, etag: string) {
+    return this.patch<WorkflowRead>(`/workflows/${id}`, payload, { headers: { "If-Match": etag } });
+  }
+
+  // what the saved draft still needs before it can be published
+  async check(id: number) {
+    return (await this.post<{ issues: WorkflowIssue[] }>(`/workflows/${id}/check`, {})).issues;
+  }
+
+  // refused with the code "workflows.not_publishable" while check() finds something
+  async publish(id: number, etag: string) {
+    return this.post<WorkflowRead>(`/workflows/${id}/publish`, {}, { headers: { "If-Match": etag } });
+  }
+
+  // starts nothing new; what already runs goes on
+  async retire(id: number) {
+    return this.post<WorkflowRead>(`/workflows/${id}/retire`, {});
+  }
+
+  // newest first
+  async versions(id: number) {
+    return this.get<WorkflowVersionSummary[]>(`/workflows/${id}/versions`);
+  }
+
+  async version(id: number, number: number) {
+    return this.get<WorkflowVersionRead>(`/workflows/${id}/versions/${number}`);
+  }
+
+  // the names of what the draft, or a published version, refers to by id
+  async references(id: number, version?: number) {
+    return this.get<WorkflowReferences>(`/workflows/${id}/references${version ? `?version=${version}` : ""}`);
+  }
+
+  // what rules may read of a form; 404 when it isn't published
+  async formFields(formId: number) {
+    return this.get<WorkflowFormFields>(`/workflows/form-fields/${formId}`);
+  }
+}

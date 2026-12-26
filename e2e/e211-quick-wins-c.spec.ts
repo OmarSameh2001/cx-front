@@ -38,6 +38,8 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
+  // each form takes a few requests to the shared database
+  test.setTimeout(180_000);
   await shelf?.clear();
   await admin?.dispose();
 });

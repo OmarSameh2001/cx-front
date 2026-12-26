@@ -1,0 +1,54 @@
+"use client";
+
+import { useTranslations } from "next-intl";
+
+import type { WorkflowNode } from "@/dto/workflow/document";
+import type { WorkflowReferences } from "@/dto/workflow/workflow";
+
+/** What a way out of a step is called; null for the only one of a step that just goes on. */
+export function usePortLabel(): (node: WorkflowNode, port: string) => string | null {
+  const t = useTranslations("workflowCanvas.port");
+  return (node, port) => {
+    if (node.type === "condition") {
+      const at = node.config.branches.findIndex((b) => b.id === port);
+      if (at >= 0) return node.config.branches[at].label.trim() || t("branch", { number: at + 1 });
+    }
+    if (port === "default") return t("otherwise");
+    if (port === "approved") return t("approved");
+    if (port === "rejected") return t("rejected");
+    return port === "next" ? null : port;
+  };
+}
+
+/** One line on what a step is set to. */
+export function useStepSummary(references: WorkflowReferences): (node: WorkflowNode) => string {
+  const t = useTranslations("workflowCanvas.summary");
+  const named = (kind: keyof WorkflowReferences, id: number | null, none: string) =>
+    // one without a name says only that: not whether it was deleted or isn't theirs
+    id === null ? none : (references[kind][id] ?? t("notAvailable", { id: `#${id}` }));
+  return (node) => {
+    switch (node.type) {
+      case "trigger":
+        return node.config.events.length === 0 ? t("byWorkflow") : named("forms", node.config.form_id, t("noForm"));
+      case "form":
+        return named("forms", node.config.form_id, t("noForm"));
+      case "sub_workflow":
+        return named("workflows", node.config.workflow_id, t("noWorkflow"));
+      case "condition":
+        return t("branches", { count: node.config.branches.length });
+      case "approval":
+        return t("approvers", { count: node.config.approvers.length });
+      case "task":
+        return t("assignees", { count: node.config.assignees.length });
+      case "notify":
+        return t("recipients", { count: node.config.recipients.length });
+      case "action":
+        return node.config.run?.status ? t(`status.${node.config.run.status}`) : t("noAction");
+      case "wait":
+        if (node.config.duration) return t(`wait.${node.config.duration.unit}`, { count: node.config.duration.amount });
+        return node.config.until ? t("waitUntil") : t("noWait");
+      case "end":
+        return t(`outcome.${node.config.outcome}`);
+    }
+  };
+}

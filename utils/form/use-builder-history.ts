@@ -182,6 +182,8 @@ export function useBuilderHistory<S>({
     setBaselineTick((n) => n + 1);
   }, []);
   const markSaved = useCallback((sentKey?: string) => {
+    // what was tried before belongs to an older draft: going back to it is an edit like any other
+    tried.current = null;
     if (sentKey !== undefined) return setSavedKey(sentKey);
     baseline.current = "save";
     setBaselineTick((n) => n + 1);

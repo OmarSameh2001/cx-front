@@ -23,6 +23,10 @@ import customers from "./customers.json";
 import imports from "./imports.json";
 import results from "./results.json";
 import print from "./print.json";
+import workflows from "./workflows.json";
+import workflowCanvas from "./workflowCanvas.json";
+import workflowSettings from "./workflowSettings.json";
+import tasks from "./tasks.json";
 
 const messages = {
   common,
@@ -48,6 +52,10 @@ const messages = {
   imports,
   results,
   print,
+  workflows,
+  workflowCanvas,
+  workflowSettings,
+  tasks,
 };
 
 export default messages;

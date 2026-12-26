@@ -410,6 +410,12 @@
     "questionOption": "س{number}. {question}",
     "untitled": "سؤال بدون عنوان",
     "unknownQuestion": "سؤال لم يعد موجودًا",
+    "source": "ما الذي يُقارن",
+    "unknownSource": "{name} (غير متاح هنا)",
+    "opValue": {
+      "answered": "له قيمة",
+      "not_answered": "ليس له قيمة"
+    },
     "custom": "كُتب هذا الشرط خارج أداة الإنشاء، لذا لا يمكن تعديله هنا. لا يزال الشرط مطبّقًا.",
     "customReplace": "استبداله بشروط جديدة",
     "noOptions": "لا توجد خيارات لهذا السؤال بعد.",
