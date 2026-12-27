@@ -7,7 +7,7 @@ import type { Rule } from "@/utils/rules/engine";
 // what the rule editor offers as a source of a condition
 const CONDITION_PATHS = new Set([
   "submission.score", "submission.status", "submission.attempt_number",
-  "requester.unit", "requester.role", "subject.unit", "unit.id", "unit.type",
+  "requester.unit", "requester.role", "subject.id", "subject.unit", "unit.id", "unit.type",
 ]);
 const FIELD = /^fields\.([A-Za-z][A-Za-z0-9_]{0,39})$/;
 const OUTCOME = /^decisions\.[A-Za-z0-9_-]{1,40}\.outcome$/;

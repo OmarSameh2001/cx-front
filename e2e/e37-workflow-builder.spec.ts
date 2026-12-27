@@ -2,11 +2,10 @@ import { test, type Locator, type Page } from "@playwright/test";
 
 import enNavigation from "../messages/en/navigation.json";
 import enNotifications from "../messages/en/notifications.json";
-import type { NodeType } from "../dto/workflow/document";
 import { complaints, ok, refused, type MadeForm } from "./forms-e29";
 import {
-  answersTo, answerTo, canvasOf, documentOf, dragBy, draw, expect, expectSaved, filled, lineOf, linesOf, loseAnswers,
-  node, panelOf, pick, stepNamed, stepOf, TEXT, wayOut, World, type Person,
+  addPerson, answersTo, answerTo, canvasOf, documentOf, dragBy, draw, dropper, expect, expectSaved, filled, lineOf, linesOf,
+  loseAnswers, node, openStep as open, panelOf, pick, settingsOf, stepNamed, stepOf, TEXT, wayOut, World, type Person,
 } from "./workflows-e37";
 import { API_URL } from "./users";
 
@@ -56,25 +55,6 @@ test.afterAll(async () => {
   await world?.remove();
 });
 
-/** The settings of a step, by clicking it on the canvas. "typed": its name, when it is shown by its type's. */
-async function open(page: Page, type: NodeType, name: string, typed = name): Promise<Locator> {
-  await stepOf(page, type, name).click();
-  return settingsOf(page, type, typed);
-}
-
-async function settingsOf(page: Page, type: NodeType, name: string): Promise<Locator> {
-  const settings = panelOf(page).getByRole("region", { name: filled(S.label, { type: W.nodeType[type] }), exact: true });
-  await expect(settings.getByLabel(S.name, { exact: true })).toHaveValue(name);
-  return settings;
-}
-
-/** The first person of a list of people, just added. */
-async function addPerson(settings: Locator, list: string): Promise<Locator> {
-  const people = settings.getByRole("group", { name: list, exact: true });
-  await people.getByRole("button", { name: S.people.add, exact: true }).click();
-  return people.getByRole("group", { name: filled(S.people.person, { number: 1 }), exact: true });
-}
-
 const nameField = (page: Page) => page.getByRole("textbox", { name: C.header.name, exact: true });
 const publishButton = (page: Page) => page.getByRole("button", { name: C.header.publish, exact: true });
 
@@ -102,18 +82,8 @@ test("draws the leave workflow with the mouse, without code, and publishes it", 
   const id = Number(new URL(page.url()).pathname.split("/").pop());
 
   // it starts with a trigger above an end, in the middle of the canvas
-  const canvas = canvasOf(page);
   await expect(stepOf(page, "trigger", W.nodeType.trigger)).toBeVisible();
-  const box = (await canvas.boundingBox())!;
-  /** Drags a kind of step from the palette to this far from the middle, and names it. */
-  const drop = async (type: NodeType, called: string, dx: number, dy: number): Promise<Locator> => {
-    await page.getByRole("button", { name: filled(C.palette.add, { type: W.nodeType[type] }), exact: true })
-      .dragTo(canvas, { targetPosition: { x: box.width / 2 + dx, y: box.height / 2 + dy } });
-    const settings = await settingsOf(page, type, "");
-    await settings.getByLabel(S.name, { exact: true }).fill(called);
-    await expect(stepOf(page, type, called)).toBeVisible();
-    return settings;
-  };
+  const drop = dropper(page);
 
   await test.step("the trigger: its form, and the working days between two dates", async () => {
     const settings = await open(page, "trigger", W.nodeType.trigger, "");

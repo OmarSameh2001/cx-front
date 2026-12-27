@@ -403,6 +403,49 @@ export async function pick(within: Locator, label: string, option: string): Prom
   await expect(within.getByRole("searchbox")).toHaveCount(0);
 }
 
+/** The settings of a step that is open in the panel, once they show this name. */
+export async function settingsOf(page: Page, type: NodeType, name: string): Promise<Locator> {
+  const settings = panelOf(page).getByRole("region", {
+    name: filled(TEXT.en.settings.label, { type: TEXT.en.workflows.nodeType[type] }), exact: true,
+  });
+  await expect(settings.getByLabel(enSettings.name, { exact: true })).toHaveValue(name);
+  return settings;
+}
+
+/** The settings of a step, by clicking it on the canvas. "typed": its name, when it is shown by its type's. */
+export async function openStep(page: Page, type: NodeType, name: string, typed = name): Promise<Locator> {
+  await stepOf(page, type, name).click();
+  return settingsOf(page, type, typed);
+}
+
+/** The first person of a list of people, just added. */
+export async function addPerson(settings: Locator, list: string): Promise<Locator> {
+  const people = settings.getByRole("group", { name: list, exact: true });
+  await people.getByRole("button", { name: enSettings.people.add, exact: true }).click();
+  return people.getByRole("group", { name: filled(enSettings.people.person, { number: 1 }), exact: true });
+}
+
+/** Drags a kind of step from the palette to this far from the middle of the canvas, and names it. */
+export function dropper(page: Page): (type: NodeType, called: string, dx: number, dy: number) => Promise<Locator> {
+  return async (type, called, dx, dy) => {
+    const canvas = canvasOf(page);
+    const box = (await canvas.boundingBox())!;
+    await page.getByRole("button", { name: filled(enCanvas.palette.add, { type: enWorkflows.nodeType[type] }), exact: true })
+      .dragTo(canvas, { targetPosition: { x: box.width / 2 + dx, y: box.height / 2 + dy } });
+    const settings = await settingsOf(page, type, "");
+    await settings.getByLabel(enSettings.name, { exact: true }).fill(called);
+    await expect(stepOf(page, type, called)).toBeVisible();
+    return settings;
+  };
+}
+
+// ── dashboards ──────────────────────────────────────────────────────────────
+
+/** A widget of a dashboard, by its title. */
+export const widget = (page: Page, title: string): Locator => page.getByRole("region", { name: title, exact: true });
+/** The number in a KPI widget. */
+export const kpi = (page: Page, title: string): Locator => widget(page, title).locator("p.text-3xl");
+
 // ── what goes over the wire ─────────────────────────────────────────────────
 
 /** Lets matching requests through to the API and drops the next `times`

@@ -8,7 +8,7 @@ import enNavigation from "../messages/en/navigation.json";
 import arVisualisation from "../messages/ar/visualisation.json";
 import enVisualisation from "../messages/en/visualisation.json";
 import { expectNoSidewaysScroll, made, ok, type MadeForm } from "./forms-e29";
-import { answersTo, expect, filled, signIn, TEXT, World, type Person } from "./workflows-e37";
+import { answersTo, expect, filled, kpi, signIn, TEXT, widget, World, type Person } from "./workflows-e37";
 import { PASSWORD } from "./users";
 
 // E3.8 in the browser: the dashboards, on real data. What the API does with a
@@ -214,11 +214,6 @@ test.afterAll(async () => {
 });
 
 // ── what a page is asked for ────────────────────────────────────────────────
-
-/** A widget, by its title. */
-const widget = (page: Page, title: string): Locator => page.getByRole("region", { name: title, exact: true });
-/** The number in a KPI widget. */
-const kpi = (page: Page, title: string): Locator => widget(page, title).locator("p.text-3xl");
 
 /** A select inside a label: its name holds the options too, so it's found by the label's text. */
 const selectOf = (within: Locator, label: string): Locator =>

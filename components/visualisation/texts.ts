@@ -7,7 +7,7 @@ import type { Chart, Measure, SourceField } from "@/dto/visualisation/dashboard"
 import { formatLocale } from "@/i18n/dynamic";
 import type { Writing } from "@/utils/visualisation/format";
 
-const SHARED = ["submitted_at", "unit", "branch", "employee", "status", "score"] as const;
+const SHARED = ["submitted_at", "unit", "branch", "employee", "status", "score", "decision_hours"] as const;
 type Shared = (typeof SHARED)[number];
 
 /** How values are written in the page's language. */

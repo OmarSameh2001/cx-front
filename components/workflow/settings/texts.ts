@@ -30,6 +30,7 @@ const FIXED_NAMES = {
   "submission.attempt_number": "attempt",
   "requester.unit": "requesterUnit",
   "requester.role": "requesterRole",
+  "subject.id": "subjectEmployee",
   "subject.unit": "subjectUnit",
   "unit.id": "unit",
   "unit.type": "unitType",

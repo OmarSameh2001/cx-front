@@ -28,6 +28,8 @@ const FIXED: SourceInfo[] = [
   { path: "submission.attempt_number", kind: "number" },
   { path: "requester.unit", kind: "unit" },
   { path: "requester.role", kind: "role" },
+  // only "answered": whether it is about an employee, never who
+  { path: "subject.id", kind: "file" },
   { path: "subject.unit", kind: "unit" },
   { path: "unit.id", kind: "unit" },
   { path: "unit.type", kind: "choice", values: [...UNIT_TYPES] },

@@ -33,6 +33,7 @@
     "attempt": "Attempt number",
     "requesterUnit": "Unit of who sent it",
     "requesterRole": "Role of who sent it",
+    "subjectEmployee": "Employee it is about",
     "subjectUnit": "Unit it is about",
     "unit": "Unit it counts for",
     "unitType": "Type of the unit it counts for",

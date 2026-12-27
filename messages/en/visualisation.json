@@ -167,6 +167,7 @@
     "employee": "Employee",
     "status": "Status",
     "score": "Score",
+    "decision_hours": "Hours to a decision (clock hours)",
     "question": "Question",
     "unknown": "Question no longer in the form"
   },
