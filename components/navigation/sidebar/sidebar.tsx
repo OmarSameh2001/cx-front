@@ -46,8 +46,10 @@ const navItems: NavItem[] = [
         permission: "forms",
     },
     {
-        label: "visualisation", permission: "visualisation", href: '#'//"/visualisation"
-        , icon: <ChartColumn />
+        label: "visualisation",
+        icon: <ChartColumn />,
+        href: "/visualisation",
+        permission: "dashboards",
     },
     {
         label: "workflow",

@@ -56,6 +56,8 @@
   "loadMoreFailed": "Could not load more",
   "areas": {
     "data_table": "Data tables",
+    "dashboard": "Dashboards",
+    "saved_query": "Saved queries",
     "auth": "Sign-in",
     "role": "Roles",
     "permission": "Permission catalogue",
@@ -71,6 +73,8 @@
   },
   "entityTypes": {
     "data_table": "data table",
+    "dashboard": "dashboard",
+    "saved_query": "saved query",
     "employee": "employee",
     "role": "role",
     "unit": "unit",
@@ -90,6 +94,15 @@
       "row_created": "Data table row added",
       "row_updated": "Data table row changed",
       "row_deleted": "Data table row deleted"
+    },
+    "dashboard": {
+      "created": "Dashboard created",
+      "updated": "Dashboard changed",
+      "deleted": "Dashboard deleted"
+    },
+    "saved_query": {
+      "created": "Saved query created",
+      "deleted": "Saved query deleted"
     },
     "auth": {
       "login": "Signed in",

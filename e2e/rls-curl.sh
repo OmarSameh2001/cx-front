@@ -317,6 +317,10 @@ make() {
   call "$J" DELETE "/data-tables/${ID[$J.table]}/rows/${ID[$J.spare]}"; expect 204 "$N: deletes it"
   call "$J" POST /data-tables "{\"name\":\"Spare $W\",$cols}"; made spare "adds a spare table"
   call "$J" DELETE "/data-tables/${ID[$J.spare]}"; expect 204 "$N: deletes it"
+  # dashboards (E3.8): each save also keeps the form's snapshot in data_sources
+  local chart="{\"schema\":\"chart/1.0\",\"type\":\"kpi\",\"title\":\"Chart $W\",\"query\":{\"schema\":\"query/1.0\",\"source\":{\"type\":\"form\",\"form_id\":$F},\"measures\":[{\"name\":\"n\",\"agg\":\"count\"}]}}"
+  call "$J" POST /dashboards "{\"name\":\"Dashboard $W\",\"definition\":{\"schema\":\"dashboard/1.0\",\"widgets\":[{\"id\":\"w1\",\"chart\":$chart}]}}"; made dashboard "adds a dashboard"
+  call "$J" POST /dashboards/queries "{\"name\":\"Saved $W\",\"definition\":$chart}"; made query "saves a chart"
   call "$J" POST "/forms/$F/dry-run" "{\"answers\":{}}"; expect 200 "$N: tries its logic"
   call "$J" GET "/forms/$F/logic-check"; expect 200 "$N: checks its logic"
   call "$J" POST "/forms/$F/prefill-links" "{\"hidden\":{\"source\":\"x\"},\"subject_unit_id\":${ID[$J.branch]}}"; expect 201 "$N: makes a prefilled link"
@@ -522,7 +526,7 @@ read_all() {
     "/roles?limit=200" "/roles/${ID[$J.role]}" "/lookups/roles" "/assignments?limit=200" "/assignments/${ID[$J.assignment]}" \
     "/customers?limit=200" "/customers/${ID[$J.customer]}" "/lookups/customers" "/lookup-lists" \
     "/workflow-tasks?scope=all&status=done" "/workflow-tasks?status=done" \
-    "/data-tables" "/data-tables/${ID[$J.table]}" "/data-tables/${ID[$J.table]}/rows" "/data-tables/${ID[$J.table]}/rows/${ID[$J.row]}" "/lookup-lists/${ID[$J.list]}" \
+    "/dashboards" "/dashboards/${ID[$J.dashboard]}" "/dashboards/queries" "/dashboards/sources" "/dashboards/sources/forms/$F" "/data-tables" "/data-tables/${ID[$J.table]}" "/data-tables/${ID[$J.table]}/rows" "/data-tables/${ID[$J.table]}/rows/${ID[$J.row]}" "/lookup-lists/${ID[$J.list]}" \
     "/forms?limit=100" "/forms/$F" "/lookups/forms" "/forms/$F/versions/1" "/forms/$F/lookup-options/${ID[$J.where]}" \
     "/forms/$F/customer-assignments" "/submissions?limit=100" "/submissions?form_id=$F" "/submissions/mine" \
     "/submissions/${ID[$J.sub]}/detail" "/submissions/${ID[$J.sub]}/form" "/submissions/${ID[$J.pub]}/detail" "/submissions/${ID[$J.ksub]}/detail" \

@@ -27,6 +27,7 @@ import workflows from "./workflows.json";
 import workflowCanvas from "./workflowCanvas.json";
 import workflowSettings from "./workflowSettings.json";
 import tasks from "./tasks.json";
+import visualisation from "./visualisation.json";
 
 const messages = {
   common,
@@ -56,6 +57,7 @@ const messages = {
   workflowCanvas,
   workflowSettings,
   tasks,
+  visualisation,
 };
 
 export default messages;

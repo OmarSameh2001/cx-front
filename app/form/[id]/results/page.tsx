@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { use, useEffect, useMemo, useState } from "react";
-import { ArrowLeft, ClipboardList, Download, Loader2 } from "lucide-react";
+import { ArrowLeft, ChartColumn, ClipboardList, Download, Loader2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import { useAuth } from "@/app/_providers/auth-provider";
@@ -40,6 +40,7 @@ export default function FormResultsPage({ params }: { params: Promise<{ id: stri
   const formId = Number(id);
   const t = useTranslations("results");
   const tc = useTranslations("common");
+  const tv = useTranslations("visualisation.readyMade");
   const searchParams = useSearchParams();
   const { user, isAdmin, permissions, loading: authLoading } = useAuth();
 
@@ -116,13 +117,24 @@ export default function FormResultsPage({ params }: { params: Promise<{ id: stri
           <ArrowLeft className="h-4 w-4 rtl:-scale-x-100" />
           {t("backToForm")}
         </Link>
-        <Link
-          href={`/form/${id}/submissions${toQueryString(filters)}`}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs border border-border bg-card hover:bg-accent text-foreground"
-        >
-          <ClipboardList className="h-3.5 w-3.5" aria-hidden="true" />
-          {t("viewSubmissions")}
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          {(isAdmin || !!permissions["dashboards:read"]) && (
+            <Link
+              href={`/visualisation/form/${id}`}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs border border-border bg-card hover:bg-accent text-foreground"
+            >
+              <ChartColumn className="h-3.5 w-3.5" aria-hidden="true" />
+              {tv("openFromResults")}
+            </Link>
+          )}
+          <Link
+            href={`/form/${id}/submissions${toQueryString(filters)}`}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs border border-border bg-card hover:bg-accent text-foreground"
+          >
+            <ClipboardList className="h-3.5 w-3.5" aria-hidden="true" />
+            {t("viewSubmissions")}
+          </Link>
+        </div>
       </div>
 
       <header className="flex flex-wrap items-center justify-between gap-3">

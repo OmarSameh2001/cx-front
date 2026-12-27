@@ -26,6 +26,8 @@ export function useDialog(ref: RefObject<HTMLElement | null>, onClose: () => voi
         return;
       }
       if (e.key !== "Tab" || !ref.current) return;
+      // a question asked from the dialog (showConfirmToast) is over it: its buttons are reached too
+      if (document.activeElement?.closest("[role=alertdialog]")) return;
       const items = [...ref.current.querySelectorAll<HTMLElement>(FOCUSABLE)];
       if (items.length === 0) {
         e.preventDefault();
