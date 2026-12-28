@@ -892,7 +892,12 @@ nobody_told "after they tried"
 call judge POST "/workflow-tasks/$VOTE/claim"; expect 200 "somebody else takes it"
 decide judge "$VOTE" approved vote-judge; expect 200 "  and approves"
 reaches "$VOTE_SUB" "$(had wf.vote)" "completed approved ok" "it ends approved"
+# once it is over, who was asked keeps what they decided and no more
+AS_ASKED=("200 /workflow-tasks/$VOTE" "200 /workflow-tasks/$VOTE/history" "200 /workflow-tasks?limit=200" "200 /workflow-tasks?status=done&limit=200" "404 /files/$VOTE_FILE"
+  "404 /files/$VOTE_FILE/link" "403 $LISTED" "200 /notifications?limit=100" "403 /submissions/$VOTE_SUB" "403 /audit/records/workflow_instance/$VOTE_RUN"
+  "403 /audit/records/submission/$VOTE_SUB" "403 /audit/events?limit=200")
 nobody_told "at the end"
+call judge GET "/workflow-tasks/$VOTE"; truthy "d.outcome==='approved'&&d.request===null&&d.decided_at" "who decided it reads their decision, no longer the answers"; without "$NOTE" "  not in any part of it"
 
 echo "11. back to the sender, and again"
 RETURNED=${SUB[later]}; open_task later return; FIRST=$TASK
@@ -913,6 +918,14 @@ open_task later return; SECOND_ROUND=$TASK
 call boss GET "/workflow-tasks/$SECOND_ROUND"; truthy "d.request.answers.some(a=>a.answer==='$NOTE again')&&d.requester.id===$LATER" "  with the new answer"
 decide boss "$SECOND_ROUND" approved return-2; expect 200 "the manager approves"
 reaches "$RETURNED" "$(had wf.return)" "completed approved ok" "it ends approved"
+call boss GET "/workflow-tasks/$FIRST"; truthy "d.outcome==='rejected'&&d.comment==='Too short $S'&&d.request===null&&d.why.conditions.length===0" "the manager still reads what they decided, no longer the answers or the conditions"
+without "$NOTE|headquarters" "  not in any part of it"
+call later GET "/submissions/$RETURNED"; truthy "d.decision.status==='approved'&&d.decision.reason===null&&d.decision.decided_at" "its sender reads that it was approved"
+call boss GET "/audit/records/workflow_instance/$RETURN_RUN"; refused 403 auth.permissions_missing "the manager can't read the run's history"
+call watcher GET "/audit/records/workflow_instance/$RETURN_RUN?limit=100"; expect 200 "with workflows:read only, one can"
+truthy "(l=>l.length===2&&l.every(i=>i.data.node==='c'&&!('port' in i.data)&&!('branch_index' in i.data)))(d.items.filter(i=>i.data.node_type==='condition'))&&d.items.some(i=>i.data.node_type==='approval'&&i.data.port==='approved')" "  but not which way the condition went, which tells of the answers"
+call A GET "/audit/records/workflow_instance/$RETURN_RUN?limit=100"
+truthy "(l=>l.length===2&&l.every(i=>i.data.port==='hq'&&i.data.branch_index===0))(d.items.filter(i=>i.data.node_type==='condition'))" "  as an admin, who may read the response, does"
 
 echo "10. the form is made anonymous after all that"
 call A GET "/audit/records/workflow_instance/$RETURN_RUN?limit=100"
@@ -937,7 +950,15 @@ sweep A "$GONE" "${TASKS[@]}" "200 /workflow-tasks?scope=all&status=done&limit=2
 sweep padmin "$GONE" "${TASKS[@]}" "${RUN_LOG[@]}"
 sweep watcher "$GONE" "${TASKS[@]}" "200 /audit/records/workflow_instance/$RETURN_RUN?limit=100"
 call A GET "/workflow-tasks/$SECOND_ROUND/history"
-truthy "d.length===3&&d.find(t=>t.kind==='revision').assignee===null&&d.find(t=>t.kind==='revision').decided_by===null&&d.filter(t=>t.kind==='approval').every(t=>t.decided_by.id===$BOSS)" "the history still says who decided, but not who changed it"
+truthy "d.length===3&&d.every(t=>t.assignee===null&&t.decided_by===null)" "the history says neither who changed it nor who decided: that was the sender's manager"
+call boss GET "/workflow-tasks/$SECOND_ROUND/history"
+truthy "d.filter(t=>t.kind==='approval').every(t=>t.decided_by.id===$BOSS&&t.assignee.id===$BOSS)&&d.find(t=>t.kind==='revision').decided_by===null" "  but to the manager, who knows that they did"
+for who in A padmin; do
+  call $who GET "/audit/records/workflow_instance/$RETURN_RUN?limit=100"
+  truthy "(l=>l.length===2&&l.every(i=>i.actor_id===null&&i.ip===null&&i.correlation_id===null))(d.items.filter(i=>i.action==='workflow.task_decided'))" "$who: nor does the run's log"; without "boss $FAMILY" "  in any part of it"
+done
+call A GET "/audit/events?actor_id=$BOSS&limit=200"
+truthy "d.items.length>0&&!d.items.some(i=>i.data&&i.data.submission_id===$RETURNED)" "  nor can it be found by asking what the manager did"
 call A GET "/audit/events?actor_id=$LATER&limit=200"
 truthy "d.items.length>0&&d.items.every(i=>i.action.startsWith('auth.'))" "asked for what they did, the log has their sign-in and nothing else"
 call A GET "/audit/events?correlation_id=$REQUEST"; truthy "d.items.length===0" "nor does it find anything by that request"
@@ -949,7 +970,7 @@ for path in "GET /submissions?form_id=$(had form.later)" "GET /submissions/$RETU
 done
 call A GET "/submissions?form_id=$(had form.later)"; truthy "d.total>0&&d.items.every(s=>s.anonymous&&s.user_id===null&&s.submitter_name===null)" "it is listed as anonymous"
 call A GET "/submissions?form_id=$(had form.later)&submitter_search=a"; expect 200 "a search by name"; truthy "d.total===0" "  doesn't find it"
-call later GET "/submissions/$RETURNED"; truthy "d.anonymous&&d.user_id===$LATER" "its sender still sees it as theirs"
+call later GET "/submissions/$RETURNED"; truthy "d.anonymous&&d.user_id===$LATER&&d.decision===null" "its sender still sees it as theirs, without what came of it"
 
 # --- what the builder reads and writes -------------------------------------------------------
 
@@ -999,10 +1020,12 @@ monitor() { # monitor [SECRET]: as an uptime monitor, signed in as nobody
   local out; out="$(curl -s -w $'\n%{http_code}' ${1:+-H "Authorization: Bearer $1"} "$API/internal/jobs/health")"
   CODE="${out##*$'\n'}"; BODY="${out%$'\n'*}"
 }
-deadlines_run() { # the deadline job, and nothing else, until it has gone well
+# The monitor's answer is about the event relay and the messages too. Deliveries
+# don't run here: until they first do they have 5 minutes, from the monitor's first look
+deadlines_run() { # the deadline job and the relay, and nothing else, until it has gone well
   local try
   for try in 1 2 3; do
-    tick workflows.deadlines
+    tick events.relay workflows.deadlines
     [ "$(get "d.ran.some(j=>j.name==='workflows.deadlines'&&j.ok)" 2>/dev/null)" = true ] && return 0
   done
   bad "the deadline job ran :: $(printf '%s' "$BODY" | head -c 300)"
@@ -1046,6 +1069,26 @@ deadlines_run
 monitor "$CRON"; expect 200 "the job ran again"; truthy "d.ok===true&&Date.parse(d.deadlines_last_run_at)>Date.parse('$RAN_AT')" "  and is on time"
 call padmin GET /jobs/health; truthy "d.ok===true" "  for the platform admin too"
 alerts; same "$TOLD $MOST $SAID" "1 1 1" "  without another email"
+# ran JOB SECONDS|never: this API's own note of when that job last went well. The deployed
+# API's notes have another prefix
+ran() {
+  api_py - "$1" "$2" 2>"$TMP/redis.log" <<'PYEOF' || bad "Redis :: $(tail -1 "$TMP/redis.log" | head -c 200)"
+import sys
+import time
+from common.services.redis_client import get_redis, key
+job, ago = sys.argv[1:3]
+if ago == "never":
+    get_redis().hdel(key("jobs", "runs"), f"done:{job}")
+else:
+    get_redis().hset(key("jobs", "runs"), f"done:{job}", str(int(time.time()) - int(ago)))
+PYEOF
+}
+for job in notifications.deliver events.relay; do
+  deadlines_run   # it is late after $ALERT_AFTER seconds
+  ran $job 100000; monitor "$CRON"; expect 503 "the deadline job is on time, but $job last ran yesterday"
+  truthy "d.ok===false&&Object.keys(d).sort().join()==='$PULSE_KEYS'" "  and the monitor is told no more than that"
+  ran $job 5; monitor "$CRON"; expect 200 "  until it runs again"
+done
 # the last use of it
 api_py scripts.py platform-admin "$PADMIN_EMAIL" --revoke > "$TMP/padmin.log" 2>&1 || note "the platform admin of A stays one until the end :: $(tail -1 "$TMP/padmin.log" | head -c 200)"
 

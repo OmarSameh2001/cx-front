@@ -20,7 +20,7 @@ import SlackPanel from "@/components/organisation/slack-panel";
 import TeamsPanel from "@/components/organisation/teams-panel";
 import ConnectorsPanel from "@/components/organisation/connectors-panel";
 import PlansPanel from "@/components/organisation/plans-panel";
-import WorkerHealthPanel from "@/components/organisation/worker-health-panel";
+import CalendarPanel from "@/components/organisation/calendar-panel";
 import SubscriptionPanel from "@/components/organisation/subscription-panel";
 import { PlanService } from "@/services/subscription/plan";
 import type { Plan } from "@/dto/subscription/subscription";
@@ -41,6 +41,7 @@ import type {
   OrganisationUpdate,
 } from "@/dto/organisation/organisation";
 import { ColorSetting } from "@/components/form/theme-editor";
+import { AccountGate } from "@/components/workflow/tasks/account-gate";
 import { UNIT_TYPES, type UnitCreate, type UnitSummary, type UnitUpdate } from "@/dto/unit/unit";
 
 const orgService = new OrganisationService();
@@ -71,7 +72,16 @@ function buildTree(units: UnitSummary[]): UnitNode[] {
 
 // ─── Main page ───────────────────────────────────────────────────────────────
 
+// the gate empties the page when another person signs in from another tab
 export default function OrganisationPage() {
+  return (
+    <AccountGate>
+      <OrganisationScreen />
+    </AccountGate>
+  );
+}
+
+function OrganisationScreen() {
   const t = useTranslations("organisation");
   const tc = useTranslations("common");
   const { permissions, isAdmin, user } = useAuth();
@@ -400,11 +410,11 @@ export default function OrganisationPage() {
       {/* the platform's plans; platform admins only */}
       <PlansPanel onChanged={loadPlans} />
 
-      {/* the background worker; platform admins only (the panel hides itself for others) */}
-      <WorkerHealthPanel />
-
       {/* the caller's own organisation: who may sign in with Google, Microsoft... */}
       {(isAdmin || user?.is_platform_admin) && <SignInSettingsPanel />}
+
+      {/* working days, hours and holidays; admins only */}
+      <CalendarPanel />
 
       {/* answer lists for picker questions (T2.10.10); shown to those who may read them */}
       <LookupListsPanel />

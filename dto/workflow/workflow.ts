@@ -47,6 +47,23 @@ export interface WorkflowVersionRead extends WorkflowVersionSummary {
   document: WorkflowDocument;
 }
 
+/** A document to start from, in the reader's language (cx-api/modules/workflows/templates.py). */
+export interface WorkflowTemplate {
+  key: string;
+  name: string;
+  description: string;
+  document: WorkflowDocument;
+  // what is the organisation's own, left null in it. All of it is needed: a
+  // unit left null means the requester's own, which no check reports
+  choose: { node_id: string; field: string; kind: "form" | "role" | "unit" }[];
+}
+
+/** What publishing a form broke in what is live. Dashboards only for who may read them. */
+export interface AffectedByForm {
+  workflows: { id: number; name: string; issues: WorkflowIssue[] }[];
+  dashboards: { id: number; name: string }[];
+}
+
 /** Something to fix before publishing, and where. */
 export interface WorkflowIssue {
   code: string;

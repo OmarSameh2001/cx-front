@@ -4,8 +4,10 @@ import { HttpError } from "@/services/http";
 import { showErrorToast } from "@/utils/toaster/toaster";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Inbox, RefreshCw } from "lucide-react";
+import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useAuth } from "@/app/_providers/auth-provider";
+import { ProtectedRoute } from "@/components/protection/authentication";
 import { LoadingLabel } from "@/components/loading/loading-label";
 import { AccountGate } from "@/components/workflow/tasks/account-gate";
 import { TaskCard } from "@/components/workflow/tasks/task-card";
@@ -40,7 +42,12 @@ export default function TasksPage() {
   const { user } = useAuth();
   // another person signed in: nothing of the last one stays on screen
   // the lists are read once the person is known, and again for another one
-  return <AccountGate>{user ? <TaskInbox key={user.id} /> : null}</AccountGate>;
+  // signed out: sent to sign in, like /workflow
+  return (
+    <ProtectedRoute>
+      <AccountGate>{user ? <TaskInbox key={user.id} /> : null}</AccountGate>
+    </ProtectedRoute>
+  );
 }
 
 function TaskInbox() {
@@ -48,7 +55,9 @@ function TaskInbox() {
   const { isAdmin, permissions } = useAuth();
   const canSeeAll = isAdmin || !!permissions["workflows:read"];
   const [status, setStatus] = useState<Status>("open");
-  const [scope, setScope] = useState<Scope>("mine");
+  // a link can open the whole organisation's tasks (?scope=all)
+  const params = useSearchParams();
+  const [scope, setScope] = useState<Scope>(params.get("scope") === "all" ? "all" : "mine");
   const [offset, setOffset] = useState(0);
   // what was read, and for which filter and page it was
   const [result, setResult] = useState<{ key: string; items: TaskSummary[]; total: number } | null>(null);

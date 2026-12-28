@@ -1,7 +1,7 @@
 {
   "label": "Settings: {type}",
   "name": "Name of the step",
-  "notRunnable": "Workflows can't run this kind of step yet. One that reaches it stops there as failed.",
+  "notRunnable": "Workflows can't run this kind of step yet, so a workflow with it can't be published. Take the step out, or use a task that asks someone to fill in the form.",
   "notAvailable": "Not available (#{id})",
   "numberRange": "Enter a whole number from {min} to {max}.",
   "ruleTooBig": "That rule is too big. Remove some conditions first.",

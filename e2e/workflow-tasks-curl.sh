@@ -8,7 +8,8 @@
 # turn, a rejection goes back to the sender who changes the response and sends
 # it again, and one that is given to somebody else. Its event is replayed and
 # starts nothing more. The same decision is sent twice at once, and two people
-# take the same task at once. B asks for every endpoint with A's ids, and the
+# take the same task at once. Who decided reads only their own decision once it is
+# over, and the sender why it was rejected. B asks for every endpoint with A's ids, and the
 # database is asked directly, as cx_app, and rolled back.
 #
 # BEWARE: a tick isn't limited to these two organisations. It handles the
@@ -113,6 +114,12 @@ delete = text(
 with system_session() as db:
     # their versions and instances cascade
     gone = db.execute(delete, {"ids": ids, "names": list(_e2e_isolation_names(tag).values())}).rowcount
+    # nothing else would take their events, and the relay would go on looking at them
+    db.execute(text(
+        "DELETE FROM event_outbox WHERE organisation_id IN :ids "
+        "AND organisation_id IN (SELECT id FROM organisations WHERE name IN :names)"
+    ).bindparams(bindparam("ids", expanding=True), bindparam("names", expanding=True)),
+        {"ids": ids, "names": list(_e2e_isolation_names(tag).values())})
     db.commit()
 print(f"removed {gone} workflow(s)")
 PYEOF
@@ -367,6 +374,11 @@ reaches "$SINGLE" "completed approved ok -" "the workflow ends approved"
 call A GET "/audit/records/workflow_instance/$RUN?limit=50"
 truthy "d.items.filter(i=>i.action==='workflow.task_decided').length===1&&d.items.find(i=>i.action==='workflow.task_decided').actor_id===$BOSS" "  decided once, by the manager"
 truthy "!JSON.stringify(d).includes('$SECRET')&&!JSON.stringify(d).includes('Fine$S')" "  without the answer or the comment in the log"
+truthy "d.items.some(i=>i.data&&i.data.node==='c'&&i.data.port==='long')" "  and which way it went, for an admin who may read the response"
+call boss GET "/workflow-tasks/$T1"; expect 200 "the manager opens it again, now that it is over"
+truthy "d.outcome==='approved'&&d.comment==='Fine$S'&&d.request===null&&d.why.conditions.length===0&&!JSON.stringify(d).includes('$SECRET')" "  and reads what they decided, no longer the answers or the conditions"
+call boss GET "/workflow-tasks/$T1/history"; truthy "d.length===1&&d[0].comment==='Fine$S'" "  their own comment in the history too"
+call boss GET "/submissions/$SUB"; refused 403 submissions.view_denied "  nor the response itself"
 
 echo "the event again"
 api_py - "$SUB" <<'PYEOF' >/dev/null 2>>"$TMP/state.log" || bad "the event was put back"
@@ -390,8 +402,13 @@ same "$(cat "$TMP"/claim.* | sort | tr '\n' ' ')" "200 409 " "both take it at on
 [ "$(cat "$TMP/claim.hr1")" = 200 ] && { MINE=hr1; OTHER=hr2; } || { MINE=hr2; OTHER=hr1; }
 no_task $OTHER Pool
 decide $OTHER "$T2" approved pool-other; refused 409 workflow_tasks.already_claimed "the other can't decide it"
-decide $MINE "$T2" rejected pool-mine; expect 200 "the one who took it rejects"
+decide $MINE "$T2" rejected pool-mine "Full house $S"; expect 200 "the one who took it rejects, and says why"
 reaches "$POOL" "completed rejected no -" "it ends rejected"
+call sender GET "/notifications?limit=100&locale=en"
+truthy "(l=>l.length===1&&l[0].template==='workflow.rejected_because'&&l[0].link==='/submissions/mine')(d.items.filter(n=>n.body.includes('Full house $S')))&&!JSON.stringify(d).includes('Fine$S')" "the sender is told why, once, and never what somebody wrote who approved"
+call sender GET "/submissions/$SUB"; truthy "d.decision.status==='pending'&&d.decision.reason===null&&d.decision.decided_at===null" "  on the response it is still open: other workflows are at it"
+call A GET "/submissions/$SUB"; truthy "d.decision===null&&d.review.by_workflow===true" "  which the admin isn't told, but that a workflow has it"
+call A PUT "/submissions/$SUB/review" '{"status":"in_review"}'; refused 409 submissions.review_by_workflow "  so the admin can't review it by hand"
 
 echo "in turn"
 has_task boss Turns; T3=$TASK; no_task second Turns
@@ -416,6 +433,7 @@ for i in 1 2; do call sender POST "/workflow-tasks/$T5/resubmit" "{\"answers\":{
 reaches "$RETURN" "waiting - ask -" "the same run asks again"
 has_task boss Return; decide boss "$TASK" approved return-2; expect 200 "the manager approves"
 reaches "$RETURN" "completed approved ok -" "it ends approved"
+call sender GET "/workflow-tasks/$T5/history"; truthy "d.filter(h=>h.comment!==null).map(h=>h.comment).join()==='Too long $S'" "the sender can still read why it came back, and nothing else"
 call A GET "/audit/records/workflow_instance/$RETURN_RUN?limit=50"
 truthy "d.items.filter(i=>i.action==='workflow.instance_started').length===1&&d.items.filter(i=>i.action==='workflow.task_resubmitted').length===1" "  one run, sent again once"
 
@@ -445,6 +463,15 @@ call A POST "/workflow-tasks/$T6/reassign" "{\"employee_id\":$SECOND}"; expect 2
 no_task boss Moved; decide boss "$T6" approved moved-boss; refused 404 workflow_tasks.not_found "the manager no longer has it"
 has_task second Moved; decide second "$T6" approved moved-second; expect 200 "the other approves"
 reaches "$MOVED" "completed approved ok -" "it ends approved"
+
+echo "what came of it all"
+# five have ended, one of them rejected; the sixth failed, which says nothing
+call sender GET "/submissions/$SUB"
+truthy "d.decision.status==='rejected'&&d.decision.reason==='Full house $S'&&d.decision.decided_at" "one of them rejected it: that is what its sender reads, with the reason"
+call sender GET "/submissions?limit=50"; truthy "d.items.find(i=>i.id===$SUB).decision.reason==='Full house $S'" "  in the list of their own responses too"
+call A GET "/submissions/$SUB"; truthy "d.decision===null&&d.review.by_workflow===false&&!JSON.stringify(d).includes('Full house')" "nobody else reads it there, and no workflow has it any more"
+call A PUT "/submissions/$SUB/review" '{"status":"in_review"}'; expect 200 "so now the admin can review it"
+call sender GET "/submissions/$SUB"; truthy "d.decision.status==='pending'&&d.decision.reason===null" "  and its sender reads that it is open again"
 
 echo "the database itself, as cx_app (rolled back)"
 api_py - "$A_ORG" "$B_ORG" "$T6" "$SUB" > "$TMP/probe.log" 2>&1 <<'PYEOF'

@@ -127,6 +127,12 @@ export default function DashboardPage({ id }: { id: number }) {
     showConfirmToast({ title: t("discardTitle"), message: t("discardBody"), confirmText: t("discard"), cancelText: t("keep"), onConfirm: stop });
   };
 
+  // reloading drops the edits: they are asked about first
+  const reloadAsking = () => {
+    if (!dirty) return reload();
+    showConfirmToast({ title: t("discardTitle"), message: t("discardBody"), confirmText: t("discard"), cancelText: t("keep"), onConfirm: reload });
+  };
+
   async function save() {
     if (!draft || !saved || saving || !draft.name.trim()) return;
     if (!dirty) return setDraft(null);
@@ -152,7 +158,18 @@ export default function DashboardPage({ id }: { id: number }) {
       } else if (e instanceof HttpError && (e.status === 404 || (e.status === 403 && code !== "organisations.subscription_expired"))) gone(e);
       // the edits stay: one of the charts has to go first
       else if (code === "dashboards.form_unavailable") setProblem({ kind: "failed", message: t("formMissing") });
-      else if (e instanceof HttpError && e.status === 409) setProblem({ kind: "conflict" });
+      else if (e instanceof HttpError && e.status === 409) {
+        // an answer that was lost looks like a conflict: if the stored
+        // dashboard is what was being saved, it was saved
+        const sent: Draft = { name: draft.name.trim(), description: draft.description.trim(), definition: draft.definition };
+        const stored = await service.getById(id).catch(() => null);
+        if (!alive.current) return;
+        if (stored && sameDraft(draftOf(stored), sent)) {
+          setSaved(stored);
+          setDraft(null);
+          showSuccessToast(t("saved"));
+        } else setProblem({ kind: "conflict" });
+      }
       // a query the form can't answer now, or an ended subscription: the edits stay
       else setProblem({ kind: "failed", message: e instanceof Error ? e.message : t("saveFailed") });
     } finally {
@@ -239,7 +256,7 @@ export default function DashboardPage({ id }: { id: number }) {
         <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg border border-destructive bg-card p-3 text-sm">
           <p className="min-w-0 flex-1 text-destructive">{problem.kind === "conflict" ? t("conflict") : problem.message}</p>
           {problem.kind === "conflict" && (
-            <button type="button" className={button} onClick={reload}>
+            <button type="button" className={button} onClick={reloadAsking}>
               <RefreshCw className="h-4 w-4" aria-hidden="true" />
               {t("reload")}
             </button>

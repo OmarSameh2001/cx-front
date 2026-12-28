@@ -8,6 +8,7 @@ import { UnitsMultiSelect } from "@/components/units-multi-select";
 import { EmployeePicker, type PickedEmployee } from "@/components/employee-picker";
 import { ImportDialog } from "@/components/import/import-dialog";
 import { SendResetLink } from "@/components/employees/send-reset-link";
+import { OpenTasksNotice, useOpenTasksText, type OpenTasks } from "@/components/employees/open-tasks-notice";
 import { PermissionGate } from "@/components/protection/authorization";
 import { LoadingLabel } from "@/components/loading/loading-label";
 import { EmployeeService } from "@/services/employee/employee";
@@ -81,6 +82,9 @@ export default function EmployeesPage() {
   const [editForm, setEditForm] = useState<EmployeeUpdate>({});
   const [updating, setUpdating] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
+  // workflow tasks this change would leave behind (E5)
+  const [openTasks, setOpenTasks] = useState<OpenTasks | null>(null);
+  const openTasksText = useOpenTasksText();
 
   const [assignUnitsOpen, setAssignUnitsOpen] = useState(false);
   const [assignUnitsEmployee, setAssignUnitsEmployee] = useState<EmployeeSummary | null>(null);
@@ -158,10 +162,38 @@ export default function EmployeesPage() {
     setManager(row.manager_id ? { id: row.manager_id, name: row.manager_name ?? `#${row.manager_id}` } : null);
     setEditOpen(true);
     setEditError(null);
+    setOpenTasks(null);
     ensureLookups();
   }
 
   async function handleUpdate() {
+    if (editId === null) return;
+    const before = employees.find((e) => e.id === editId);
+    const deactivated = !!before?.is_active && editForm.is_active === false;
+    const moved = !!before && (editForm.role_id !== (before.role_id ?? null) || editForm.unit_id !== (before.unit_id ?? null));
+    setOpenTasks(null);
+    if (deactivated || moved) {
+      setUpdating(true);
+      // not knowing how many there are doesn't stop the change
+      const count = await employeeService.openTasks(editId).catch(() => 0);
+      setUpdating(false);
+      if (count > 0) {
+        const waiting: OpenTasks = { count, deactivated, name: `${before.first_name} ${before.last_name}` };
+        setOpenTasks(waiting);
+        showConfirmToast({
+          title: t("openTasks.title"),
+          message: openTasksText(waiting),
+          confirmText: t("openTasks.confirm"),
+          cancelText: tc("cancel"),
+          onConfirm: () => void saveUpdate(),
+        });
+        return;
+      }
+    }
+    await saveUpdate();
+  }
+
+  async function saveUpdate() {
     if (editId === null) return;
     setUpdating(true);
     setEditError(null);
@@ -330,6 +362,7 @@ export default function EmployeesPage() {
             onManagerChange={setManager}
             editingId={editId}
             showPassword={false}
+            notice={openTasks && <OpenTasksNotice tasks={openTasks} />}
             error={editError}
             submitting={updating}
             onSubmit={handleUpdate}
@@ -479,6 +512,7 @@ function EmployeeForm({
   onManagerChange,
   editingId,
   showPassword,
+  notice,
   error,
   submitting,
   onSubmit,
@@ -493,6 +527,7 @@ function EmployeeForm({
   onManagerChange: (m: PickedEmployee | null) => void;
   editingId?: number | null;
   showPassword: boolean;
+  notice?: React.ReactNode;
   error: string | null;
   submitting: boolean;
   onSubmit: () => void;
@@ -611,6 +646,7 @@ function EmployeeForm({
         </div>
       </div>
 
+      {notice}
       {error && <p className="text-sm text-red-500">{error}</p>}
 
       <div className="flex justify-end gap-2 pt-1">

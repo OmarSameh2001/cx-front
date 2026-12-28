@@ -8,10 +8,12 @@ import { useAuth } from "@/app/_providers/auth-provider";
 import { EmployeePicker, type PickedEmployee } from "@/components/employee-picker";
 import AnswerView from "@/components/form/answer/answer-view";
 import { AccountGate } from "@/components/workflow/tasks/account-gate";
+import { ProtectedRoute } from "@/components/protection/authentication";
 import { LoadingLabel } from "@/components/loading/loading-label";
 import { Deadline, useOutcomeLabel, usePerson, useRelative, useWhen } from "@/components/workflow/tasks/task-text";
 import { TaskHistoryPanel } from "@/components/workflow/tasks/task-history";
 import { TaskWhyPanel } from "@/components/workflow/tasks/task-why";
+import { CommentReaders } from "@/components/workflow/tasks/comment-readers";
 import type { TaskHistoryEntry, TaskRead } from "@/dto/workflow/task";
 import { HttpError } from "@/services/http";
 import { SubmissionService } from "@/services/submission/submission";
@@ -40,6 +42,7 @@ export default function TaskPage({ params }: { params: Promise<{ id: string }> }
   // another task or another signed-in person: a fresh screen, nothing carried over
   // loaded once the person is known, and again for another one
   return (
+    <ProtectedRoute>
     <AccountGate>
       {user ? (
         <TaskScreen key={`${user.id}:${id}`} id={Number(id)} />
@@ -49,6 +52,7 @@ export default function TaskPage({ params }: { params: Promise<{ id: string }> }
         </div>
       )}
     </AccountGate>
+    </ProtectedRoute>
   );
 }
 
@@ -440,10 +444,11 @@ function TaskScreen({ id }: { id: number }) {
                   value={comment}
                   disabled={busy != null}
                   aria-invalid={commentMissing}
-                  aria-describedby={commentMissing ? "task-comment-error" : undefined}
+                  aria-describedby={commentMissing ? "task-comment-error task-comment-readers" : "task-comment-readers"}
                   onChange={(e) => { setComment(e.target.value); if (e.target.value.trim()) setCommentMissing(false); }}
                   className="w-full resize-y rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground"
                 />
+                <CommentReaders task={task} id="task-comment-readers" />
                 {commentMissing && (
                   <p id="task-comment-error" role="alert" className="text-xs text-destructive">{t(returns ? "commentNeededReturn" : "commentNeeded")}</p>
                 )}

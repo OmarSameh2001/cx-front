@@ -8,7 +8,7 @@
 # that breaks the schema is asked for again; the right errors when the model
 # never gets it right (502) or no provider answers (503); bad requests (422);
 # who may call it (forms:create); and the other organisation can't read the
-# saved form.
+# saved form. And one person can't ask for more than so many a minute (429).
 #
 #   Starts its own API on $PORT (default 8021) and the stand-in AI on $APORT
 #   (default 9412), and stops both at the end.
@@ -77,7 +77,7 @@ MOCK_AI_PORT=$APORT node "$HERE/mock-ai-form.mjs" > "$TMP/mock.log" 2>&1 & MOCK_
 wait_for "$MOCK/health" 15
 (cd "$API_DIR" && AI_FORM_PROVIDERS=mock MOCK_KIND=openai_compatible MOCK_MODEL=mock-former \
   MOCK_BASE_URL="$MOCK/v1" MOCK_API_KEY=e2e MOCK_STRUCTURED_METHOD=json_mode AI_PROVIDER_MAX_RETRIES=0 \
-  AI_FORM_MAX_ATTEMPTS=3 LOGINS_PER_MINUTE_PER_IP=1000 \
+  AI_FORM_MAX_ATTEMPTS=3 LOGINS_PER_MINUTE_PER_IP=1000 AI_FORM_GENERATIONS_PER_MINUTE=6 \
   exec "$PY" scripts.py dev --port "$PORT" --no-reload > "$TMP/api.log" 2>&1) & API_PID=$!
 wait_for "$API/docs" 90
 
@@ -159,6 +159,16 @@ truthy "Number('$(calls)')-$BEFORE===3" "  after AI_FORM_MAX_ATTEMPTS (3) calls"
 echo "no provider answers"
 call a POST /ai/forms/generate "{\"prompt\":\"[down] A survey $S\"}"; expect 503 "the provider is down"
 truthy "d.error==='ai_unavailable' && d.detail.length>0" "  named ai_unavailable, with a message to show"
+
+# those six were all that one person may ask for in a minute here (5 by default).
+# A few more tries, as the first of the six may be more than a minute ago by now
+echo "too many in a minute"
+BEFORE=$(calls)
+for i in 1 2 3 4 5 6 7; do call a POST /ai/forms/generate "{\"prompt\":\"[down] One more $S\"}"; [ "$CODE" != 429 ] || break; done
+expect 429 "one person asks for another"
+truthy "d.error==='rate_limited' && d.detail.length>0" "  and is told to wait"
+AFTER=$(calls); call a POST /ai/forms/generate "{\"prompt\":\"[down] And another $S\"}"; expect 429 "the next one too"
+truthy "Number('$(calls)')===$AFTER" "  without asking the model"
 
 echo
 echo "$checks checks, $fails failed"

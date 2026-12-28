@@ -194,7 +194,9 @@
     "clearTitle": "Remove the Slack webhook?",
     "clearBody": "Alerts will no longer be posted to Slack.",
     "cleared": "Slack webhook removed.",
-    "clearFailed": "Couldn't remove the Slack webhook."
+    "clearFailed": "Couldn't remove the Slack webhook.",
+    "channelOff": "This server doesn't send on the Slack channel yet, so workflow messages don't arrive in Slack, even when the test message does. The platform's administrator has to turn the channel on.",
+    "testOkOff": "The test message arrived, but real messages won't: this server doesn't send on the Slack channel yet."
   },
   "teams": {
     "title": "Teams messages",
@@ -216,7 +218,9 @@
     "clearTitle": "Remove the Teams webhook?",
     "clearBody": "Messages will no longer be posted to Teams.",
     "cleared": "Teams webhook removed.",
-    "clearFailed": "Couldn't remove the Teams webhook."
+    "clearFailed": "Couldn't remove the Teams webhook.",
+    "channelOff": "This server doesn't send on the Teams channel yet, so workflow messages don't arrive in Teams, even when the test message does. The platform's administrator has to turn the channel on.",
+    "testOkOff": "The test message arrived, but real messages won't: this server doesn't send on the Teams channel yet."
   },
   "retention": {
     "title": "Data retention",
@@ -359,47 +363,45 @@
     "edit": "Edit {name}",
     "delete": "Delete {name}"
   },
-  "workerHealth": {
-    "title": "Background worker",
-    "hint": "How the jobs behind reminders, escalations and deliveries are doing, across all organisations. Only platform administrators see this.",
-    "refresh": "Refresh",
-    "refreshing": "Refreshing...",
-    "loading": "Loading...",
-    "loadFailed": "Couldn't read the worker's health.",
-    "okTitle": "The worker is fine",
-    "okBody": "Jobs are being picked up and the deadline job is running on time.",
-    "lateTitle": "The deadline job is late",
-    "lateBody": "Reminders and escalations are not being sent, so approvals and tasks past their deadline go unnoticed. Check that the worker is running.",
-    "lastRun": "Deadline job last finished",
-    "lastRunUnknown": "Not known yet",
-    "lastRunAgo": "{time} ago",
-    "justNow": "just now",
-    "checkedAt": "Checked",
-    "runner": "Runs jobs",
-    "runnerKind": {
-      "inline": "inside the API (no separate worker)",
-      "celery": "in a separate worker"
-    },
-    "queues": "Queues",
-    "queueName": {
-      "events": "Events",
-      "workflow_steps": "Workflow steps",
-      "deadlines": "Deadlines",
-      "deliveries": "Deliveries"
-    },
-    "columns": {
-      "queue": "Queue",
-      "depth": "Waiting",
-      "oldest": "Oldest has waited"
-    },
-    "empty": "nothing waiting",
-    "failed": "Failed jobs in the last 24 hours",
-    "failedNone": "none",
-    "duration": {
-      "seconds": "{count, plural, one {# second} other {# seconds}}",
-      "minutes": "{count, plural, one {# minute} other {# minutes}}",
-      "hours": "{count, plural, one {# hour} other {# hours}}",
-      "days": "{count, plural, one {# day} other {# days}}"
-    }
+  "calendar": {
+    "title": "Working days and holidays",
+    "hint": "Deadlines in working hours and leave requests count with this calendar: a day that isn't a working day isn't counted.",
+    "loadFailed": "Couldn't load the calendar.",
+    "isDefault": "Nothing is saved yet: these are the defaults, with no holidays. Until you add them, holidays count as working days.",
+    "timezone": "Timezone",
+    "timezoneSearch": "Search, for example Cairo",
+    "timezoneNone": "No timezone matches.",
+    "weekend": "Weekend",
+    "weekendHint": "The days nobody works. At least one day must stay a working day.",
+    "hours": "Working hours",
+    "from": "From",
+    "to": "To",
+    "hoursOrder": "The working day must end after it starts.",
+    "hoursMissing": "Enter when the working day starts and ends.",
+    "weekendAll": "At least one day must stay a working day.",
+    "holidays": "Holidays",
+    "holidaysHint": "One entry per day. A holiday that lasts several days can be added at once.",
+    "firstDay": "Day",
+    "lastDay": "Last day (if several)",
+    "holidayName": "Name (optional)",
+    "holidayNamePlaceholder": "For example: Eid al-Fitr",
+    "addHoliday": "Add",
+    "pickDay": "Choose the day.",
+    "rangeOrder": "The last day is before the first.",
+    "already": "Already in the list.",
+    "tooMany": "A calendar holds {max} holidays at most. Remove past ones first.",
+    "added": "{count, plural, one {# day added} other {# days added}}. Save to keep it.",
+    "noneUpcoming": "No holidays are coming up.",
+    "past": "{count, plural, one {# past holiday} other {# past holidays}}",
+    "nameOf": "Name of the holiday on {date}",
+    "removeDay": "Remove {date}",
+    "unsaved": "Not saved yet",
+    "undo": "Undo changes",
+    "saved": "The calendar was saved.",
+    "saveFailed": "Couldn't save the calendar.",
+    "conflictTitle": "Someone else changed the calendar while you were editing",
+    "conflictBody": "Nothing was saved, so their holidays aren't lost. Put your changes together with theirs, look at the result, then save again.",
+    "merge": "Put mine together with theirs",
+    "takeTheirs": "Drop mine and load theirs"
   }
 }

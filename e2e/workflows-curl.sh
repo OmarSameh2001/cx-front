@@ -120,6 +120,12 @@ delete = text(
 with system_session() as db:
     # their versions cascade
     gone = db.execute(delete, {"ids": ids, "names": list(_e2e_isolation_names(tag).values())}).rowcount
+    # nothing else would take their events, and the relay would go on looking at them
+    db.execute(text(
+        "DELETE FROM event_outbox WHERE organisation_id IN :ids "
+        "AND organisation_id IN (SELECT id FROM organisations WHERE name IN :names)"
+    ).bindparams(bindparam("ids", expanding=True), bindparam("names", expanding=True)),
+        {"ids": ids, "names": list(_e2e_isolation_names(tag).values())})
     db.commit()
 print(f"removed {gone} workflow(s)")
 PYEOF
@@ -386,7 +392,7 @@ ROUTES=(
   "GET|/workflows/$WF/versions|"
   "GET|/workflows/$WF/versions/1|"
 )
-COLLECTION=("GET|/workflows|" "GET|/workflows/node-types|" "POST|/workflows|{\"name\":\"no\"}")
+COLLECTION=("GET|/workflows|" "GET|/workflows/node-types|" "GET|/workflows/affected-by-form/$FORM|" "POST|/workflows|{\"name\":\"no\"}")
 refuse() { # refuse "WHO|JAR|STATUS|METHOD|PATH|JSON"
   local who jar status method path body; IFS='|' read -r who jar status method path body <<< "$1"
   call "$jar" "$method" "$path" "$body" -H "If-Match: $ETAG"; expect "$status" "$who: $method $path"
@@ -413,6 +419,28 @@ MISSING="[['form',$FORM],['role',$ROLE],['unit',$A_UNIT],['employee',$EMP],['wor
 call B POST "/workflows/$CROSS/check"; expect 200 "B checks it"; truthy "(x=>$MISSING)(d.issues)" "  each of A's is reported as missing"
 call B POST "/workflows/$CROSS/publish" "" -H "If-Match: $CROSS_ETAG"; refused 422 workflows.not_publishable "B publishes it"
 truthy "(x=>$MISSING)(d.detail)" "  for the same reasons"
+
+call B GET "/workflows/affected-by-form/$FORM"; refused 404 forms.not_found "B asks what A's form breaks"; THEIRS="$BODY"
+call B GET /workflows/affected-by-form/999999999; same "$THEIRS" "$BODY" "  as for a form nobody has"
+
+echo "steps nothing runs yet"
+# everything in it is A's own and filled in: only that it can't run is wrong
+LATER_STEPS="$(node -e '
+const [form, employee, workflow] = process.argv.slice(1).map(Number);
+const node = (id, type, config) => ({ id, type, name: id, config });
+const nodes = [node("t", "trigger", { form_id: form }), node("fill", "form", { form_id: form, assignee: { kind: "employee", employee_id: employee } }),
+  node("pause", "wait", { duration: { amount: 1, unit: "days" } }), node("other", "sub_workflow", { workflow_id: workflow }), node("e", "end", {})];
+const edges = nodes.slice(1).map((n, i) => ({ id: "e" + i, source: nodes[i].id, target: n.id }));
+console.log(JSON.stringify({ schema: "workflow/1.0", nodes, edges }));
+' "$FORM" "$EMP" "$WF")"
+call A POST /workflows "{\"name\":\"Later $SECRET\",\"document\":$LATER_STEPS}"; expect 201 "A saves a draft with a form, a wait and another workflow as steps"
+LATER_WF=$(get d.id); LATER_ETAG=$(get d.draft_etag)
+THREE="x.length===3&&['fill','pause','other'].every(n=>x.some(i=>i.code==='workflow_checks.step_not_supported'&&i.node_id===n&&i.message))"
+call A POST "/workflows/$LATER_WF/check"; truthy "(x=>$THREE)(d.issues)" "  the check says of each that it can't run yet, and nothing else"
+call A POST "/workflows/$LATER_WF/publish" "" -H "If-Match: $LATER_ETAG"; refused 422 workflows.not_publishable "A publishes it"
+truthy "(x=>$THREE)(d.detail)" "  for the same reasons"
+call A POST "/workflows/$LATER_WF/publish" "" -H "If-Match: $LATER_ETAG" -H 'Accept-Language: ar'; truthy "(x=>$THREE)(d.detail)&&d.detail.every(i=>$ARABIC.test(i.message))" "  in Arabic too"
+call A GET "/workflows/$LATER_WF"; truthy "d.status==='draft'&&d.version===null" "  and it stays a draft"
 
 call A GET "/workflows/$WF"; expect 200 "A afterwards"
 truthy "d.draft_etag==='$ETAG'&&d.status==='live'&&d.version===2" "  unchanged, still live with version 2"

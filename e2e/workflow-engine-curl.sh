@@ -5,8 +5,8 @@
 #
 # Two organisations. In A, an employee sends a response that two live
 # workflows wait for: one goes through a condition, sets the review status,
-# tells the employee and ends; the other meets a step nothing runs yet, and
-# fails with its reason. Both run once: not again with another tick, nor when
+# tells the employee and ends; the other asks the manager of someone who has
+# none, and fails with its reason. Both run once: not again with another tick, nor when
 # the response is graded, which both wait for too. What happened is read from
 # the review status, the bell and the audit log. B has a live workflow of its
 # own that A's response doesn't start, and sees nothing of A's. The database
@@ -123,6 +123,12 @@ delete = text(
 with system_session() as db:
     # their versions and instances cascade
     gone = db.execute(delete, {"ids": ids, "names": list(_e2e_isolation_names(tag).values())}).rowcount
+    # nothing else would take their events, and the relay would go on looking at them
+    db.execute(text(
+        "DELETE FROM event_outbox WHERE organisation_id IN :ids "
+        "AND organisation_id IN (SELECT id FROM organisations WHERE name IN :names)"
+    ).bindparams(bindparam("ids", expanding=True), bindparam("names", expanding=True)),
+        {"ids": ids, "names": list(_e2e_isolation_names(tag).values())})
     db.commit()
 print(f"removed {gone} workflow(s)")
 PYEOF
@@ -316,16 +322,18 @@ const links = [["t", "next", "c"], ["c", "long", "act"], ["c", "default", "no"],
 console.log(JSON.stringify({ schema: "workflow/1.0", nodes, edges: links.map(([source, port, target], i) => ({ id: "e" + i, source, port, target })) }));
 ' "$1" "$S"
 }
-# stuck_doc FORM: a wait, which nothing runs before M4
+# stuck_doc FORM: an approval by the sender's manager, and the sender has none. It can
+# be published, as the next sender may have one
 stuck_doc() {
   node -e '
 const [form] = process.argv.slice(1);
 const nodes = [
   { id: "t", type: "trigger", config: { form_id: +form, events: ["submission.submitted", "submission.graded"] } },
-  { id: "todo", type: "wait", config: { duration: { amount: 1, unit: "days" } } },
+  { id: "todo", type: "approval", config: { approvers: [{ kind: "manager" }] } },
   { id: "e", type: "end" },
 ];
-const edges = [{ id: "e0", source: "t", target: "todo" }, { id: "e1", source: "todo", target: "e" }];
+const edges = [{ id: "e0", source: "t", target: "todo" }, { id: "e1", source: "todo", port: "approved", target: "e" },
+  { id: "e2", source: "todo", port: "rejected", target: "e" }];
 console.log(JSON.stringify({ schema: "workflow/1.0", nodes, edges }));
 ' "$1"
 }
@@ -373,9 +381,9 @@ truthy "!JSON.stringify(d).includes('$SECRET')" "  without the answer"
 call A GET "/audit/records/submission/$SUB?limit=50"; expect 200 "A reads the response's history"
 truthy "(r=>r.length===1&&r[0].actor_id===null&&r[0].data.workflow_instance_id===$RUN)(d.items.filter(i=>i.action==='submission.review_changed'))" "  its review was changed once, by that run"
 
-echo "the step nothing runs yet"
+echo "the step that finds nobody to ask"
 call A GET "/audit/records/workflow_instance/$STUCK_RUN"; expect 200 "A reads the failed run's history"
-truthy "(f=>f.data.error==='node_not_supported'&&f.data.node==='todo'&&f.data.node_type==='wait'&&f.severity==='warning')(d.items.find(i=>i.action==='workflow.instance_failed'))" "  it names the reason and the step"
+truthy "(f=>f.data.error==='no_approver'&&f.data.node==='todo'&&f.data.node_type==='approval'&&f.data.missing.length===1&&f.data.missing[0].reason==='no_manager'&&f.severity==='warning')(d.items.find(i=>i.action==='workflow.instance_failed'))" "  it names the reason, the step and why nobody was found"
 truthy "d.items.length===2" "  and it was not tried again"
 
 # --- and never again -----------------------------------------------------------------------

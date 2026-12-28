@@ -578,7 +578,15 @@ test("two tabs: the one that saves second is told, and loads the newest", async 
   // what was kept is the first tab's
   expect((await ok(await world.admin.api.get(`/dashboards/${conflict.id}`))).name).toBe(`First tab ${world.run}`);
 
-  await alert.getByRole("button", { name: V.dashboard.reload, exact: true }).click();
+  // loading the newest drops the edits, so it asks first: keeping them changes nothing
+  const reload = alert.getByRole("button", { name: V.dashboard.reload, exact: true });
+  const asks = two.getByRole("alertdialog", { name: V.dashboard.discardTitle });
+  await reload.click();
+  await asks.getByRole("button", { name: V.dashboard.keep, exact: true }).click();
+  await expect(asks).toHaveCount(0);
+  await expect(two.getByRole("heading", { name: `Second tab ${world.run}`, level: 1 })).toBeVisible();
+  await reload.click();
+  await asks.getByRole("button", { name: V.dashboard.discard, exact: true }).click();
   await expect(two.getByRole("heading", { name: `First tab ${world.run}`, level: 1 })).toBeVisible();
   await expect(editButton(two)).toBeVisible();
   expect((await ok(await world.admin.api.get(`/dashboards/${conflict.id}`))).name).not.toBe(`Second tab ${world.run}`);

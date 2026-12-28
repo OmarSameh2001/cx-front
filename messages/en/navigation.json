@@ -19,5 +19,6 @@
   "loggingOut": "Logging out...",
   "login": "Login",
   "register": "Register",
-  "examInProgress": "You cannot leave the exam while it is in progress."
+  "examInProgress": "You cannot leave the exam while it is in progress.",
+  "health": "System health"
 }

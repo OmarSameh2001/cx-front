@@ -12,7 +12,8 @@
 #   who is asked any one of several, a role taken or not, in turn, all, a majority,
 #                a task that isn't an approval
 #   the head     none, deactivated, the requester, already asked, has voted, has a
-#                turn coming; nobody to tell; an anonymous form
+#                turn coming; then the head of the unit above, one or two up, and
+#                whoever has it when there is none; nobody to tell; an anonymous form
 #   nothing more once it is decided, stopped, failed, returned, deleted, anonymised
 #   an admin     gives the task to someone, before the deadline and after it
 #   messages     no channels, no phone number, no webhook, nobody left, told once,
@@ -153,7 +154,7 @@ const main = {
   HeadNext: asks([boss, E(ids.head)], late(take()), IN_TURN),
   All: asks([boss, second, third], late(tell(HEAD)), { mode: "all" }),
   Majority: asks([boss, second, third], late(tell(HEAD)), { mode: "majority" }),
-  // a task isn't an approval: its sender may be the one who does it
+  // a task isn't an approval, and still nobody is given one about their own request
   Task: (name) => document(ids.leave,
     [node("ask", "task", { assignees: [boss], deadline: late(take(headOf(ids.of_sender))), channels: ["in_app"] }, `${name} step`)],
     [["t", "next", "ask"], ["ask", "next", "ok"]]),
@@ -161,6 +162,14 @@ const main = {
   HeadGone: asks([boss], late(take(headOf(ids.of_off)))),
   HeadAsks: asks([boss], late(take(headOf(ids.of_sender)))),
   HeadHasIt: asks([boss], late(take(headOf(ids.of_boss)))),
+  // these units have others above them
+  UpTwo: asks([boss], late(take(headOf(ids.of_low)))),
+  UpSender: asks([boss], late(take(headOf(ids.of_low_sender)))),
+  UpAsked: asks([boss], late(take(headOf(ids.of_low_boss)))),
+  UpTask: (name) => document(ids.leave,
+    [node("ask", "task", { assignees: [boss], deadline: late(take(headOf(ids.of_low_sender))), channels: ["in_app"] }, `${name} step`)],
+    [["t", "next", "ask"], ["ask", "next", "ok"]]),
+  UpNowhere: asks([boss], late(take(headOf(ids.of_stuck)))),
   NobodyToTell: asks([boss], late(tell(headOf(ids.of_nobody), headOf(ids.of_off)))),
   Decided: asks([boss, second], late(take())),
   Stopped: asks([boss], late(take())),
@@ -236,11 +245,20 @@ for name in head second third off hr1 hr2 gone sender mate bsender; do
 done
 HEAD=$(cat "$TMP/id.head"); SECOND=$(cat "$TMP/id.second"); THIRD=$(cat "$TMP/id.third")
 call A PATCH "/units/$A_UNIT" "{\"head_employee_id\":$HEAD}"; need 200 "the head of A's unit"
-unit() { # unit NAME [HEAD]: one more unit of A's
-  call A POST /units "{\"name\":\"$1 $S\",\"organisation_id\":$A_ORG${2:+,\"head_employee_id\":$2}}"; need 201 "the unit $1"; get d.id > "$TMP/id.$1"
+unit() { # unit NAME [HEAD] [PARENT]: one more unit of A's, under no other unless PARENT is named
+  local more=""
+  [ -z "${2:-}" ] || more+=",\"head_employee_id\":$2"
+  [ -z "${3:-}" ] || more+=",\"parent_unit_id\":$(cat "$TMP/id.$3")"
+  call A POST /units "{\"name\":\"$1 $S\",\"organisation_id\":$A_ORG$more}"; need 201 "the unit $1"; get d.id > "$TMP/id.$1"
 }
+# with nothing above them, so that nobody else can take what their heads can't
 together "unit of_nobody" "unit of_off $(cat "$TMP/id.off")" "unit of_sender $(cat "$TMP/id.sender")" "unit of_boss $BOSS"
-for name in of_nobody of_off of_sender of_boss; do PEOPLE="$PEOPLE,\"$name\":$(cat "$TMP/id.$name")"; done
+# and with somebody above: top's head is the third, mid under it has none, low
+# under that a deactivated one
+unit of_top "$THIRD"; unit of_mid "" of_top
+together "unit of_low $(cat "$TMP/id.off") of_mid" "unit of_low_sender $(cat "$TMP/id.sender") of_top" "unit of_low_boss $BOSS of_top" \
+  "unit of_stuck $(cat "$TMP/id.off") of_boss"
+for name in of_nobody of_off of_sender of_boss of_low of_low_sender of_low_boss of_stuck; do PEOPLE="$PEOPLE,\"$name\":$(cat "$TMP/id.$name")"; done
 call A PATCH "/employees/$(cat "$TMP/id.off")" '{"is_active":false}'; need 200 "one of the heads is deactivated"
 call second PUT /auth/me/preferences '{"locale":"ar"}'; need 200 "one of those asked reads Arabic"
 FLOW="flowa$S"
@@ -256,7 +274,7 @@ publish_all() { # publish_all JAR NAME...
   local jar="$1" name; shift
   for name in "$@"; do publish "$jar" "$name" "$(cat "$TMP/doc.$name")"; done
 }
-together "publish_all A ${MAIN[*]:0:8}" "publish_all A ${MAIN[*]:8:8}" "publish_all A ${MAIN[*]:16:7}" "publish_all A ${MAIN[*]:23} Pool Hidden" \
+together "publish_all A ${MAIN[*]:0:9}" "publish_all A ${MAIN[*]:9:9}" "publish_all A ${MAIN[*]:18:9}" "publish_all A ${MAIN[*]:27} Pool Hidden" \
   "publish_all B Theirs"
 call A PATCH "/forms/${F[hidden.form]}" '{"settings":{"anonymous":true}}'; need 200 "the form is anonymous from now on"
 
@@ -518,7 +536,7 @@ for (const name of ["All", "Majority"])
   is(`${name}: the head is told, and those who haven't voted keep their tasks`, run(name), (r) => once(r) && r.n.task_reassigned === 0 && to(r.told.escalated) === who(head)
     && r.told.escalated[0].link === null && r.told.overdue.length === 0 && r.breaches[0].task_ids.length === 2 && r.tasks[0].outcome === "approved" && !r.tasks[0].overdue
     && open(r).map((t) => t.assignee).join() === `${second},${third}` && open(r).every((t) => t.overdue && !t.timer) && r.entry.deadline_passed.escalation === "notify");
-is("a task may go to the head who sent the request: it approves nothing", run("Task"), (r) => taken(r, sender));
+is("a task about their own request doesn't come to the head either: it stays", run("Task"), (r) => stays(r, boss, "own_request"));
 is("past the reminder and the deadline: no late reminder", ["NoHead", "HeadVoted", "Task", "Given", "Silent", "Phones"].map(run), (l) => l.every((r) => once(r) && r.n.deadline_reminded === 0 && r.told.reminder.length === 0 && !r.tasks[0].reminded));
 
 is("the unit has no head: those asked are told, and the log has why", run("NoHead"), (r) => stays(r, boss, "no_head"));
@@ -526,6 +544,12 @@ is("the head is deactivated", run("HeadGone"), (r) => stays(r, boss, "inactive")
 is("the head is who asks", run("HeadAsks"), (r) => stays(r, boss, "own_request"));
 is("the head has it already", run("HeadHasIt"), (r) => stays(r, boss, "already_asked"));
 is("the head has a turn after this one", run("HeadNext"), (r) => stays(r, boss, "already_asked") && r.tasks[1].status === "pending" && r.tasks[1].assignee === head);
+is("the head is deactivated, the unit above has none: the one above that has the task", run("UpTwo"), (r) => taken(r, third) && r.entry.task_reassigned.from_employee === boss);
+is("the head is who asks: the one above has it", run("UpSender"), (r) => taken(r, third));
+is("  the same for a task", run("UpTask"), (r) => taken(r, third) && r.tasks[0].kind === "task");
+is("the head has it already: the one above gets it", run("UpAsked"), (r) => taken(r, third));
+is("  who alone is told, and the two passed over aren't", ["UpTwo", "UpSender", "UpAsked", "UpTask"].map(run), (l) => l.every((r) => Object.values(r.told).flat().every((m) => [boss, third].includes(m.to)) && r.told.overdue.length === 0));
+is("the head is deactivated, and the only one above has it already: it stays, and the log has the first reason", run("UpNowhere"), (r) => stays(r, boss, "inactive"));
 is("nobody of those to tell is found", run("NobodyToTell"), (r) => stays(r, boss, "nobody_found", "notify"));
 for (const name of ["q1", "q2"]) is(`an anonymous request, sent by ${name === "q1" ? "an employee" : "the head"}: it stays where it is`, on(name), (r) => stays(r, boss, "anonymous_response"));
 is("  and nothing tells the two apart", [on("q1"), on("q2")], ([a, b]) => alike(a) === alike(b));
@@ -597,7 +621,10 @@ together "decide second $(task_of "$M/Any" 1) approved any-2; refused 409 workfl
   "decide hr2 $(task_of "$M/RoleFree") approved free-2; refused 404 workflow_tasks.not_found 'someone with the role approves what is the head'\''s now'" \
   "call hr2 POST /workflow-tasks/$(task_of "$M/RoleFree")/claim; refused 404 workflow_tasks.not_found 'or takes it'"
 decide head "$(task_of "$M/HeadVoted")" approved voted-1; expect 200 "the head approves the first turn, taken over"
-decide sender "$(task_of "$M/Task")" "done" task-1; expect 200 "the head of the named unit marks the task as done"
+decide sender "$(task_of "$M/Task")" "done" task-0; refused 404 workflow_tasks.not_found "the sender, who is a head, marks the task about their own request as done"
+decide boss "$(task_of "$M/Task")" "done" task-1; expect 200 "whoever has it still can"
+decide third "$(task_of "$M/UpTwo")" approved up-1; expect 200 "the head two units up approves"
+decide boss "$(task_of "$M/UpTwo")" approved up-2; refused 404 workflow_tasks.not_found "  and the one who had it can't"
 decide second "$(task_of "$M/Majority" 1)" approved majority-2; expect 200 "a late vote still counts"
 call A POST "/workflow-tasks/$(task_of "$M/Given")/reassign" "{\"employee_id\":$SECOND}"; expect 200 "an admin takes a late task from the head again"
 call sender POST "/workflow-tasks/$(js "d['$M/Returned'].tasks.find(t=>t.kind==='revision').id" < "$TMP/state.json")/resubmit" \
@@ -606,7 +633,7 @@ expect 200 "the returned request is sent again"
 for i in 1 2 3; do
   tick 1 workflows.run workflows.deadlines
   state "$M"
-  [ "$(get "['Returned','HeadVoted','Task','Majority'].every(n=>d['$M/'+n].status!=='running')")" = true ] && break
+  [ "$(get "['Returned','HeadVoted','Task','Majority','UpTwo'].every(n=>d['$M/'+n].status!=='running')")" = true ] && break
   sleep 2
 done
 together "due_right '$CLOSED' $M/Returned ask 480 240 'the new round of the returned one has a time of its own'" \

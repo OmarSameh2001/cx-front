@@ -35,6 +35,12 @@ export class EmployeeService extends HttpService {
     return this.patch<EmployeeRead>(`/employees/${id}`, payload);
   }
 
+  // unfinished workflow tasks that only they can do. Asked on the way to a
+  // save, which a slow answer must not hold up for long
+  async openTasks(id: number) {
+    return (await this.get<{ count: number }>(`/employees/${id}/open-tasks`, { signal: AbortSignal.timeout(6_000) })).count;
+  }
+
   async remove(id: number) {
     return this.delete<void>(`/employees/${id}`);
   }

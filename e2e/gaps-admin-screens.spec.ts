@@ -55,12 +55,19 @@ test.afterAll(async () => {
   if (fx) removeIsolationFixture(TAG);
 });
 
+// The app keeps 5 sessions per person, and the oldest ends at the sixth sign-in.
+// Every test signs in again (its token must cover what the last one made), so
+// the earlier sessions are ended first, the API client's too, which then
+// signs in again: this test's own API session is never the oldest one left.
 async function signIn(page: Page) {
+  await A.post("/auth/logout-all").catch(() => undefined);
+  await A.dispose();
   await page.goto("/login");
   await page.getByLabel("Email address").fill(fx.A.email);
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Login" }).click();
   await page.waitForURL((url) => url.pathname === "/");
+  A = await signedIn(fx.A.email);
 }
 
 /** A dialog of the page's own Modal (a fixed overlay with a heading). */
@@ -255,7 +262,9 @@ test.describe("organisation panels", () => {
       route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true }) })
     );
     await panel.getByRole("button", { name: S.test }).click();
-    await expect(page.getByText(S.testOk)).toBeVisible();
+    // with the channel off on this server a good test says that real messages won't arrive (E10)
+    await expect(page.getByText(stored.channel_on ? S.testOk : S.testOkOff, { exact: true })).toBeVisible();
+    await expect(panel.getByText(S.channelOff)).toHaveCount(stored.channel_on ? 0 : 1);
 
     await panel.getByRole("button", { name: enCommon.remove }).click();
     await confirm(page, S.clearTitle);

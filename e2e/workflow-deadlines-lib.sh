@@ -295,7 +295,7 @@ from sqlalchemy import bindparam, text
 from db import system_session
 
 TEMPLATES = ("approval", "approval_due", "reminder", "overdue", "escalated", "escalated_to_you", "approved", "rejected",
-             "task", "task_due", "returned")
+             "rejected_because", "task", "task_due", "returned")
 ACTIONS = ("instance_started", "deadline_reminded", "deadline_passed", "task_reassigned", "task_decided", "instance_finished", "instance_failed")
 READ = text("""
 select i.submission_id as sub, json_build_object(

@@ -58,8 +58,6 @@
     "title": "Add a step",
     "hint": "Click a step to add it, or drag it onto the canvas.",
     "add": "Add: {type}",
-    "addNotRunnable": "Add: {type} (can't run yet)",
-    "notRunnable": "This kind of step can't run yet.",
     "full": "A workflow has {max} steps at most.",
     "secondTrigger": "A workflow has one trigger only."
   },
@@ -99,7 +97,7 @@
     "noLimit": "No limit",
     "delete": "Delete the connection"
   },
-  "notRunnable": "This step can't run yet. A workflow that reaches it stops here.",
+  "notRunnable": "This kind of step can't run yet. Take it out to be able to publish.",
   "empty": "Nothing here yet. Start with a trigger, then add the steps that follow and connect them.",
   "emptyReadOnly": "This workflow has no steps yet.",
   "summary": {

@@ -16,7 +16,7 @@
 #                asks the manager only, one more asks HR too, and so do dates the
 #                wrong way round; approved, rejected with a comment and never
 #                without, the review status, the outcome, a reminder, then the
-#                head of the unit
+#                head of the unit. Only the sender is told why it was rejected
 #   low score    one task, with a deadline, for the manager of who is rated; none
 #                for a high score, about nobody or before it is graded; no second
 #                one when it is graded again. Late, it stays with that manager and
@@ -466,18 +466,26 @@ decide hr1 "$H4" approved r4-hr; expect 200 "HR approves the other"
 settle "$R1" "$R2" "$R3" "$R4"
 holds "$R2" "r.status==='completed'&&r.outcome==='rejected'" "the first ended rejected"
 holds "$R4" "r.status==='completed'&&r.outcome==='approved'" "the second approved"
-for one in "$R1 r1 approved" "$R2 r2 rejected" "$R3 r3 rejected" "$R4 r4 approved"; do
-  read -r sub name outcome <<< "$one"
-  holds "$sub" "r.told.$outcome.length===1&&r.told.$outcome[0].to===$SENDER&&r.told.$outcome[0].link==='/submissions/mine'&&r.told.approved.length+r.told.rejected.length===1" "$name: its sender is told once that it is $outcome"
+for one in "$R1 r1 approved" "$R2 r2 rejected_because" "$R3 r3 rejected_because" "$R4 r4 approved"; do
+  read -r sub name template <<< "$one"
+  holds "$sub" "r.told.$template.length===1&&r.told.$template[0].to===$SENDER&&r.told.$template[0].link==='/submissions/mine'&&r.told.approved.length+r.told.rejected.length+r.told.rejected_because.length===1" "$name: its sender is told once that it is ${template%_because}"
+done
+for sub in "$R2" "$R3"; do
+  holds "$sub" "r.told.rejected_because[0].params.reason==='$COMMENT'&&!JSON.stringify([r.log,r.breaches,{...r.told,rejected_because:[]},{...r.sent,rejected_because:[]}]).includes('$COMMENT')" "  with what the approver wrote, which is in no other message and not in the log"
+  holds "$sub" "(r.sent.rejected_because||[]).every(m=>m.to===$SENDER)" "  nor sent to anybody else"
 done
 for one in "$R1 r1 approved" "$R2 r2 rejected" "$R3 r3 rejected" "$R4 r4 approved"; do
   read -r sub name outcome <<< "$one"
   call A GET "/submissions/$sub"; truthy "d.review.status==='$outcome'&&d.review.reason===null&&!JSON.stringify(d).includes('$COMMENT')" "$name: its review is $outcome, and says nothing of what an approver wrote"
+  call sender GET "/submissions/$sub"; truthy "d.decision.status==='$outcome'&&d.decision.reason===$([ $outcome = rejected ] && echo "'$COMMENT'" || echo null)&&d.decision.decided_at" "  its sender reads that on it$([ $outcome = rejected ] && echo ", and why")"
 done
-call hr1 GET "/workflow-tasks/$H2"; truthy "d.why.conditions.length===1&&d.comment==='$COMMENT'" "HR still reads its own comment, and which way the request came"
+call hr1 GET "/workflow-tasks/$H2"; truthy "d.outcome==='rejected'&&d.comment==='$COMMENT'&&d.request===null&&d.why.conditions.length===0&&!JSON.stringify(d).includes('$SECRET')" "HR still reads what it decided and wrote, but now that it is over neither the answers nor which way the request came"
+call hr1 GET "/workflow-tasks/$H2/history"; truthy "d.length===2&&d.filter(t=>t.comment!==null).length===1" "  in the history too"
+call boss GET "/workflow-tasks/$T2/history"; truthy "d.length===2&&d.every(t=>t.comment===null)&&!JSON.stringify(d).includes('$COMMENT')" "the manager, who approved it, doesn't read what HR wrote"
 call reader GET "/workflow-tasks/$H2"; truthy "d.id===$H2&&d.why.conditions.length===0&&d.request===null&&d.comment===null" "with workflows:read alone, the task says neither, nor the answers"
 call sender GET "/notifications?limit=100&locale=en"
-truthy "d.items.some(n=>n.title==='Approved: Leave $S'&&n.link==='/submissions/mine')&&d.items.some(n=>n.title==='Not approved: Leave $S')&&!/$COMMENT|$SECRET/.test(JSON.stringify(d))" "the sender reads both in the bell, without the comment"
+truthy "d.items.some(n=>n.title==='Approved: Leave $S'&&n.link==='/submissions/mine'&&!n.body.includes('$COMMENT'))&&(l=>l.length>=2&&l.every(n=>n.body.includes('$COMMENT')))(d.items.filter(n=>n.title==='Not approved: Leave $S'))&&!JSON.stringify(d).includes('$SECRET')" "the sender reads both in the bell, the rejected ones with the reason"
+for who in boss hr1 A; do call $who GET "/notifications?limit=100&locale=en"; truthy "!JSON.stringify(d).includes('$COMMENT')" "  and nobody else does: $who"; done
 
 # --- a low score -------------------------------------------------------------------------------
 
@@ -504,6 +512,7 @@ together "not_theirs boss '$FT' 'the manager of who rated can'\''t open it'" "no
   "not_theirs sender '$FT' 'nor who rated'" "not_theirs chief '$FT' 'nor the manager'\''s own manager'"
 call lead GET "/workflow-tasks?limit=200"; truthy "d.items.some(t=>t.id===$FT&&t.kind==='task'&&t.due_at)" "it is in the manager's inbox, with the deadline"
 call lead GET "/workflow-tasks/$FT"; truthy "d.can_decide&&d.instructions&&d.why.of==='subject'" "  and says what to do"
+call A POST "/workflow-tasks/$FT/reassign" "{\"employee_id\":$WORKER}"; refused 422 workflow_tasks.assignee_is_subject "an admin can't give it to who is rated either"
 decide boss "$FT" "done" low-boss; refused 404 workflow_tasks.not_found "nobody else can mark it as done"
 decide lead "$FT" "done" low-lead; expect 200 "the manager does"
 settle "$LOW"
@@ -668,8 +677,12 @@ try {
   say(apart(phone, (m) => m.text, (m) => x.phonesOfA.includes(digits(m)), (m) => x.phonesOfB.includes(digits(m))), "the phones: the same, and no other number", phone);
   say(apart(mail, (m) => m.text, (m) => x.mailOfA.includes(m.address), (m) => x.mailOfB.includes(m.address)), "the emails: the same, and no other address", mail);
   const everything = [...slack.map((p) => p.text), ...teams.map((p) => JSON.stringify(p)), ...phone.map((m) => m.text), ...mail.map((m) => m.subject + m.text)];
-  say(!everything.some((text) => x.secrets.some((word) => text.includes(word))), "no answer, comment, or name or address of a person is in any of them",
+  say(!everything.some((text) => x.secrets.some((word) => text.includes(word))), "no answer, or name or address of a person is in any of them",
     everything.filter((text) => x.secrets.some((word) => text.includes(word))));
+  // what an approver wrote: in the emails that tell the sender why, and in nothing else
+  const why = mail.filter((m) => m.text.includes(x.comment));
+  say(why.length === x.whyMails && why.every((m) => m.address === x.sender.email && m.subject === `لم تتم الموافقة: ${x.leave}`), "what an approver wrote is only in the emails that tell the sender why it was rejected", { why, whyMails: x.whyMails });
+  say(everything.filter((text) => text.includes(x.comment)).length === why.length, "  not on Slack or Teams, nor in a message to a phone", everything.filter((text) => text.includes(x.comment)));
 } catch (thrown) { say(false, "the messages were read", { error: thrown.stack }); }
 JSEOF
 posts() { grep -c "^HELD $1 [0-9]* workflow.approval_due slack" "$TMP/api.log"; }   # posts ORGANISATION: how often its channel was told of a new step
@@ -686,7 +699,8 @@ if [[ "$MT" =~ ^[0-9]+$ && "$BT" =~ ^[0-9]+$ ]]; then
     \"phonesOfA\":$(quoted "${P_BOSS#+}" "${P_SENDER#+}"),\"phonesOfB\":$(quoted "${P_BBOSS#+}" "${P_BSENDER#+}"),
     \"mailOfA\":$(quoted "$(email boss)" "$(email lead)" "$(email head)" "$(email chief)" "$(email sender)" "$(email other)" "$(email hr1)"),
     \"mailOfB\":$(quoted "$(email bboss)" "$(email bsender)"),
-    \"secrets\":$(quoted "$SECRET" "$FAMILY" "$COMMENT" "@example.com" "wd_" "${P_BOSS#+}" "${P_SENDER#+}")}"
+    \"comment\":\"$COMMENT\",\"leave\":\"Leave $S\",\"whyMails\":$(grep -c "^HELD $A_ORG [0-9]* workflow.rejected_because email" "$TMP/api.log"),
+    \"secrets\":$(quoted "$SECRET" "$FAMILY" "@example.com" "wd_" "${P_BOSS#+}" "${P_SENDER#+}")}"
 else bad "both organisations have a run to look at :: $(echo "$BODY" | head -c 400)"; fi
 call boss GET "/notifications?limit=100&locale=en"
 truthy "d.items.some(n=>n.title==='Approval needed: $MANAGER_STEP'&&n.body.includes('Loud $S')&&n.link==='/tasks/$MT')" "the manager reads it in the bell"

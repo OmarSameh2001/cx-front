@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Archive, FolderOpen, History, Loader2, Plus, Search, Workflow } from "lucide-react";
+import { Archive, FolderOpen, History, LayoutTemplate, Loader2, Plus, Search, Workflow } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 
 import { PermissionGate } from "@/components/protection/authorization";
@@ -10,6 +10,7 @@ import CustomPagination from "@/components/table/parts/pagination";
 import { LoadingLabel } from "@/components/loading/loading-label";
 import { HistoryDialog } from "@/components/workflow/list/history-dialog";
 import { NewWorkflowDialog } from "@/components/workflow/list/new-workflow-dialog";
+import { TemplateDialog } from "@/components/workflow/list/template-dialog";
 import { StatusBadge } from "@/components/workflow/list/status-badge";
 import type { WorkflowStatus, WorkflowSummary } from "@/dto/workflow/workflow";
 import { formatLocale } from "@/i18n/dynamic";
@@ -41,7 +42,7 @@ export default function WorkflowList() {
   const [page, setPage] = useState(1);
   const [perPage, setPerPage] = useState(10);
   const [reload, setReload] = useState(0);
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useState<"new" | "template" | null>(null);
   const [history, setHistory] = useState<{ id: number; name: string } | null>(null);
   const [retiring, setRetiring] = useState<number | null>(null);
   const closeHistory = useCallback(() => setHistory(null), []);
@@ -135,14 +136,24 @@ export default function WorkflowList() {
         <header className="px-4 xs:px-7 py-5 border-b border-border flex flex-wrap items-center justify-between gap-2">
           <h1 className="font-semibold text-xl text-card-foreground">{t("title")}</h1>
           <PermissionGate permission="workflows:update">
-            <button
-              type="button"
-              onClick={() => setCreating(true)}
-              className="inline-flex items-center gap-2 bg-primary hover:bg-primary/90 text-primary-foreground px-4 py-2 rounded cursor-pointer"
-            >
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              {t("new")}
-            </button>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setCreating("template")}
+                className="inline-flex items-center gap-2 border border-border bg-background hover:bg-accent text-foreground px-4 py-2 rounded cursor-pointer"
+              >
+                <LayoutTemplate className="h-4 w-4" aria-hidden="true" />
+                {t("templates.open")}
+              </button>
+              <button
+                type="button"
+                onClick={() => setCreating("new")}
+                className="inline-flex items-center gap-2 bg-primary hover:bg-primary/90 text-primary-foreground px-4 py-2 rounded cursor-pointer"
+              >
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                {t("new")}
+              </button>
+            </div>
           </PermissionGate>
         </header>
         <div className="p-3">
@@ -261,7 +272,8 @@ export default function WorkflowList() {
         />
       </div>
 
-      {creating && <NewWorkflowDialog onClose={() => setCreating(false)} />}
+      {creating === "new" && <NewWorkflowDialog onClose={() => setCreating(null)} />}
+      {creating === "template" && <TemplateDialog onClose={() => setCreating(null)} />}
       {history && <HistoryDialog id={history.id} name={history.name} onClose={closeHistory} />}
     </div>
   );

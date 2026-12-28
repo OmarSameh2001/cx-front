@@ -45,6 +45,8 @@ SELF=workflow-deadlines-curl.sh TAG=wfdeadlines NET=223 SLACK="" PHONES=""
 # shellcheck source=workflow-deadlines-lib.sh
 . "$(dirname "$0")/workflow-deadlines-lib.sh" || exit 2
 
+COMMENT="Marzipan$S"   # what HR writes when it rejects: for the sender alone
+
 # --- what the workflows are about ----------------------------------------------------------
 
 # the next working day after today is a holiday, so that the deadline has to
@@ -158,12 +160,16 @@ holds "$R1" "r.told.reminder.length===1&&r.told.reminder[0].to===$BOSS&&r.told.r
 holds "$R1" "r.ask.reminded&&r.ask.timer===r.ask.due&&!r.ask.overdue&&r.ask.assignee===$BOSS&&r.n.breached===0" "  the task is still the manager's, and the deadline is next"
 holds "$R2" "r.ports.c==='long'&&r.status==='waiting'&&r.node==='hr'&&r.hr.role===$HR&&r.told.approval_due.some(m=>m.to===$HR1&&m.link==='/tasks/'+r.hr.id)" "4 working days: HR is asked too"
 due_right "$A_CAL" "$R2" hr 780 585 "  with 2 working days for it, and a reminder at three quarters"
-decide hr1 "$(get "d[$R2].hr.id")" rejected r2-hr; expect 200 "HR rejects it"
+decide hr1 "$(get "d[$R2].hr.id")" rejected r2-hr "$COMMENT"; expect 200 "HR rejects it, and says why"
 tick 1 workflows.run workflows.deadlines
 tick 1 workflows.run workflows.deadlines
 state "$R1" "$R2"
 holds "$R1" "r.told.reminder.length===1&&r.n.deadline_reminded===1&&r.n.breached===0" "after two more ticks, still one reminder"
-holds "$R2" "r.status==='completed'&&r.outcome==='rejected'&&r.told.rejected.length===1&&r.told.rejected[0].to===$SENDER&&r.told.rejected[0].link==='/submissions/mine'" "the longer one ended rejected, and the sender is told once"
+holds "$R2" "r.status==='completed'&&r.outcome==='rejected'&&r.told.rejected.length===0&&r.told.rejected_because.length===1&&(m=>m.to===$SENDER&&m.link==='/submissions/mine'&&m.params.reason==='$COMMENT')(r.told.rejected_because[0])" "the longer one ended rejected, and the sender is told once, with what HR wrote"
+holds "$R2" "!JSON.stringify([r.log,r.breaches,r.sent,{...r.told,rejected_because:[]}]).includes('$COMMENT')" "  which is in no other message and not in the log"
+call sender GET "/notifications?limit=100&locale=en"
+truthy "d.items.filter(n=>n.template==='workflow.rejected_because'&&n.title==='Not approved: Leave $S'&&n.body.includes('$COMMENT')).length===1" "  they read it in the bell"
+call boss GET "/notifications?limit=100&locale=en"; truthy "!JSON.stringify(d).includes('$COMMENT')" "  and the manager doesn't"
 call boss GET "/notifications?limit=100&locale=en"
 truthy "d.items.filter(n=>n.template==='workflow.reminder'&&n.title==='Reminder: Manager approval').length===1" "the manager's bell has the reminder"
 

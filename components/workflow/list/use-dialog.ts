@@ -22,6 +22,8 @@ export function useDialog(ref: RefObject<HTMLElement | null>, onClose: () => voi
     if (box && !box.contains(document.activeElement)) (box.querySelector<HTMLElement>(FOCUSABLE) ?? box).focus();
     function onKey(e: KeyboardEvent) {
       if (e.key === "Escape") {
+        // a list open in the dialog took it
+        if (e.defaultPrevented) return;
         if (allowed.current) close.current();
         return;
       }

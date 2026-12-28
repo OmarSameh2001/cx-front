@@ -1,6 +1,6 @@
 "use client";
 
-import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { use, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, ChevronLeft, ChevronRight, Clock, Loader2 } from "lucide-react";
 import { SubmissionService } from "@/services/submission/submission";
@@ -107,9 +107,11 @@ export default function ExamPage({
   // another person signed in from another tab: nothing of the task stays
   const { user } = useAuth();
   const [accountChanged, setAccountChanged] = useState(false);
-  // the loading effect depends on the language, except for a returned
-  // response, where reloading would lose what was typed
-  const tDep = link.task != null ? null : t;
+  // the loading effect must not depend on the language: reloading would lose
+  // what was typed. Its messages are worded when they are needed.
+  const failWith = useEffectEvent((key: "notReturned" | "notEditable" | "startFailed", e?: unknown) =>
+    setError(e instanceof Error ? e.message : t(key))
+  );
   // after submitting: the ending earned (T2.2.2)
   const [finished, setFinished] = useState<{ id: number; ending: EndingRead | null } | null>(null);
 
@@ -170,7 +172,7 @@ export default function ExamPage({
         if (link.task != null) {
           returned = await taskService.getById(link.task);
           if (!returned.can_resubmit || returned.submission_id == null) {
-            if (!cancelled) setError(t("notReturned"));
+            if (!cancelled) failWith("notReturned");
             return;
           }
         }
@@ -181,11 +183,11 @@ export default function ExamPage({
             : await submissionService.start({ form_id: Number(formId), prefill: link.prefill });
         if (cancelled) return;
         if (returned && s.form_id !== Number(formId)) {
-          setError(t("notReturned"));
+          failWith("notReturned");
           return;
         }
         if (link.edit != null && (s.form_id !== Number(formId) || !s.editable_until)) {
-          setError(t("notEditable"));
+          failWith("notEditable");
           return;
         }
         if (s.status !== "in_progress" && link.edit == null && link.task == null) {
@@ -207,8 +209,7 @@ export default function ExamPage({
         // what was saved so far, or the answers a prefilled link starts with
         setAnswers(f.answers ?? {});
       } catch (e) {
-        if (!cancelled)
-          setError(e instanceof Error ? e.message : t("startFailed"));
+        if (!cancelled) failWith("startFailed", e);
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -216,8 +217,7 @@ export default function ExamPage({
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [formId, router, tDep, link]);
+  }, [formId, router, link]);
 
   // --- live clock for countdown ---
   useEffect(() => {

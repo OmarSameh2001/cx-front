@@ -1,0 +1,301 @@
+{
+  "title": "System health",
+  "intro": "Whether the app, and what works behind it, is running for every organisation. It shows counts and times only, never whose data it is.",
+  "loading": "Checking...",
+  "refresh": "Refresh",
+  "refreshing": "Refreshing...",
+  "checkedAt": "Checked at {time}",
+  "autoRefresh": "This page looks again every 30 seconds while it is open.",
+  "code": "Code: {code}",
+  "notForYou": {
+    "title": "This page isn't for you",
+    "body": "Only the platform's administrators can see how the system is doing. Nothing is wrong with your account."
+  },
+  "headline": {
+    "running": "Everything is running",
+    "runningBody": "Workflows go on, messages are sent, and nothing needs your attention.",
+    "stopped": "Background jobs have stopped: workflows and messages are waiting",
+    "stoppedBody": "People can still sign in and answer forms, but nothing happens after that. Nothing is lost: what waits is worked off once the jobs run again.",
+    "down": "Something the app needs is down",
+    "downBody": "Look at what is marked “Not working” below: it says what customers notice and what to do.",
+    "attention": "The app is running, but {count, plural, one {# thing needs} other {# things need}} attention",
+    "attentionBody": "What is marked below says what customers notice and what to do.",
+    "unknown": "It isn't clear whether everything is running",
+    "unknownBody": "Part of the check got no answer. That is not the same as fine: look at what is marked “Unknown” below."
+  },
+  "failed": {
+    "unreachable": "The server can't be reached",
+    "unreachableBody": "No answer came from the API. If your own connection works, the app is down for everyone: nobody can sign in or answer a form. Check that the API is running, and its log if it stops at once.",
+    "error": "The server answered, but couldn't say how it is doing",
+    "errorBody": "So nothing here can be called fine. Often the database can't be reached. Look at the API's log.",
+    "last": "The last answer came at {time}. It is no longer shown, because it may not be true any more.",
+    "never": "No answer has come since this page was opened.",
+    "retrying": "It tries again every 30 seconds."
+  },
+  "status": {
+    "ok": "Working",
+    "warning": "Needs attention",
+    "down": "Not working",
+    "off": "Not used",
+    "unknown": "Unknown",
+    "late": "Late",
+    "never": "Hasn't run yet",
+    "onTime": "On time"
+  },
+  "means": "What it means",
+  "fix": "What to do",
+  "unknownMeans": "The check got no answer, so this may or may not be working.",
+  "group": {
+    "jobs": "Background jobs",
+    "services": "Services",
+    "channels": "Message channels",
+    "deployment": "Deployment"
+  },
+  "runner": {
+    "inline": "The jobs run inside the API, each time the scheduler calls it.",
+    "celery": "The jobs run in a separate worker."
+  },
+  "detail": {
+    "latency": "Answers in {ms} ms",
+    "providers": "Sent through: {names}",
+    "versions": "The database is at {current}; the app expects {expected}.",
+    "lastSeen": "Last heard from {when}"
+  },
+  "check": {
+    "scheduler": {
+      "name": "Scheduler",
+      "means": "Nothing that runs by itself happens: workflows don't start or go on, and reminders, emails and other messages wait.",
+      "fix": "Make sure the cron service calls /internal/jobs/tick every minute or, with Celery, that Beat is running. What waits is worked off once it runs again."
+    },
+    "worker": {
+      "name": "Worker",
+      "means": "Jobs are planned, but nobody does them: workflows, reminders and messages wait.",
+      "fix": "Start the Celery worker again. If it stops at once, its log says why."
+    },
+    "database": {
+      "name": "Database",
+      "means": "Signing in, forms and every page are slow or don't open.",
+      "fix": "Look at the database provider's status page, and check DATABASE_URL."
+    },
+    "system_database": {
+      "name": "Database, for signing in and background jobs",
+      "means": "Nobody can sign in, public form links don't open, and background jobs can't do anything.",
+      "fix": "Check SYSTEM_DATABASE_URL, and that its login still has its password."
+    },
+    "redis": {
+      "name": "Redis (limits and the record of the jobs)",
+      "means": "When each job last ran isn't known, and the limits on repeated attempts are weaker. With Celery, all background jobs stop.",
+      "fix": "Check that Redis is running and that the API can reach it."
+    },
+    "storage": {
+      "name": "File storage",
+      "means": "Files and pictures can't be uploaded or opened, in forms either.",
+      "fix": "Check the storage service's status page, and its keys and bucket in the API's settings."
+    },
+    "grading_model": {
+      "name": "Grading of written answers",
+      "means": "Written answers get no score by themselves. They wait and are tried again.",
+      "fix": "After a restart, give it a minute or two. If it stays like this, restart the API and look at its log and its memory."
+    },
+    "email": {
+      "name": "Email",
+      "means": "Approvals, reminders and links to reset a password don't arrive by email.",
+      "fix": "Set a provider in EMAIL_PROVIDERS and its keys in the API's settings, then restart the API."
+    },
+    "sms": {
+      "name": "SMS",
+      "means": "Messages set to go by SMS don't arrive.",
+      "fix": "Set a provider in SMS_PROVIDERS and its keys in the API's settings, then restart the API."
+    },
+    "whatsapp": {
+      "name": "WhatsApp",
+      "means": "Messages set to go by WhatsApp don't arrive.",
+      "fix": "Set a provider in WHATSAPP_PROVIDERS and its keys in the API's settings, then restart the API."
+    },
+    "slack": {
+      "name": "Slack",
+      "means": "Messages set to go to Slack don't arrive, even where a test message did.",
+      "fix": "Set a provider in SLACK_PROVIDERS and its keys in the API's settings, then restart the API."
+    },
+    "teams": {
+      "name": "Microsoft Teams",
+      "means": "Messages set to go to Teams don't arrive, even where a test message did.",
+      "fix": "Set a provider in TEAMS_PROVIDERS and its keys in the API's settings, then restart the API."
+    },
+    "row_level_security": {
+      "name": "Separation between organisations",
+      "means": "The database no longer keeps organisations apart by itself, only the app's code does. One mistake there could show a customer someone else's data.",
+      "fix": "Connect the API with its restricted login (cx_app) in DATABASE_URL, not the owner's, and restart it. Do this before anything else."
+    },
+    "migrations": {
+      "name": "Database version",
+      "means": "The app and its database don't match, so some pages or answers may fail.",
+      "fix": "Apply the migrations that wait (alembic upgrade head), or deploy the version of the app that matches."
+    },
+    "production_settings": {
+      "name": "Settings for real customers",
+      "means": "Some settings are only fit for testing, so accounts and data are less protected than they should be.",
+      "fix": "Change the settings listed here and restart the API."
+    }
+  },
+  "found": {
+    "log_only": "Messages are only written to the server's log. Nobody receives them.",
+    "bypassed": "The API's database login ignores the rules that keep organisations apart.",
+    "late": "It hasn't been heard from for too long.",
+    "never": "It has never been heard from.",
+    "unknown": "The check got no clear answer.",
+    "timeout": "It gave no answer in time.",
+    "failed": "It couldn't be reached.",
+    "slow": "It answers slowly.",
+    "incomplete": "It answers, but some counts on this page are missing.",
+    "not_set_up": "It isn't set up.",
+    "loading": "It is loading now. Written answers wait a moment.",
+    "not_loaded": "It loads when the first written answer comes in.",
+    "loading_slowly": "It is taking too long to load.",
+    "load_failed": "It couldn't be loaded.",
+    "unknown_provider": "A provider named in the settings isn't one the app knows. Check its spelling.",
+    "no_policies": "The rules that keep organisations apart aren't in the database.",
+    "behind": "The database is older than the app.",
+    "ahead": "The database is newer than the app.",
+    "cannot_read": "The app may not read the database's version, so it can't be compared.",
+    "insecure": "Some settings aren't safe for real customers."
+  },
+  "jobs": {
+    "title": "Each job, and when it last ran",
+    "every": "Runs every {time}",
+    "last": "Last ran {when}",
+    "lastUnknown": "When it last ran isn't known",
+    "fix": "If the scheduler above is fine and this stays late, look at the failed jobs below and at the API's log."
+  },
+  "job": {
+    "submissions": {
+      "expire_abandoned_attempts": {
+        "name": "Close attempts that ran out of time",
+        "late": "Unfinished attempts stay open after their time is over."
+      },
+      "retry_text_grading": {
+        "name": "Grade written answers that wait",
+        "late": "Written answers stay without a score."
+      }
+    },
+    "jobs": {
+      "purge_failed_jobs": {
+        "name": "Clean up old failed jobs",
+        "late": "Only old records pile up. Customers notice nothing."
+      },
+      "ping": {
+        "name": "Test job",
+        "late": "Customers notice nothing."
+      }
+    },
+    "events": {
+      "relay": {
+        "name": "Pass on what happened",
+        "late": "A response that is sent starts no workflow and no message."
+      },
+      "purge": {
+        "name": "Clean up old events",
+        "late": "Only old records pile up. Customers notice nothing."
+      }
+    },
+    "workflows": {
+      "run": {
+        "name": "Move workflows on",
+        "late": "Approvals and tasks aren't handed out, so requests stand still."
+      },
+      "deadlines": {
+        "name": "Reminders and escalations",
+        "late": "Nobody is reminded, and overdue tasks aren't passed on."
+      }
+    },
+    "files": {
+      "cleanup": {
+        "name": "Clean up unused files",
+        "late": "Unused files take up space. Customers notice nothing."
+      }
+    },
+    "audit": {
+      "purge": {
+        "name": "Clean up old audit entries",
+        "late": "Audit entries are kept longer than set."
+      }
+    },
+    "notifications": {
+      "deliver": {
+        "name": "Send messages",
+        "late": "Emails and other messages aren't sent."
+      },
+      "purge": {
+        "name": "Clean up old notifications",
+        "late": "Only old records pile up. Customers notice nothing."
+      }
+    },
+    "connectors": {
+      "deliver": {
+        "name": "Send to connected systems",
+        "late": "Responses don't reach connected systems such as Odoo."
+      }
+    },
+    "retention": {
+      "apply": {
+        "name": "Delete or anonymise old responses",
+        "late": "Responses are kept longer than the organisation chose."
+      }
+    },
+    "results": {
+      "rebuild": {
+        "name": "Work out results again",
+        "late": "Some results may be out of date."
+      }
+    }
+  },
+  "queues": {
+    "title": "Waiting to be done",
+    "hint": "A few things waiting for a few seconds is normal.",
+    "columns": {
+      "queue": "What",
+      "depth": "Waiting",
+      "oldest": "Oldest has waited",
+      "status": "Status"
+    },
+    "empty": "Nothing waiting",
+    "late": "Too long",
+    "fine": "Fine",
+    "lateMeans": "Something has waited too long, so customers get their approvals and messages late.",
+    "lateFix": "Check the background jobs above. If they run, there is more work than one run handles: it catches up by itself, or let the jobs run more often."
+  },
+  "queue": {
+    "events": "Things that happened",
+    "workflow_steps": "Workflow steps",
+    "deadlines": "Reminders and escalations",
+    "deliveries": "Messages to send"
+  },
+  "failures": {
+    "title": "Failed jobs",
+    "none": "No job has failed lately.",
+    "item": "{count, plural, one {Failed once} other {Failed # times}}",
+    "last": "Last {when}",
+    "means": "These jobs were tried again and given up on, so what they were to do hasn't happened.",
+    "fix": "The reason is in the API's log around that time. Fix it before starting anything again."
+  },
+  "workflows": {
+    "title": "Workflows",
+    "stopped": "Stopped by a problem in the last 24 hours",
+    "waiting": "Waiting for someone's answer (this is normal)",
+    "stoppedMeans": "The requests in them go no further, and whoever sent them gets no answer.",
+    "stoppedFix": "Often nobody could be asked: an employee without a manager, or a manager who has left. The organisation's own administrator puts that right."
+  },
+  "notCounted": "Couldn't be counted",
+  "unknownJobFix": "This is kept in Redis: look at its line below. Until it is back, check the cron service or the worker directly.",
+  "issue": {
+    "default_jwt_secret": "Sign-ins are signed with the public default secret, so anyone could make one: set JWT_SECRET.",
+    "short_jwt_secret": "JWT_SECRET is too short or too easy to guess.",
+    "insecure_cookies": "Sign-in cookies may travel unencrypted: set COOKIE_SECURE.",
+    "open_docs": "The server doesn't take itself for production, so its API documentation is open to everyone.",
+    "private_urls_allowed": "Connections to other systems may reach private addresses: turn CONNECTORS_ALLOW_PRIVATE_URLS off.",
+    "insecure_sso_urls": "Sign-in with Google or Microsoft accepts unencrypted addresses: turn SSO_ALLOW_INSECURE_URLS off.",
+    "log_only_channels": "At least one message channel only writes to the log.",
+    "log_local_variables": "The error log can hold people's answers: turn LOG_LOCAL_VARIABLES off.",
+    "missing_app_url": "APP_URL isn't the app's real address, so links in emails don't work."
+  }
+}

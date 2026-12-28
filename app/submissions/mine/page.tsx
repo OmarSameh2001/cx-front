@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useSearchParams } from "next/navigation";
 import Table from "@/components/table/table";
+import { DecisionCell } from "@/components/submission/decision";
 import { SubmissionService } from "@/services/submission/submission";
 import type { SubmissionRead } from "@/dto/submission/submission";
 import { showErrorToast } from "@/utils/toaster/toaster";
@@ -20,6 +21,7 @@ export default function MySubmissionsPage() {
     { key: "form_display", name: t("columns.form"), type: "text" },
     { key: "attempt_number", name: t("columns.attempt"), type: "text" },
     { key: "status", name: t("columns.status"), type: "status" },
+    { key: "decision_display", name: t("columns.decision"), type: "text" },
     { key: "started_at_display", name: t("columns.started"), type: "text" },
     { key: "submitted_at_display", name: t("columns.submitted"), type: "text" },
     { key: "score_display", name: t("columns.score"), type: "text" },
@@ -68,6 +70,7 @@ export default function MySubmissionsPage() {
       items.map((s) => ({
         ...s,
         form_display: s.form_name ?? `#${s.form_id}`,
+        decision_display: <DecisionCell decision={s.decision} />,
         started_at_display: formatDate(s.started_at, locale),
         submitted_at_display: s.submitted_at ? formatDate(s.submitted_at, locale) : "—",
         // an unscored questionnaire has no score, not 0

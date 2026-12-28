@@ -3,6 +3,8 @@
 export interface TeamsSettings {
   configured: boolean;
   webhook_masked: string | null;
+  // whether the server really sends on the Teams channel; a test goes out either way
+  channel_on?: boolean;
 }
 
 export interface TeamsCheck {

@@ -137,11 +137,12 @@ export const MAX_NODES = 200;
 export const MAX_EDGES = 500;
 export const MAX_BRANCHES = 20;
 
-// The types the canvas offers. wait and sub_workflow come with M4.
-export const PALETTE: NodeType[] = ["trigger", "condition", "approval", "task", "form", "action", "notify", "end"];
+// The types the canvas offers. form, wait and sub_workflow come with M4.
+export const PALETTE: NodeType[] = ["trigger", "condition", "approval", "task", "action", "notify", "end"];
 
-// The types the engine can't run yet: a workflow that reaches one stops there
-// as failed (engine.py, node_not_supported). Shown as a warning on the node.
+// The types the engine can't run yet: a workflow with one can't be published
+// (the check reports step_not_supported). An older draft may still hold one,
+// so it opens, with a warning on the node.
 export const NOT_RUNNABLE: ReadonlySet<NodeType> = new Set<NodeType>(["form", "wait", "sub_workflow"]);
 
 /** The ways out of a node, each needing one edge (document.py, output_ports). */

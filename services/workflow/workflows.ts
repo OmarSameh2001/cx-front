@@ -1,6 +1,7 @@
 import { HttpService } from "../http";
 import type { Page } from "@/dto/common/page";
 import type {
+  AffectedByForm,
   WorkflowCreate,
   WorkflowFormFields,
   WorkflowIssue,
@@ -8,6 +9,7 @@ import type {
   WorkflowReferences,
   WorkflowStatus,
   WorkflowSummary,
+  WorkflowTemplate,
   WorkflowUpdate,
   WorkflowVersionRead,
   WorkflowVersionSummary,
@@ -21,6 +23,16 @@ export class WorkflowService extends HttpService {
     }
     const query = search.toString();
     return this.get<Page<WorkflowSummary>>(`/workflows${query ? `?${query}` : ""}`);
+  }
+
+  // documents to start from; one is made a workflow with create()
+  async templates() {
+    return this.get<WorkflowTemplate[]>("/workflows/templates");
+  }
+
+  // the live workflows and the dashboards that no longer fit the form as published
+  async affectedByForm(formId: number) {
+    return this.get<AffectedByForm>(`/workflows/affected-by-form/${formId}`);
   }
 
   async getById(id: number) {

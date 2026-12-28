@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { use, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import {
   DndContext,
   PointerSensor,
@@ -98,6 +98,7 @@ import { useBranchLabels } from "@/utils/form/use-branch-labels";
 import { useTypeDefaults } from "@/utils/form/use-type-defaults";
 import { usePublicOrigin } from "@/utils/form/use-public-origin";
 import { LoadingLabel } from "@/components/loading/loading-label";
+import { AffectedByFormNotice } from "@/components/workflow/affected-by-form";
 
 const formService = new FormService();
 const lookupService = new LookupService();
@@ -193,6 +194,8 @@ export default function FormEditPage({
   const [forbidden, setForbidden] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  // how often it was published from this page: what that broke is looked up after each
+  const [published, setPublished] = useState(0);
 
   // editable fields
   const [name, setName] = useState("");
@@ -250,6 +253,12 @@ export default function FormEditPage({
     setFields(loaded.fields);
   }, []);
 
+  // read at the moment of the error, so the effect doesn't depend on `t`
+  // (a language switch must not reload the form)
+  const loadFailed = useEffectEvent((e: unknown) => {
+    showErrorToast(e instanceof Error ? e.message : t("loadFailed"));
+  });
+
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
@@ -286,7 +295,7 @@ export default function FormEditPage({
           if (!cancelled) setForbidden(true);
           return;
         }
-        showErrorToast(e instanceof Error ? e.message : t("loadFailed"));
+        if (!cancelled) loadFailed(e);
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -294,7 +303,7 @@ export default function FormEditPage({
     return () => {
       cancelled = true;
     };
-  }, [id, loadStructure, t]);
+  }, [id, loadStructure]);
 
   useEffect(() => {
     if (hasUnits) {
@@ -669,7 +678,11 @@ export default function FormEditPage({
   const publish = () =>
     saveAnd(
       // the last edits may have put back what respondents already have
-      async (saved) => (saved.has_unpublished_changes ? formService.publish(saved.id) : saved),
+      async (saved) => {
+        const live = saved.has_unpublished_changes ? await formService.publish(saved.id) : saved;
+        setPublished((n) => n + 1);
+        return live;
+      },
       t("publish.done")
     );
 
@@ -904,6 +917,8 @@ export default function FormEditPage({
                 </span>
               </p>
             )}
+
+            <AffectedByFormNotice formId={form.id} published={published} />
 
             {/* a live form: what respondents get, and publishing the draft */}
             {form.is_active && isCreator && (

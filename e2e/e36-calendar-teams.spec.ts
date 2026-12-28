@@ -41,7 +41,7 @@ const HOOK = `https://prod-07.westeurope.logic.azure.com/workflows/e36ui${run}/t
 const MASKED = "••••cret";
 
 type State = Awaited<ReturnType<BrowserContext["storageState"]>>;
-type Teams = { configured: boolean; webhook_masked: string | null };
+type Teams = { configured: boolean; webhook_masked: string | null; channel_on: boolean };
 
 let fx: IsoFixture;
 let A: APIRequestContext;
@@ -162,7 +162,7 @@ test.describe("the Teams panel", () => {
     await expect(panel.getByText(TEAMS.en.current.replace("{masked}", MASKED))).toBeVisible();
     // the field is empty again, and now says that it replaces the one there
     await expect(panel.getByLabel(TEAMS.en.replace)).toHaveValue("");
-    expect(await stored()).toEqual({ configured: true, webhook_masked: MASKED });
+    expect(await stored()).toMatchObject({ configured: true, webhook_masked: MASKED });
 
     await page.reload();
     await expect(panel.getByText(TEAMS.en.current.replace("{masked}", MASKED))).toBeVisible();
@@ -208,8 +208,10 @@ test.describe("the Teams panel", () => {
     const page = await open(browser, "/organisation");
     const panel = panelOf(page);
     const button = panel.getByRole("button", { name: TEAMS.en.test, exact: true });
+    // where the server doesn't send on Teams, it says that a good test means little
+    const sent = (await stored()).channel_on ? TEAMS.en.testOk : TEAMS.en.testOkOff;
     const replies = [
-      { reply: { json: { ok: true, error: null } }, says: TEAMS.en.testOk },
+      { reply: { json: { ok: true, error: null } }, says: sent },
       { reply: { json: { ok: false, error: "rejected" } }, says: TEAMS.en.testRejected },
       { reply: { json: { ok: false, error: "unreachable" } }, says: TEAMS.en.testUnreachable },
       { reply: { status: 409, json: { error: "teams.unreadable", detail: "Enter it again, please" } }, says: "Enter it again, please" },
@@ -480,7 +482,14 @@ const TASK = "/tasks/123456789"; // its screen comes with E3.7: only the link is
 
 type Said = { template: string; link: string | null; en: [string, string]; ar: [string, string] };
 // newest last; the bell shows the last 8
+const REASON = "Too many people are away that week";
 const MESSAGES: Said[] = [
+  {
+    // the sender alone gets it with the approver's reason (B2)
+    template: "workflow.rejected_because", link: "/submissions/mine",
+    en: [`Not approved: ${FORM}`, `The response to ${FORM} was not approved. Reason: ${REASON}`],
+    ar: [`لم تتم الموافقة: ${FORM}`, `لم تتم الموافقة على الرد على ${FORM}. السبب: ${REASON}`],
+  },
   {
     template: "workflow.approval", link: TASK,
     en: [`Approval needed: ${STEP}`, `A response to ${FORM} is waiting for a decision.`],
@@ -567,13 +576,13 @@ print(json.dumps(sorted(name for name in templates.TEMPLATES if name.startswith(
 
 test.describe("what a workflow tells people", () => {
   const WORDS = {
-    en: { title: "Notifications", unread: "Notifications, 12 unread" },
+    en: { title: "Notifications", unread: "Notifications, 13 unread" },
     ar: { title: "الإشعارات", unread: null },
   };
   const MARKUP = `<img src=x onerror="document.title='run'"> <b>bold</b>`;
 
   test.beforeAll(async () => {
-    const params = { step: STEP, form: FORM, due: DUE };
+    const params = { step: STEP, form: FORM, due: DUE, reason: REASON };
     const known = tell([
       { template: "workflow.approval", link: TASK, params: { ...params, step: MARKUP, form: "Another form" } },
       ...MESSAGES.map(({ template, link }) => ({ template, link, params })),

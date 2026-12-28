@@ -185,7 +185,7 @@ A_ORG=$(echo "$FIX" | js d.A.org_id)
 OUT="$(count_receipts "$RADDR" "$A_ORG")"; N=$(echo "$OUT" | head -1)
 if [ "$EMAIL_ON" = true ]; then
   CODE=$([ "$N" = 1 ] && echo 200 || echo 500); BODY="receipts=$N"; expect 200 "one copy is queued, in the form's organisation"
-  CODE=$(echo "$OUT" | tail -1 | grep -q 'Pick one: B' && echo 200 || echo 500); BODY="$OUT"; expect 200 "  with the answers given"
+  CODE=$(echo "$OUT" | sed 1d | grep -q 'Pick one: B' && echo 200 || echo 500); BODY="$OUT"; expect 200 "  with the answers given"
   for i in 1 2 3 4; do CALL_IP="10.217.6.$i"; call - POST "/public/forms/$RC_TOKEN/submit" "{\"customer\":{\"email\":\"$RADDR\",\"first_name\":\"Ann\",\"last_name\":\"Lee\"},\"answers\":{\"$Q1\":\"A\"}}"; done
   N=$(count_receipts "$RADDR" "$A_ORG" | head -1)
   CODE=$([ "$N" -le 3 ] && echo 200 || echo 500); BODY="receipts=$N"; expect 200 "the same address gets at most 3 copies an hour"

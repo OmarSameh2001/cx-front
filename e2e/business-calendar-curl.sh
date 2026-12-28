@@ -609,13 +609,33 @@ count() {
     tick
   done
 }
-# runs WHO: $TMP/run.WHO is {node: port, status} of the last response's run
+# runs WHO: $TMP/run.WHO is {node: port, status} of the last response's run, from
+# the database: the admins sent these responses, and a sender isn't told by the
+# API which way their own went (checked here too)
 runs() {
   call "$1" GET "/audit/events?entity_type=workflow_instance&limit=200"
-  echo "$BODY" | js "JSON.stringify((d.items||[]).filter(i=>i.data.submission_id===${SUB[$1]}).reduce((r,i)=>{
-    if(i.action==='workflow.step')r[i.data.node]=i.data.port;
-    if(i.action==='workflow.instance_finished')r.status='finished';
-    if(i.action==='workflow.instance_failed')r.status='failed '+i.data.error;return r},{}))" > "$TMP/run.$1"
+  [ "$(get "(d.items||[]).some(i=>i.data&&i.data.submission_id===${SUB[$1]}&&('port' in i.data||'branch_index' in i.data)&&i.data.node_type==='condition')")" = false ] \
+    || bad "the log tells $1 which way their own response went"
+  api_py - "${SUB[$1]}" <<'PYEOF' 2>>"$TMP/state.log" | tr -d '\r' | tail -1 > "$TMP/run.$1"
+import json
+import sys
+from sqlalchemy import text
+from db import system_session
+
+run = {}
+with system_session() as db:
+    for action, data in db.execute(text(
+        "SELECT a.action, a.data FROM audit_events a JOIN workflow_instances i ON i.id = a.entity_id "
+        "AND i.organisation_id = a.organisation_id WHERE a.entity_type = 'workflow_instance' AND i.submission_id = :s ORDER BY a.id"
+    ), {"s": int(sys.argv[1])}):
+        if action == "workflow.step":
+            run[data["node"]] = data.get("port")
+        elif action == "workflow.instance_finished":
+            run["status"] = "finished"
+        elif action == "workflow.instance_failed":
+            run["status"] = f"failed {data.get('error')}"
+print(json.dumps(run))
+PYEOF
 }
 run_of() { js "(d.status||'not ended')+' '+process.argv.slice(1).map(i=>d['over'+i]).join(' ')" "${OVER[@]}" < "$TMP/run.$1"; }
 # counted WHO WANTED...: the digits of the newest message, a check for each case

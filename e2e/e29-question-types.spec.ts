@@ -109,6 +109,8 @@ for (const lang of ["en", "ar"] as const) {
         await answerOn(page, lang, type, of(type), value);
         await page.getByRole("button", { name: w.submit, exact: true }).click();
         await expect(card(page, of(type)).getByRole("alert"), `${type} ${value}`).toHaveText(message[lang]);
+        // the form puts the keyboard on it a moment later: typing before that would land there
+        await expect(card(page, of(type)).locator("input, textarea").first()).toBeFocused();
         await answerOn(page, lang, type, of(type), right);
         await expect(card(page, of(type)).getByRole("alert")).toHaveCount(0);
       }

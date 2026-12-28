@@ -30,7 +30,10 @@
 # Writes: the two organisations of the isolation fixture and everything in
 # them, removed at the end (KEEP=1 keeps them). platform@acme.com ends and
 # restores A's subscription.
-# Makes up to 300 chart queries a minute from one person, the API's limit.
+# Makes up to 300 chart queries a minute from one person, the API's limit. A
+# ready-made dashboard counts as one of them. This script is far slower than that:
+# each request takes a few tenths of a second, and none is sent beside another by
+# the same person.
 #   Usage: bash e2e/dashboards-curl.sh    one line per check; exits 1 on any finding
 #          bash e2e/dashboards-curl.sh remove     after a KEEP=1 run
 set -u

@@ -5,7 +5,7 @@
 // address is stored encrypted and never shown again, only its last characters.
 
 import { useCallback, useEffect, useState } from "react";
-import { Loader2, RotateCw, Save, Send, Trash2 } from "lucide-react";
+import { Loader2, RotateCw, Save, Send, Trash2, TriangleAlert } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import { useAuth } from "@/app/_providers/auth-provider";
@@ -19,6 +19,7 @@ import {
   showLoadingSuccess,
   showLoadingToast,
   showSuccessToast,
+  showWarningToast,
 } from "@/utils/toaster/toaster";
 
 const service = new TeamsService();
@@ -67,7 +68,8 @@ export default function TeamsPanel() {
     const toastId = showLoadingToast(tc("saving"));
     setBusy("save");
     try {
-      setSettings(await service.setWebhook(url.trim()));
+      const saved = await service.setWebhook(url.trim());
+      setSettings((s) => ({ ...s, ...saved }));
       setUrl("");
       showLoadingSuccess(toastId, t("saved"));
     } catch (e) {
@@ -81,7 +83,8 @@ export default function TeamsPanel() {
     setBusy("test");
     try {
       const result = await service.test();
-      if (result.ok) showSuccessToast(t("testOk"));
+      if (result.ok && settings?.channel_on === false) showWarningToast(t("testOkOff"));
+      else if (result.ok) showSuccessToast(t("testOk"));
       else showErrorToast(t(result.error === "unreachable" ? "testUnreachable" : "testRejected"));
     } catch (e) {
       showErrorToast(e instanceof Error ? e.message : t("testFailed"));
@@ -100,7 +103,8 @@ export default function TeamsPanel() {
         const toastId = showLoadingToast(tc("deleting"));
         setBusy("clear");
         try {
-          setSettings(await service.clearWebhook());
+          const cleared = await service.clearWebhook();
+          setSettings((s) => ({ ...s, ...cleared }));
           showLoadingSuccess(toastId, t("cleared"));
         } catch (e) {
           showLoadingError(toastId, e instanceof Error ? e.message : t("clearFailed"));
@@ -143,6 +147,13 @@ export default function TeamsPanel() {
           <p className="text-sm text-foreground">
             {settings.configured ? t("current", { masked: settings.webhook_masked ?? "" }) : t("none")}
           </p>
+          {/* a test posts to the webhook itself: it works even with the channel off */}
+          {settings.channel_on === false && (
+            <p role="note" className="flex items-start gap-2 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-foreground">
+              <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              {t("channelOff")}
+            </p>
+          )}
           <form
             className="flex flex-wrap items-end gap-2"
             onSubmit={(e) => {

@@ -53,5 +53,13 @@
     "hint": "Emails this employee a link to choose their own password, so nobody has to share one.",
     "sent": "A reset link was emailed to {email}.",
     "failed": "Couldn't send the reset link."
+  },
+  "openTasks": {
+    "title": "Tasks are waiting for this employee",
+    "count": "{count, plural, one {# open task waits} other {# open tasks wait}} for {name}.",
+    "deactivate": "They don't move to anyone else by themselves: once the account is off, give them to someone else, or the requests stand still.",
+    "move": "They don't move with the role or the unit: check them after saving and give them to someone else where needed, or the requests may stand still.",
+    "link": "See the organisation's open tasks (new tab)",
+    "confirm": "Save anyway"
   }
 }

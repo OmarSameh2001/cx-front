@@ -100,8 +100,19 @@ export interface SubmissionRead {
   scored?: boolean;
   // its review (T2.10.13), for the form's reviewers only
   review?: ReviewRead | null;
+  // what came of it, for its sender only; null for everyone else and when anonymous
+  decision?: SubmissionDecision | null;
   // detail only: pickers' answers by field id, as named (T2.10.10)
   lookup_labels?: Record<string, string>;
+}
+
+// What the sender of a response is told about it: from its review or the
+// approval of a workflow. Never who decided.
+export interface SubmissionDecision {
+  status: "pending" | "approved" | "rejected";
+  // only when rejected
+  reason: string | null;
+  decided_at: string | null;
 }
 
 // A finished response's review (T2.10.13), for the form's reviewers.
@@ -118,6 +129,8 @@ export interface ReviewRead {
   reviewed_at: string | null;
   reviewed_by: number | null;
   reason: string | null;
+  // an unfinished workflow with an approval holds it: the status is decided in Tasks
+  by_workflow?: boolean;
 }
 
 /** Keys left out stay as they are; an assignee or due date sent as null is taken off. */

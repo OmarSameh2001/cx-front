@@ -11,6 +11,7 @@ import type {
   SubmissionScores,
 } from "@/dto/submission/submission";
 import ReviewPanel from "@/components/submission/review-panel";
+import { DecisionPanel } from "@/components/submission/decision";
 import GradingForm, {
   QuestionGradeInputs,
   SUGGESTABLE_TYPES,
@@ -213,6 +214,9 @@ export default function SubmissionDetailPage({
           )}
         </header>
 
+        {/* the sender's own response: whether it was approved, and why not */}
+        {detail.decision && <DecisionPanel decision={detail.decision} />}
+
         {revealed && scores && <ScoreSummary scores={scores} detail={detail} />}
 
         {!revealed ? (
@@ -257,8 +261,10 @@ export default function SubmissionDetailPage({
                 />
               )
             )}
-            {/* its review (T2.10.13): the form's reviewers, on someone else's response */}
-            {reviewing && (detail.status === "submitted" || detail.status === "late") && <ReviewPanel submissionId={detail.id} />}
+            {/* its review (T2.10.13), for the form's reviewers */}
+            {detail.can_review && (detail.status === "submitted" || detail.status === "late") && (
+              <ReviewPanel submissionId={detail.id} own={!reviewing} />
+            )}
             {canGrade && (
               <GradingForm
                 submissionId={detail.id}

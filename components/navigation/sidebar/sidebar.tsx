@@ -1,5 +1,5 @@
 "use client"
-import { Building, ChartColumn, ClipboardList, Form, History, Inbox, LayoutDashboard, Loader2, LogOut, UserCog, UserLock, UserRound, UserRoundCheck, UserStar, Workflow } from "lucide-react";
+import { Activity, Building, ChartColumn, ClipboardList, Form, History, Inbox, LayoutDashboard, Loader2, LogOut, UserCog, UserLock, UserRound, UserRoundCheck, UserStar, Workflow } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { Messages } from "@/i18n/messages";
 import { AuthService } from "@/services/auth/auth";
@@ -16,7 +16,8 @@ import { LanguageSwitch } from "../../language-switch/language-switch";
 type icon = React.ReactNode;
 type Label = keyof Messages["navigation"];
 type NavItem =
-    | { label: Label; href: string; children?: never; icon?: icon; permission: string }
+    // platformOnly: for platform admins, who have no permission of that name
+    | { label: Label; href: string; children?: never; icon?: icon; permission: string; platformOnly?: boolean }
     | { label: Label; href?: never; permission?: string; children: { label: Label; href: string; icon?: icon }[]; icon?: icon };
 
 const navItems: NavItem[] = [
@@ -62,6 +63,7 @@ const navItems: NavItem[] = [
     { label: "employees", permission: "employees", href: "/employees", icon: <UserCog /> },
     { label: "roles", permission: "roles", href: "/roles", icon: <UserLock /> },
     { label: "audit", permission: "audit", href: "/audit", icon: <History /> },
+    { label: "health", permission: "", platformOnly: true, href: "/health", icon: <Activity /> },
 ];
 
 const authService = new AuthService();
@@ -130,7 +132,7 @@ export default function SideBar() {
 
                 {!loading && user?.id && (<ul className="mt-6 space-y-1">
                     {/* "#" items are modules not built yet (T0.3.2): hidden until their milestone ships */}
-                    {navItems.filter(item => item.href !== '#' && (!item.permission || hasPermission(item.permission))).map((item) =>
+                    {navItems.filter(item => item.href !== '#' && (!("platformOnly" in item && item.platformOnly) || user.is_platform_admin) && (!item.permission || hasPermission(item.permission))).map((item) =>
                         item.children ? (
                             <li key={item.label}>
                                 <details className="group [&_summary::-webkit-details-marker]:hidden">

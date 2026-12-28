@@ -3,7 +3,7 @@
 # (T0.6.1, rewritten for E2.10 on 10 Dec 2026 to cover every mounted router).
 #
 # Creates the two-organisation fixture; A's admin makes one of everything
-# (units, a branch, an employee, a role, forms with versions and a public
+# (workflow, dashboard, data table, business calendar, Teams webhook, units, a branch, an employee, a role, forms with versions and a public
 # link, customers and their assignments, submissions, an answer list, a
 # kiosk, a file); then B's admin, holding every permission in B, goes after
 # all of it: reads, lists, lookups, changes, deletes, form and submission
@@ -37,6 +37,7 @@ call() { # $1 jar, $2 method, $3 path, [$4 json] -> prints "body\nstatus"
     printf '%s' "$4" > "$JAR/body.json"
     args+=(-H 'Content-Type: application/json' --data-binary "@$JAR/body.json")
   fi
+  [ $# -ge 5 ] && args+=("${@:5}")   # more curl arguments, e.g. -H 'If-Match: x'
   curl "${args[@]}" "$API$3"
 }
 make() { # as A: $1 method, $2 path, $3 json, [$4 field] -> the field (id by default)
@@ -58,6 +59,15 @@ crossref() {
   checks=$((checks+1))
   if [[ "$code" == 400 || "$code" == 403 || "$code" == 404 || "$code" == 409 || "$code" == 422 ]]; then printf '  ok    %s %s %s (names A'"'"'s)\n' "$code" "$1" "$2"
   else findings=$((findings+1)); printf '  LEAK  %s %s %s (names A'"'"'s) :: %s\n' "$code" "$1" "$2" "$(echo "${out%$'\n'*}" | head -c 200)"; fi
+}
+# as B: a read or change that carries no id of A's but names A's organisation:
+# nothing of A's ($SECRET) in the answer, and no server error (the change, if
+# it went through, was B's own; A is re-read at the end)
+own_only() {
+  local out; out="$(call B "$@")"; local code="${out##*$'\n'}" body="${out%$'\n'*}"
+  checks=$((checks+1))
+  if [[ "$code" =~ ^[1-4] ]] && ! echo "$body" | grep -q "$SECRET"; then printf '  ok    %s %s %s (B'"'"'s own, none of A'"'"'s)\n' "$code" "$1" "$2"
+  else findings=$((findings+1)); printf '  LEAK  %s %s %s :: %s\n' "$code" "$1" "$2" "$(echo "$body" | head -c 200)"; fi
 }
 # as B: refused, or a 200 whose items hold none of $2 (an A id) and no $3 (A's secret word)
 listing() {
@@ -117,8 +127,24 @@ KFORM=$(make POST /forms "{\"name\":\"A kiosk form\",\"type\":\"questionnaire\",
 KIOSK=$(make POST /kiosks "{\"name\":\"A kiosk $SECRET\",\"form_id\":$KFORM,\"unit_id\":$BRANCH}")
 FILE=$(make POST /files/uploads "{\"purpose\":\"form_media\",\"name\":\"a-$SECRET.png\",\"content_type\":\"image/png\",\"size\":100,\"form_id\":$FORM}" "file?d.file.id:d.id")
 ASSIGN=$(make POST /assignments "{\"user_id\":$EMP,\"unit_id\":$UNIT,\"description\":\"curl $SECRET\"}")
+# the M3 modules: a workflow (a draft: trigger and end), a dashboard, a data
+# table with a row, the business calendar and the Teams webhook
+WF=$(make POST /workflows "{\"name\":\"A workflow $SECRET\",\"description\":\"$SECRET\",\"document\":{\"nodes\":[{\"id\":\"t\",\"type\":\"trigger\",\"config\":{\"form_id\":$FORM}},{\"id\":\"e\",\"type\":\"end\"}],\"edges\":[{\"id\":\"e1\",\"source\":\"t\",\"target\":\"e\"}]}}")
+DASH=$(make POST /dashboards "{\"name\":\"A dashboard $SECRET\",\"definition\":{\"schema\":\"dashboard/1.0\",\"widgets\":[],\"filters\":[]}}")
+TABLE=$(make POST /data-tables "{\"name\":\"A table $SECRET\",\"definition\":{\"schema\":\"table/1.0\",\"columns\":[{\"key\":\"name\",\"type\":\"text\"}],\"access\":{\"read\":[],\"write\":[]}}}")
+ROW=$(make POST "/data-tables/$TABLE/rows" "{\"data\":{\"name\":\"row $SECRET\"}}")
+call A PUT /business-calendar "{\"timezone\":\"Asia/Muscat\",\"weekend_days\":[5,6],\"work_start\":\"08:00\",\"work_end\":\"16:00\",\"holidays\":[{\"date\":\"2027-01-10\",\"name\":\"Holiday $SECRET\"}]}" >/dev/null
+# A's Teams webhook: the address of a real Workflows host, or the stand-in
+# on this machine when the API allows it. Without either, its checks are skipped.
+TEAMS_SET=""
+for hook in "https://a$S.logic.azure.com/workflows/w/triggers/t/paths/invoke?sig=s$S" "http://localhost:9/workflows/w/triggers/t/paths/invoke?sig=s$S"; do
+  [[ "$(call A PUT /teams "{\"webhook_url\":\"$hook\"}" | tail -1)" == 200 ]] && { TEAMS_SET=1; break; }
+done
+# a task of A's, if the engine has already made one (it runs on the jobs, not here)
+TASK=$(call A GET "/workflow-tasks?limit=1" | sed '$d' | js "((d.items||d)[0]||{}).id||''")
+echo "  workflow $WF, dashboard $DASH, table $TABLE (row $ROW), calendar, teams ${TEAMS_SET:-not set}, task ${TASK:-none}"
 echo "  units $UNIT/$BRANCH, employee $EMP, role $ROLE, list $LIST, form $FORM, customer $CUST ($CA), submissions $SUB/$DRAFT/$PUB, kiosk $KIOSK, file $FILE, assignment $ASSIGN"
-for v in UNIT BRANCH EMP ROLE LIST FORM CUST CA SUB DRAFT PUB KIOSK FILE ASSIGN PERM; do
+for v in UNIT BRANCH EMP ROLE LIST FORM CUST CA SUB DRAFT PUB KIOSK FILE ASSIGN PERM WF DASH TABLE ROW; do
   [[ "${!v}" =~ ^[0-9]+$ ]] || { echo "setup failed: $v='${!v}'"; exit 2; }
 done
 
@@ -146,6 +172,14 @@ listing "/audit/events?entity_type=form&entity_id=$FORM" "$FORM"
 listing "/audit/events?entity_type=submission&entity_id=$SUB" "$SUB"
 listing /audit/events "$FORM"
 listing /notifications "$SUB"
+listing /workflows "$WF"
+listing /workflow-tasks "${TASK:-0}"
+listing /dashboards "$DASH"
+listing /data-tables "$TABLE"
+listing "/data-tables/$TABLE/rows" "$ROW"
+listing "/audit/events?entity_type=workflow&entity_id=$WF" "$WF"
+listing "/audit/events?entity_type=dashboard&entity_id=$DASH" "$DASH"
+listing "/audit/events?entity_type=data_table&entity_id=$TABLE" "$TABLE"
 
 echo "B reads, changes and deletes A's records"
 attack GET "/organisations/$A_ORG"
@@ -155,6 +189,8 @@ attack PATCH "/units/$UNIT" '{"name":"hacked"}'
 attack DELETE "/units/$BRANCH"
 attack GET "/employees/$EMP"
 attack PATCH "/employees/$EMP" '{"first_name":"hacked"}'
+attack GET "/employees/$EMP/open-tasks"
+attack GET "/system/health"
 attack GET "/employees/$EMP/chain"
 attack GET "/employees/$EMP/reports"
 attack DELETE "/employees/$EMP"
@@ -184,6 +220,52 @@ attack GET "/files/$FILE/link"
 attack PATCH "/files/$FILE" '{"name":"hacked.png"}'
 attack POST "/files/$FILE/complete"
 attack DELETE "/files/$FILE"
+
+echo "B goes after A's workflows, dashboards, tables, calendar and Teams"
+IFM=(-H 'If-Match: x')
+attack GET "/workflows/$WF"
+attack PATCH "/workflows/$WF" '{"name":"hacked"}' "${IFM[@]}"
+attack POST "/workflows/$WF/check"
+attack POST "/workflows/$WF/publish" "" "${IFM[@]}"
+attack POST "/workflows/$WF/retire"
+attack GET "/workflows/$WF/references"
+attack GET "/workflows/$WF/versions"
+attack GET "/workflows/$WF/versions/1"
+attack GET "/workflows/form-fields/$FORM"
+attack GET "/workflows/affected-by-form/$FORM"
+attack GET "/audit/records/workflow/$WF"
+if [[ "$TASK" =~ ^[0-9]+$ ]]; then
+  attack GET "/workflow-tasks/$TASK"
+  attack GET "/workflow-tasks/$TASK/history"
+  attack GET "/workflow-tasks/$TASK/form"
+  attack POST "/workflow-tasks/$TASK/claim"
+  attack POST "/workflow-tasks/$TASK/decide" '{"outcome":"approved","decision_key":"iso-b"}'
+  attack POST "/workflow-tasks/$TASK/resubmit" '{"answers":{},"decision_key":"iso-b"}'
+  attack POST "/workflow-tasks/$TASK/reassign" "{\"employee_id\":$B_EMP}"
+else
+  echo "  note  A has no task yet (the engine makes them on the jobs): workflow-tasks-curl.sh covers them"
+fi
+attack GET "/dashboards/$DASH"
+attack PATCH "/dashboards/$DASH" '{"name":"hacked"}' "${IFM[@]}"
+attack DELETE "/dashboards/$DASH"
+attack GET "/dashboards/sources/forms/$FORM"
+attack GET "/dashboards/ready-made/$FORM"
+attack GET "/audit/records/dashboard/$DASH"
+attack GET "/data-tables/$TABLE"
+attack PATCH "/data-tables/$TABLE" '{"name":"hacked"}' "${IFM[@]}"
+attack DELETE "/data-tables/$TABLE"
+attack GET "/data-tables/$TABLE/rows"
+attack POST "/data-tables/$TABLE/rows" '{"data":{"name":"hacked"}}'
+attack GET "/data-tables/$TABLE/rows/$ROW"
+attack PATCH "/data-tables/$TABLE/rows/$ROW" '{"data":{"name":"hacked"}}'
+attack DELETE "/data-tables/$TABLE/rows/$ROW"
+attack GET "/audit/records/data_table/$TABLE"
+own_only GET "/business-calendar?organisation_id=$A_ORG"
+own_only PUT /business-calendar "{\"organisation_id\":$A_ORG,\"timezone\":\"Pacific/Auckland\",\"weekend_days\":[6,7],\"work_start\":\"09:00\",\"work_end\":\"17:00\",\"holidays\":[]}"
+own_only GET "/teams?organisation_id=$A_ORG"
+own_only DELETE "/teams?organisation_id=$A_ORG"
+own_only POST "/teams/test?organisation_id=$A_ORG"
+attack GET "/audit/records/organisation/$A_ORG"
 
 echo "B goes after A's form"
 attack GET "/forms/$FORM"
@@ -293,6 +375,12 @@ same_name "/submissions/$SUB/detail" "JSON.stringify(d).includes('$SECRET')&&!JS
 same_name "/submissions/$DRAFT" "d.status==='in_progress'"
 same_name "/forms/$FORM/customer-assignments" "(d.items||d).length===1"
 same_name "/submissions/$PUB" "!d.review||!d.review.status"
+same_name "/workflows/$WF" "d.name.includes('$SECRET')&&d.status==='draft'"
+same_name "/dashboards/$DASH" "d.name.includes('$SECRET')"
+same_name "/data-tables/$TABLE" "d.name.includes('$SECRET')"
+same_name "/data-tables/$TABLE/rows/$ROW" "JSON.stringify(d).includes('$SECRET')&&!JSON.stringify(d).includes('hacked')"
+same_name "/business-calendar" "d.timezone==='Asia/Muscat'&&JSON.stringify(d.holidays).includes('$SECRET')"
+[ -z "$TEAMS_SET" ] || same_name "/teams" "d.configured===true"
 # a pending file isn't shown, even to A; renaming it shows it's still A's
 out="$(call A PATCH "/files/$FILE" "{\"name\":\"a-$SECRET.png\"}")"; code="$(echo "$out" | tail -1)"
 checks=$((checks+1))

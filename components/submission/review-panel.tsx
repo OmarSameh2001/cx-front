@@ -2,9 +2,11 @@
 
 // A finished response's review (T2.10.13): put it in review, approve it or
 // reject it (with a reason), reopen it; who reviews it and by when. Its
-// history is the response's change log. For the form's reviewers only.
+// history is the response's change log. For the form's reviewers only, and on
+// one's own response it only says that somebody else has to review it.
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { CheckCircle2, ClipboardCheck, Loader2, RotateCcw, XCircle } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 
@@ -12,6 +14,7 @@ import { EmployeePicker, type PickedEmployee } from "@/components/employee-picke
 import { RecordHistory } from "@/components/audit/record-history";
 import type { ReviewRead, ReviewStatus, ReviewUpdate } from "@/dto/submission/submission";
 import { formatLocale } from "@/i18n/dynamic";
+import { HttpError } from "@/services/http";
 import { SubmissionService } from "@/services/submission/submission";
 import { showErrorToast, showSuccessToast } from "@/utils/toaster/toaster";
 
@@ -29,15 +32,23 @@ function toLocalInput(iso: string | null): string {
 }
 const fromLocalInput = (value: string): string | null => (value ? new Date(value).toISOString() : null);
 
-export default function ReviewPanel({ submissionId }: { submissionId: number }) {
+export default function ReviewPanel({ submissionId, own = false }: { submissionId: number; own?: boolean }) {
   const t = useTranslations("submissions.review");
   const locale = useLocale();
   const [review, setReview] = useState<ReviewRead | null>(null);
+  // an employee sent it, whom it names: they are told why it is rejected
+  const [senderReads, setSenderReads] = useState(false);
   const [assignee, setAssignee] = useState<PickedEmployee | null>(null);
   const [due, setDue] = useState("");
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [historyKey, setHistoryKey] = useState(0);
+
+  const show = useCallback((r: ReviewRead) => {
+    setReview(r);
+    setAssignee(r.assignee_id ? { id: r.assignee_id, name: r.assignee_name ?? "" } : null);
+    setDue(toLocalInput(r.due_at));
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -45,9 +56,8 @@ export default function ReviewPanel({ submissionId }: { submissionId: number }) 
       .getById(submissionId)
       .then((s) => {
         if (cancelled || !s.review) return;
-        setReview(s.review);
-        setAssignee(s.review.assignee_id ? { id: s.review.assignee_id, name: s.review.assignee_name ?? "" } : null);
-        setDue(toLocalInput(s.review.due_at));
+        show(s.review);
+        setSenderReads(s.user_id != null && !s.anonymous);
       })
       .catch(() => {
         // the rest of the page says what went wrong
@@ -55,7 +65,7 @@ export default function ReviewPanel({ submissionId }: { submissionId: number }) 
     return () => {
       cancelled = true;
     };
-  }, [submissionId]);
+  }, [submissionId, show]);
 
   if (!review) return null;
 
@@ -63,22 +73,24 @@ export default function ReviewPanel({ submissionId }: { submissionId: number }) 
     setBusy(action);
     try {
       const saved = await submissionService.changeReview(submissionId, payload);
-      if (saved.review) {
-        setReview(saved.review);
-        setAssignee(saved.review.assignee_id ? { id: saved.review.assignee_id, name: saved.review.assignee_name ?? "" } : null);
-        setDue(toLocalInput(saved.review.due_at));
-      }
+      if (saved.review) show(saved.review);
       setReason("");
       setHistoryKey((k) => k + 1);
       showSuccessToast(t("saved"));
     } catch (e) {
       showErrorToast(e instanceof Error ? e.message : t("failed"));
+      // a workflow took it since the page was opened: the buttons go
+      if (e instanceof HttpError && e.code === "submissions.review_by_workflow") {
+        setReview((r) => r && { ...r, by_workflow: true });
+      }
     } finally {
       setBusy(null);
     }
   }
 
   const status = review.status;
+  // the reason of a rejection, never why it was reopened
+  const senderToldWhy = status === "in_review" && senderReads;
   const move = (to: ReviewStatus, needsReason = false) => {
     if (needsReason && !reason.trim()) {
       showErrorToast(t("reasonNeeded"));
@@ -100,9 +112,13 @@ export default function ReviewPanel({ submissionId }: { submissionId: number }) 
         <span className="text-xs px-2 py-0.5 rounded-full border border-border bg-muted text-foreground">
           {status ? t(`status.${status}`) : t("status.none")}
         </span>
-        {review.overdue && <span className="text-xs px-2 py-0.5 rounded-full border border-destructive text-destructive">{t("overdue")}</span>}
-        {dueText && <span className="text-xs text-muted-foreground">{t("dueOn", { date: dueText })}</span>}
+        {!own && review.overdue && <span className="text-xs px-2 py-0.5 rounded-full border border-destructive text-destructive">{t("overdue")}</span>}
+        {!own && dueText && <span className="text-xs text-muted-foreground">{t("dueOn", { date: dueText })}</span>}
       </div>
+      {own ? (
+        <p className="text-sm text-muted-foreground">{t("ownResponse")}</p>
+      ) : (
+      <>
       {review.reason && (
         <p className="text-sm text-foreground border-s-2 border-border ps-3">
           <span className="text-muted-foreground">{t("reasonLabel")} </span>
@@ -130,10 +146,25 @@ export default function ReviewPanel({ submissionId }: { submissionId: number }) 
         {busy === "details" ? t("saving") : t("saveDetails")}
       </button>
 
+      {review.by_workflow ? (
+        <p className="rounded-md border border-border bg-muted px-3 py-2 text-sm text-foreground">
+          {t("byWorkflow")}{" "}
+          <Link href="/tasks" className="font-medium text-primary hover:underline">{t("openTasks")}</Link>
+        </p>
+      ) : (
+      <>
       <label className="flex flex-col gap-1 text-xs text-muted-foreground">
         {status === "in_review" ? t("reasonForReject") : t("reasonForReopen")}
-        <textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={2} maxLength={1000} className={`${inputCls} resize-y`} />
+        <textarea
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+          rows={2}
+          maxLength={1000}
+          aria-describedby={senderToldWhy ? "review-reason-readers" : undefined}
+          className={`${inputCls} resize-y`}
+        />
       </label>
+      {senderToldWhy && <p id="review-reason-readers" className="text-xs text-muted-foreground">{t("reasonReaders")}</p>}
 
       <div className="flex flex-wrap gap-2">
         {status === null && (
@@ -161,8 +192,12 @@ export default function ReviewPanel({ submissionId }: { submissionId: number }) 
           </button>
         )}
       </div>
+      </>
+      )}
 
       <RecordHistory key={historyKey} entityType="submission" entityId={submissionId} />
+      </>
+      )}
     </section>
   );
 }

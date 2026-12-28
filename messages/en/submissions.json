@@ -12,7 +12,8 @@
     "formNumber": "Form #",
     "about": "About",
     "form": "Form",
-    "review": "Review"
+    "review": "Review",
+    "decision": "Decision"
   },
   "allStatuses": "All statuses",
   "status": {
@@ -134,7 +135,11 @@
     "start": "Start review",
     "approve": "Approve",
     "reject": "Reject",
-    "reopen": "Reopen"
+    "reopen": "Reopen",
+    "byWorkflow": "A workflow decides this response, so it is approved or rejected in Tasks by whoever is asked.",
+    "openTasks": "Go to Tasks",
+    "ownResponse": "You sent this response, so somebody else has to review it.",
+    "reasonReaders": "If you reject, the person who sent this will read your reason."
   },
   "bulk": {
     "title": "Grade several answers at once",
@@ -159,5 +164,14 @@
     "partly": "{graded} graded, {failed} couldn't be graded. See the notes under them.",
     "saveFailed": "Couldn't save the marks",
     "open": "Grade several at once"
+  },
+  "decision": {
+    "title": "Decision",
+    "pending": "In progress",
+    "approved": "Approved",
+    "rejected": "Not approved",
+    "pendingHint": "Being handled. You'll see the decision here.",
+    "reason": "Reason:",
+    "noReason": "none was given."
   }
 }

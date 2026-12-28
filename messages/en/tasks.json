@@ -129,5 +129,10 @@
   "commentNeededReturn": "Write why you return it before sending.",
   "statusLabel": "Status",
   "emptyDoneAll": "No task of the organisation is decided yet",
-  "emptyDoneAllHint": "Tasks that anyone approves, rejects or finishes are listed here."
+  "emptyDoneAllHint": "Tasks that anyone approves, rejects or finishes are listed here.",
+  "commentReaders": {
+    "reject": "If you reject, the person who sent this will read your comment. If you approve, they won't.",
+    "return": "If you return it, the person who sent this will read your comment. If you approve, they won't.",
+    "noSender": "Your comment stays with those who handle this response. It isn't sent to anyone."
+  }
 }

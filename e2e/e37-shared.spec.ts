@@ -1,22 +1,19 @@
 import AxeBuilder from "@axe-core/playwright";
 import { test, type Page } from "@playwright/test";
 
-import enOrganisation from "../messages/en/organisation.json";
-import { complaints, refused } from "./forms-e29";
+import { complaints } from "./forms-e29";
 import {
   approvalDocument, canvasOf, dragBy, expect, expectSaved, filled, keptBy, panelOf, stepOf, TEXT, World, type Look, type Person,
 } from "./workflows-e37";
-import { API_URL, USERS } from "./users";
 
 // E3.7: what the workflow and task screens have in common. Arabic, the dark
-// theme, accessibility and what they leave in the browser; and the panel of
-// the background worker. What the screens do is in e37-workflow-builder.spec.ts
-// and e37-tasks.spec.ts. Undo, redo and saving by itself in the form builder,
+// theme, accessibility and what they leave in the browser. The page on the
+// background jobs is in m3-health.spec.ts. What the screens do is in
+// e37-workflow-builder.spec.ts and e37-tasks.spec.ts. Undo, redo and saving by itself in the form builder,
 // which shares its history with the workflow builder, are in
 // e210-question-options.spec.ts ("saves the draft by itself...").
 //
-// All in throwaway organisations (the isolation fixture, tag e37shared). The
-// platform admin only looks.
+// All in throwaway organisations (the isolation fixture, tag e37shared).
 
 // one worker, but each test stands alone: a failure doesn't skip the others
 test.describe.configure({ mode: "default" });
@@ -24,7 +21,6 @@ test.setTimeout(3 * 60_000);
 
 const { canvas: C, settings: S, workflows: W, tasks: T } = TEXT.en;
 const AR = TEXT.ar;
-const HEALTH = enOrganisation.workerHealth;
 const SECRET = `سر${Date.now()}`; // an answer
 const STEPS = {
   start: "وصل الطلب", condition: "كم يومًا", branch: "أكثر من ثلاثة", ask: "قرار المدير", yes: "قُبل الطلب", no: "رُفض الطلب",
@@ -213,31 +209,6 @@ test("no serious accessibility problem on the four screens", async () => {
     await world.closePages();
   }
   expect(found).toEqual([]);
-});
-
-// ── the background worker ───────────────────────────────────────────────────
-
-test("only a platform admin sees how the background worker does", async () => {
-  const heading = (page: Page) => page.getByRole("heading", { name: HEALTH.title, exact: true });
-  const platform = await world.page({ state: USERS.platformAdmin.storage }, "/organisation");
-  const panel = platform.locator("section").filter({ has: heading(platform) });
-  await expect(panel.getByText(HEALTH.okTitle, { exact: true }).or(panel.getByText(HEALTH.lateTitle, { exact: true }))).toBeVisible();
-  await expect(panel.getByRole("table", { name: HEALTH.queues }).getByRole("row")).toHaveCount(1 + Object.keys(HEALTH.queueName).length);
-  const again = platform.waitForResponse((r) => r.url() === `${API_URL}/jobs/health`);
-  await panel.getByRole("button", { name: HEALTH.refresh, exact: true }).click();
-  expect((await again).status()).toBe(200);
-  await expect(panel.getByRole("button", { name: HEALTH.refresh, exact: true })).toBeEnabled();
-
-  // an organisation's admin, with every permission in it
-  const asked: string[] = [];
-  const page = await world.page(world.admin, "/organisation", {}, (p) => {
-    p.on("request", (r) => { if (r.url().startsWith(`${API_URL}/jobs/`)) asked.push(r.url()); });
-  });
-  await expect(page.getByRole("region", { name: enOrganisation.teams.title, exact: true })).toBeVisible();
-  await page.waitForLoadState("networkidle"); // whatever its panels ask for, they have asked
-  await expect(heading(page)).toHaveCount(0);
-  expect(asked).toEqual([]);
-  await refused(await world.admin.api.get("/jobs/health"), 403);
 });
 
 // ── what stays in the browser ───────────────────────────────────────────────

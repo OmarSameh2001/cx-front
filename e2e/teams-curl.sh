@@ -141,6 +141,7 @@ notify() { call "$1" POST /notifications/test '{"channels":["teams"],"locale":"e
 echo "nothing set"
 call a GET /teams; expect 200 "A reads its setting"; keep
 truthy "d.configured===false&&!d.webhook_masked" "none set"
+truthy "d.channel_on===true" "and told that this server does send on Teams"
 call a POST /teams/test; expect 404 "testing without a webhook"
 call agent GET /teams; expect 403 "an agent can't read it"
 call agent PUT /teams "{\"webhook_url\":\"$HOOK_A\"}"; expect 403 "an agent can't set it"; keep
@@ -270,7 +271,7 @@ stop_api; start_api true; wait_for "$API/docs" 90
 
 echo "set and masked"
 call a PUT /teams "{\"webhook_url\":\"$HOOK_A\"}"; expect 200 "A sets its webhook"; keep
-truthy "d.configured===true&&d.webhook_masked==='••••RETA'" "masked: only the last four"
+truthy "d.configured===true&&d.webhook_masked==='••••RETA'&&d.channel_on===true" "masked: only the last four"
 call a GET /teams; expect 200 "A reads it again"; keep
 call b GET /teams; keep; truthy "d.configured===false" "B still has none"
 notify b; truthy "d.results[0].status==='skipped'" "B's notification doesn't use A's webhook"

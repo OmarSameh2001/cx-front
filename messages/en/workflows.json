@@ -57,6 +57,33 @@
       "submit": "Create",
       "creating": "Creating...",
       "failed": "Couldn't create the workflow."
+    },
+    "templates": {
+      "open": "Start from a template",
+      "title": "Start from a template",
+      "hint": "Choose one. It opens in the builder, where you can change everything before publishing it.",
+      "loading": "Loading the templates...",
+      "loadFailed": "Couldn't load the templates.",
+      "none": "There are no templates.",
+      "back": "All templates",
+      "name": "Name",
+      "fill": "What is your organisation's own",
+      "fillHint": "All of it is needed. A unit left empty would mean the unit of whoever sends the request, so the request could go to their own unit instead of HR.",
+      "fillHintForm": "It is needed: the workflow starts when someone answers this form.",
+      "field": {
+        "form": "The form that starts it",
+        "role": "{step}: the role that decides",
+        "unit": "{step}: the unit where that role is",
+        "escalation": "{step}, when nobody answers in time: the unit whose head decides instead",
+        "formHint": "Only a published form can start a workflow."
+      },
+      "choose": {
+        "form": "Choose a form",
+        "role": "Choose a role",
+        "unit": "Choose a unit"
+      },
+      "needed": "Choose one.",
+      "submit": "Create and open"
     }
   },
   "versions": {
@@ -113,5 +140,12 @@
       "outcome": "outcome",
       "other": "other settings"
     }
+  },
+  "affected": {
+    "title": "Publishing this form affects what is already running",
+    "body": "The form is published. What is listed here still uses it as it was before, and needs a change.",
+    "workflows": "Live workflows with problems",
+    "dashboards": "Dashboards with a chart on a question that is gone",
+    "failed": "The form is published, but it couldn't be checked whether live workflows and dashboards still fit it."
   }
 }

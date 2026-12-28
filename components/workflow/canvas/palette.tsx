@@ -1,10 +1,10 @@
 "use client";
 
 import type { DragEvent } from "react";
-import { Plus, TriangleAlert } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 
-import { MAX_NODES, NOT_RUNNABLE, PALETTE, type NodeType, type WorkflowDocument } from "@/dto/workflow/document";
+import { MAX_NODES, PALETTE, type NodeType, type WorkflowDocument } from "@/dto/workflow/document";
 import { hasTrigger } from "@/utils/workflow/document-edit";
 import { StepIcon } from "./step-icon";
 
@@ -38,17 +38,12 @@ export function Palette({ document, onAdd }: { document: WorkflowDocument; onAdd
               disabled={full}
               onDragStart={(e) => drag(e, type)}
               onClick={() => onAdd(type)}
-              aria-label={NOT_RUNNABLE.has(type) ? t("addNotRunnable", { type: tn(type) }) : t("add", { type: tn(type) })}
-              title={NOT_RUNNABLE.has(type) ? t("notRunnable") : undefined}
+              aria-label={t("add", { type: tn(type) })}
               className="flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-md border border-border bg-card px-3 py-2 text-start text-sm text-card-foreground transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-card"
             >
               <StepIcon type={type} />
               <span className="min-w-0 flex-1">{tn(type)}</span>
-              {NOT_RUNNABLE.has(type) ? (
-                <TriangleAlert className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-              ) : (
-                <Plus className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-              )}
+              <Plus className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
             </button>
           </li>
         ))}

@@ -21,17 +21,12 @@ const search: Record<Kind, (text?: string) => Promise<LookupResult[]>> = {
   units: (text) => lookups.units(text, LIMIT),
 };
 
-/** Picks a form, a role or a unit from those the person may see. The one
- * stored shows by the name the workflow came with, whether or not it is
- * among them. */
-export function IdPicker({
-  kind, value, placeholder, clearable, onPick, onClear, id, disabled, label, ...aria
-}: {
+interface PickerProps {
   kind: Kind;
   value: number | null;
   placeholder: string;
   clearable?: boolean;
-  onPick: (id: number) => void;
+  onPick: (id: number, name: string) => void;
   onClear?: () => void;
   id?: string;
   disabled?: boolean;
@@ -39,9 +34,30 @@ export function IdPicker({
   label?: string;
   "aria-invalid"?: true;
   "aria-describedby"?: string;
-}) {
-  const t = useTranslations("workflowSettings.picker");
+}
+
+/** LookupPicker in the settings panel. The one stored shows by the name the
+ * workflow came with, whether or not it is among them. */
+export function IdPicker({ onPick, disabled, ...props }: PickerProps) {
   const { nameOf, onReferences, readOnly } = useSettings();
+  return (
+    <LookupPicker
+      {...props}
+      disabled={disabled || readOnly}
+      name={props.value === null ? null : nameOf(props.kind, props.value)}
+      onPick={(id, name) => {
+        onReferences(props.kind, id, name);
+        onPick(id, name);
+      }}
+    />
+  );
+}
+
+/** Picks a form, a role or a unit from those the person may see. `name`: of the one picked. */
+export function LookupPicker({
+  kind, value, name: picked, placeholder, clearable, onPick, onClear, id, disabled: off = false, label, ...aria
+}: PickerProps & { name: string | null }) {
+  const t = useTranslations("workflowSettings.picker");
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   // the list goes with what has the focus in it
@@ -73,15 +89,15 @@ export function IdPicker({
     };
   }, [open, text, kind]);
 
-  const off = disabled || readOnly;
-  const name = value === null ? placeholder : nameOf(kind, value);
+  const name = value === null ? placeholder : (picked ?? "");
   const note = "px-3 py-2 text-muted-foreground";
 
   return (
     <div className="relative min-w-0 w-full" onKeyDown={(e) => {
       if (e.key !== "Escape" || !open) return;
-      // only the list closes, not the sheet it may be in
+      // only the list closes, not the sheet or the dialog it may be in
       e.stopPropagation();
+      e.preventDefault();
       close();
     }}>
       <div className="flex items-center gap-1">
@@ -146,8 +162,7 @@ export function IdPicker({
                       dir="auto"
                       aria-current={r.id === value || undefined}
                       onClick={() => {
-                        onReferences(kind, r.id, r.name);
-                        onPick(r.id);
+                        onPick(r.id, r.name);
                         close();
                       }}
                       className="w-full break-words px-3 py-2 text-start hover:bg-accent aria-[current]:font-medium"
