@@ -74,7 +74,9 @@
     "approved": "Approved",
     "rejected": "Rejected",
     "otherwise": "Otherwise",
-    "branch": "Branch {number}"
+    "branch": "Branch {number}",
+    "happened": "It happened",
+    "timeout": "Time ran out"
   },
   "connections": {
     "title": "Where it goes next",
@@ -97,7 +99,6 @@
     "noLimit": "No limit",
     "delete": "Delete the connection"
   },
-  "notRunnable": "This kind of step can't run yet. Take it out to be able to publish.",
   "empty": "Nothing here yet. Start with a trigger, then add the steps that follow and connect them.",
   "emptyReadOnly": "This workflow has no steps yet.",
   "summary": {
@@ -126,7 +127,9 @@
       "completed": "Ends as completed",
       "approved": "Ends as approved",
       "rejected": "Ends as rejected"
-    }
+    },
+    "waitGraded": "Until it is graded",
+    "waitReviewed": "Until it is reviewed"
   },
   "issues": {
     "title": "To fix before publishing",

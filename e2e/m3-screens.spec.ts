@@ -279,11 +279,11 @@ test.describe("who only reads workflows", () => {
   });
 });
 
-// ── B6: the "form" step ─────────────────────────────────────────────────────
+// ── B6: the "form" step, which runs since T4.1.5 ────────────────────────────
 
-test("an old draft with a form step opens and says why it can't be published; the palette has none", async ({ page }) => {
+test("a draft with a form step saved before it had all its settings opens, and says what to fix; the palette has it", async ({ page }) => {
   const id = 987654322;
-  const why = "This step can't run yet: remove it to publish the workflow";
+  const why = "Choose the form";
   await mock(page, `/workflows/${id}`, {
     GET: () => ({
       id, name: "Old draft", description: null, status: "draft", version: null, created_by: null,
@@ -296,14 +296,15 @@ test("an old draft with a form step opens and says why it can't be published; th
   });
   await mock(page, `/workflows/${id}/references`, { GET: () => ({ forms: {}, roles: {}, units: {}, employees: {}, workflows: {} }) });
   await mock(page, `/workflows/${id}/check`, {
-    POST: () => ({ issues: [{ code: "workflow_checks.step_not_supported", node_id: "ask", edge_id: null, field: null, message: why }] }),
+    POST: () => ({ issues: [{ code: "workflow_checks.form_missing", node_id: "ask", edge_id: null, field: "config.form_id", message: why }] }),
   });
   await page.goto(`/workflow/${id}`);
   await expect(page.getByText("Fill in the rest").first()).toBeVisible();
-  await expect(page.getByText(enCanvas.notRunnable)).toBeVisible();
   const add = (type: string) => page.getByRole("button", { name: enCanvas.palette.add.replace("{type}", type), exact: true });
   await expect(add(enWorkflows.nodeType.task)).toBeVisible();
-  await expect(add(enWorkflows.nodeType.form)).toHaveCount(0);
+  await expect(add(enWorkflows.nodeType.form)).toBeVisible();
+  // set up on the canvas with T4.3.6
+  await expect(add(enWorkflows.nodeType.sub_workflow)).toHaveCount(0);
   await page.getByRole("button", { name: enCanvas.header.check, exact: true }).click();
   await expect(page.getByRole("region", { name: enCanvas.issues.title }).getByText(why)).toBeVisible();
 });

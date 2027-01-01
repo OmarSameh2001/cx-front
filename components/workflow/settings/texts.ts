@@ -39,12 +39,13 @@ const FIXED_NAMES = {
 /** The sources of a step's rules, in the page's language. */
 export function useSourceLabels() {
   const t = useTranslations("workflowSettings");
+  const tLogic = useTranslations("builder.logic");
   const tStatus = useTranslations("submissions.status");
   const tUnit = useTranslations("organisation.unitTypes");
   const namesOf = useStepNames();
 
   const choiceLabel = (source: SourceInfo, value: string): string => {
-    if (source.of === "decision") return t(`outcome.${value as "approved" | "rejected" | "done"}`);
+    if (source.of === "decision") return t(`outcome.${value as "approved" | "rejected" | "done" | "completed"}`);
     if (source.path === "submission.status") return tStatus(value as (typeof SUBMISSION_STATUSES)[number]);
     if (source.path === "unit.type") return tUnit(value as UnitType);
     // a mapped answer's choices are the form's own words
@@ -61,6 +62,10 @@ export function useSourceLabels() {
           ? t("source.field", { name: s.name })
           : s.of === "decision"
             ? t("source.decision", { step: names[s.name] })
+            : s.of === "answer"
+              ? t(s.row === undefined ? "source.answer" : "source.answerRow", {
+                  step: names[s.name], question: s.question?.trim() || tLogic("untitled"), row: s.row ?? "",
+                })
             : t(`source.${FIXED_NAMES[s.path as keyof typeof FIXED_NAMES]}`),
       ...(s.values && { choices: s.values.map((value) => ({ value, label: choiceLabel(s, value) })) }),
     }));

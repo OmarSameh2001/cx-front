@@ -16,7 +16,7 @@ function person(path: string, rule: PersonRule): string[] {
   return [path];
 }
 
-function deadline(config: Extract<WorkflowNode, { type: "approval" | "task" }>["config"]): string[] {
+function deadline(config: Extract<WorkflowNode, { type: "approval" | "task" | "form" }>["config"]): string[] {
   const at = "config.deadline";
   const escalation = config.deadline?.escalation;
   if (!config.deadline) return [at];
@@ -53,6 +53,13 @@ export function anchorsOf(node: WorkflowNode): string[] {
       return [
         "name", "config.form_id",
         ...(node.config.assignee ? person("config.assignee", node.config.assignee) : ["config.assignee"]),
+        "config.instructions", ...deadline(node.config), "config.channels",
+      ];
+    case "wait":
+      return [
+        "name", "config.event", "config.time",
+        ...(node.config.duration ? ["config.duration.amount", "config.duration.unit"] : []),
+        ...(node.config.until !== null ? ["config.until"] : []),
       ];
     case "action":
       return ["name", "config.run"];

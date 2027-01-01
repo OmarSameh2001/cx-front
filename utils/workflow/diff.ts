@@ -30,6 +30,7 @@ export type SettingKey =
   | "message"
   | "action"
   | "duration"
+  | "event"
   | "workflow"
   | "outcome"
   | "other";
@@ -78,6 +79,7 @@ const SETTING_OF: Record<string, SettingKey> = {
   params: "message",
   run: "action",
   duration: "duration",
+  event: "event",
   workflow_id: "workflow",
   inputs: "data",
   outcome: "outcome",

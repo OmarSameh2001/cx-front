@@ -61,12 +61,12 @@ export function TaskHistoryPanel({
                 <p className="text-xs text-foreground">
                   {e.outcome ? (
                     <span className={e.outcome === "rejected" ? "font-medium text-destructive" : "font-medium"}>
-                      {outcomeLabel(e.outcome)}
+                      {outcomeLabel(e.outcome, e.kind)}
                       {e.decided_at && <span className="font-normal text-muted-foreground"> · {when(e.decided_at)}</span>}
                     </span>
                   ) : e.status === "open" ? (
                     <span className="inline-flex flex-wrap gap-x-2">
-                      <span>{t("history.waiting")}</span>
+                      <span>{t(e.kind === "form" ? "history.waitingForm" : "history.waiting")}</span>
                       <Deadline task={e} />
                     </span>
                   ) : (

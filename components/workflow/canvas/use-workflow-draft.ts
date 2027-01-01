@@ -325,6 +325,27 @@ export function useWorkflowDraft({
     };
   }, [formId]);
 
+  // ── what the forms filled in on the way ask ───────────────────────────────
+
+  const [stepForms, setStepForms] = useState<Record<number, WorkflowFormFields>>({});
+  const askedForms = useRef(new Set<number>());
+  const stepFormIds = [
+    ...new Set(draft.document.nodes.flatMap((n) => (n.type === "form" && n.config.form_id !== null ? [n.config.form_id] : []))),
+  ].join(",");
+  useEffect(() => {
+    const ids = stepFormIds.split(",").filter(Boolean).map(Number).filter((x) => !askedForms.current.has(x));
+    if (ids.length === 0) return;
+    ids.forEach((x) => askedForms.current.add(x));
+    void Promise.allSettled(ids.map((x) => service.formFields(x))).then((answers) => {
+      if (!alive.current) return;
+      const read = answers.flatMap((a) => (a.status === "fulfilled" ? [[a.value.form_id, a.value] as const] : []));
+      if (read.length > 0) setStepForms((forms) => ({ ...forms, ...Object.fromEntries(read) }));
+      // said once, however many there are
+      const failed = answers.find((a) => a.status === "rejected" && !(a.reason instanceof HttpError && a.reason.status === 404));
+      if (failed?.status === "rejected") formFailed(failed.reason);
+    });
+  }, [stepFormIds]);
+
   return {
     draft,
     setDraft,
@@ -355,6 +376,8 @@ export function useWorkflowDraft({
     addReference: (kind: keyof WorkflowReferences, refId: number, name: string) =>
       setReferences((r) => ({ ...r, [kind]: { ...r[kind], [refId]: name } })),
     formFields: form !== null && form.id === formId ? form.fields : null,
+    /** By form id; one that isn't there yet, or couldn't be read, is missing. */
+    stepForms,
   };
 }
 export type WorkflowDraftState = ReturnType<typeof useWorkflowDraft>;

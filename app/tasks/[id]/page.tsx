@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { use, useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, Check, Loader2, Pencil, RotateCcw, X } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { ArrowLeft, Check, ClipboardList, Loader2, Pencil, RotateCcw, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useAuth } from "@/app/_providers/auth-provider";
 import { EmployeePicker, type PickedEmployee } from "@/components/employee-picker";
@@ -29,6 +30,7 @@ const submissionService = new SubmissionService();
 const STALE = new Set([
   "workflow_tasks.already_claimed", "workflow_tasks.already_decided", "workflow_tasks.closed",
   "workflow_tasks.own_request", "workflow_tasks.not_found", "workflow_tasks.not_reassignable",
+  "workflow_tasks.already_answered",
 ]);
 const PICKER_PERMISSIONS = ["employees:create", "employees:update", "units:create", "units:update"];
 
@@ -62,6 +64,7 @@ function TaskScreen({ id }: { id: number }) {
   const { user, isAdmin, permissions } = useAuth();
   const userId = user?.id ?? null;
   const pickerScope = isAdmin || PICKER_PERMISSIONS.some((p) => permissions[p]) ? "organisation" : "units";
+  const router = useRouter();
   const person = usePerson();
   const relative = useRelative();
   const when = useWhen();
@@ -74,7 +77,7 @@ function TaskScreen({ id }: { id: number }) {
   const [historyFailed, setHistoryFailed] = useState(false);
   const [comment, setComment] = useState("");
   const [commentMissing, setCommentMissing] = useState(false);
-  const [busy, setBusy] = useState<Decision | "claim" | "reassign" | null>(null);
+  const [busy, setBusy] = useState<Decision | "claim" | "reassign" | "answer" | null>(null);
   const [decided, setDecided] = useState(false);
   const [next, setNext] = useState<number | null>(null);
   const [assignee, setAssignee] = useState<PickedEmployee | null>(null);
@@ -207,6 +210,20 @@ function TaskScreen({ id }: { id: number }) {
     }
   }
 
+  // starts the form, or goes on with it, on the page where forms are filled in
+  async function answer() {
+    if (!task || busy) return;
+    setBusy("answer");
+    try {
+      const { form_id } = await taskService.answer(id);
+      // stays busy until the other page is there
+      router.push(`/exam/${form_id}?answer=${id}`);
+    } catch (e) {
+      await afterError(e);
+      setBusy(null);
+    }
+  }
+
   function reassign() {
     if (!task || !assignee || busy) return;
     const target = assignee;
@@ -279,6 +296,7 @@ function TaskScreen({ id }: { id: number }) {
     ? [...(history ?? [])].reverse().find((h) => h.outcome === "rejected" && h.comment)?.comment ?? null
     : null;
   const showBar = task.can_decide || task.can_claim;
+  const claimHint = t(task.kind === "form" ? "claimHintForm" : "claimHint");
   const required = task.comment_required_on_reject;
   const returns = task.returns_on_reject;
 
@@ -309,7 +327,7 @@ function TaskScreen({ id }: { id: number }) {
               <div className="flex gap-1">
                 <dt className="text-muted-foreground">{t("outcomeLabel")}:</dt>
                 <dd className={task.outcome === "rejected" ? "font-medium text-destructive" : "font-medium text-foreground"}>
-                  {task.outcome === "rejected" && returns ? t("outcome.returned") : outcomeLabel(task.outcome)}{task.decided_at && ` · ${when(task.decided_at)}`}
+                  {task.outcome === "rejected" && returns ? t("outcome.returned") : outcomeLabel(task.outcome, task.kind)}{task.decided_at && ` · ${when(task.decided_at)}`}
                 </dd>
               </div>
             )}
@@ -332,7 +350,7 @@ function TaskScreen({ id }: { id: number }) {
           <section role="status" className="flex flex-col gap-3 rounded-lg border border-primary/40 bg-primary/10 p-4 text-sm text-foreground">
             <p className="font-medium">
               {t("savedAs", {
-                outcome: task.outcome === "rejected" && returns ? t("outcome.returned") : task.outcome ? outcomeLabel(task.outcome) : "",
+                outcome: task.outcome === "rejected" && returns ? t("outcome.returned") : task.outcome ? outcomeLabel(task.outcome, task.kind) : "",
               })} {t("continuesSoon")}
             </p>
             <div className="flex flex-wrap gap-2">
@@ -357,6 +375,29 @@ function TaskScreen({ id }: { id: number }) {
           <p role="status" className="rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground">
             {t("alreadyDone")}
           </p>
+        )}
+
+        {task.kind === "form" && open && !task.can_answer && task.answer_submission_id != null && (
+          <p role="status" className="rounded-lg border border-primary/40 bg-primary/10 p-4 text-sm font-medium text-foreground">
+            {t("formSent")} {t("continuesSoon")}
+          </p>
+        )}
+        {task.can_answer && (
+          <section className="flex flex-col gap-3 rounded-lg border border-border bg-card p-5 text-card-foreground shadow-sm">
+            <h2 className="text-base font-semibold text-foreground">{t("fillForm.title")}</h2>
+            {task.form_step?.form_name && <p dir="auto" className="break-words text-sm text-foreground">{task.form_step.form_name}</p>}
+            <p className="text-sm text-muted-foreground">{t("fillForm.hint")}</p>
+            <button
+              type="button"
+              onClick={() => void answer()}
+              disabled={busy != null}
+              aria-busy={busy === "answer"}
+              className="inline-flex items-center justify-center gap-2 self-start rounded-md bg-primary px-5 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50 pointer-coarse:min-h-11"
+            >
+              {busy === "answer" ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <ClipboardList className="h-4 w-4" aria-hidden="true" />}
+              {t(busy === "answer" ? "fillForm.opening" : task.answer_submission_id != null ? "fillForm.continue" : "fillForm.start")}
+            </button>
+          </section>
         )}
 
         {task.kind === "revision" && returnedReason && (
@@ -385,7 +426,7 @@ function TaskScreen({ id }: { id: number }) {
           )}
         </section>
 
-        <TaskWhyPanel why={task.why} />
+        <TaskWhyPanel why={task.why} kind={task.kind} />
         <TaskHistoryPanel
           entries={history} loading={historyLoading} failed={historyFailed} currentId={task.id} onRetry={() => void loadHistory()}
         />
@@ -511,7 +552,7 @@ function TaskScreen({ id }: { id: number }) {
                   onClick={() => void claim()}
                   disabled={busy != null}
                   aria-busy={busy === "claim"}
-                  title={t("claimHint")}
+                  title={claimHint}
                   className="inline-flex items-center justify-center gap-2 rounded-md border border-border bg-background px-4 py-2 text-sm text-foreground transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50 pointer-coarse:min-h-11"
                 >
                   {busy === "claim" ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <RotateCcw className="h-4 w-4" aria-hidden="true" />}
@@ -522,7 +563,7 @@ function TaskScreen({ id }: { id: number }) {
             {task.can_decide && task.kind === "approval" && returns && (
               <p className="text-xs text-muted-foreground">{t("returnHint")}</p>
             )}
-            {task.can_claim && <p className="text-xs text-muted-foreground">{t("claimHint")}</p>}
+            {task.can_claim && <p className="text-xs text-muted-foreground">{claimHint}</p>}
           </div>
         </div>
       )}

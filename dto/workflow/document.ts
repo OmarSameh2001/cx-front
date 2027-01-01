@@ -75,7 +75,13 @@ export interface TaskConfig {
   deadline: Deadline | null;
   channels: Channel[];
 }
-export interface FormConfig { form_id: number | null; assignee: PersonRule | null }
+export interface FormConfig {
+  form_id: number | null;
+  assignee: PersonRule | null;
+  instructions: string;
+  deadline: Deadline | null;
+  channels: Channel[];
+}
 export type ReviewStatus = "in_review" | "approved" | "rejected";
 export interface ActionConfig {
   run: { action: "submission.set_review_status"; status: ReviewStatus | null } | null;
@@ -87,7 +93,15 @@ export interface NotifyConfig {
   params: RuleFields;
   channels: Channel[];
 }
-export interface WaitConfig { duration: { amount: number; unit: TimeUnit } | null; until: Rule | null }
+// what a wait step can wait for, besides a time: that the response is graded,
+// or that its review came to approved or rejected
+export type WaitEvent = "submission.graded" | "submission.reviewed";
+export interface WaitConfig {
+  // a time: one of the two at most. With an event it is the longest wait
+  duration: { amount: number; unit: TimeUnit } | null;
+  until: Rule | null;
+  event: WaitEvent | null;
+}
 export interface SubWorkflowConfig { workflow_id: number | null; inputs: RuleFields }
 export type EndOutcome = "completed" | "approved" | "rejected";
 export interface EndConfig { outcome: EndOutcome; channels: Channel[] }
@@ -137,13 +151,11 @@ export const MAX_NODES = 200;
 export const MAX_EDGES = 500;
 export const MAX_BRANCHES = 20;
 
-// The types the canvas offers. form, wait and sub_workflow come with M4.
-export const PALETTE: NodeType[] = ["trigger", "condition", "approval", "task", "action", "notify", "end"];
-
-// The types the engine can't run yet: a workflow with one can't be published
-// (the check reports step_not_supported). An older draft may still hold one,
-// so it opens, with a warning on the node.
-export const NOT_RUNNABLE: ReadonlySet<NodeType> = new Set<NodeType>(["form", "wait", "sub_workflow"]);
+// The types the canvas offers. sub_workflow runs, but has no panel to set it
+// up here yet (T4.3.6): a document that holds one opens with its summary.
+export const PALETTE: NodeType[] = [
+  "trigger", "condition", "approval", "task", "form", "action", "notify", "wait", "end",
+];
 
 /** The ways out of a node, each needing one edge (document.py, output_ports). */
 export function outputPorts(node: WorkflowNode): string[] {
@@ -154,6 +166,9 @@ export function outputPorts(node: WorkflowNode): string[] {
       return [...node.config.branches.map((b) => b.id), "default"];
     case "approval":
       return node.config.on_reject === "return" ? ["approved"] : ["approved", "rejected"];
+    case "wait":
+      // for an event, but not longer than a time: either may come first
+      return node.config.event && (node.config.duration || node.config.until !== null) ? ["next", "timeout"] : ["next"];
     default:
       return ["next"];
   }
@@ -169,10 +184,12 @@ export function defaultConfig<T extends NodeType>(type: T): NodeConfigs[T] {
       channels: ["in_app", "email"],
     }),
     task: () => ({ assignees: [], instructions: "", deadline: null, channels: ["in_app", "email"] }),
-    form: () => ({ form_id: null, assignee: null }),
+    form: () => ({
+      form_id: null, assignee: null, instructions: "", deadline: null, channels: ["in_app", "email"],
+    }),
     action: () => ({ run: null }),
     notify: () => ({ recipients: [], template: "system.message", params: {}, channels: ["in_app"] }),
-    wait: () => ({ duration: null, until: null }),
+    wait: () => ({ duration: null, until: null, event: null }),
     sub_workflow: () => ({ workflow_id: null, inputs: {} }),
     end: () => ({ outcome: "completed", channels: ["in_app", "email"] }),
   };

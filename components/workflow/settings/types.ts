@@ -1,5 +1,6 @@
 import type { WorkflowDocument, WorkflowNode } from "@/dto/workflow/document";
 import type { WorkflowFormFields, WorkflowIssue, WorkflowReferences } from "@/dto/workflow/workflow";
+import type { StepForms } from "./sources";
 
 // Between the canvas (components/workflow/canvas) and the settings panel of
 // the chosen node (./node-settings.tsx): the canvas holds the document, and
@@ -20,5 +21,7 @@ export interface NodeSettingsProps {
   onReferences: (kind: keyof WorkflowReferences, id: number, name: string) => void;
   /** What the trigger's form asks; null while loading, or without a form. */
   formFields: WorkflowFormFields | null;
+  /** What the forms of the form steps ask, by form id. */
+  stepForms: StepForms;
   readOnly: boolean;
 }

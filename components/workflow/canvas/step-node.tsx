@@ -2,10 +2,10 @@
 
 import { createContext, memo, useContext, useEffect, useEffectEvent } from "react";
 import { Handle, Position, useUpdateNodeInternals, type NodeProps } from "@xyflow/react";
-import { CircleAlert, TriangleAlert } from "lucide-react";
+import { CircleAlert } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 
-import { NOT_RUNNABLE, outputPorts } from "@/dto/workflow/document";
+import { outputPorts } from "@/dto/workflow/document";
 import type { WorkflowReferences } from "@/dto/workflow/workflow";
 import { directionOf } from "@/i18n/locales";
 import { nodeWidth } from "@/utils/workflow/document-edit";
@@ -21,7 +21,6 @@ export const ReferencesContext = createContext<WorkflowReferences>({
 /** A step on the canvas: what it is, what it's set to and its ways out. */
 export const StepNode = memo(function StepNode({ id, data, selected, isConnectable }: NodeProps<StepFlowNode>) {
   const { step, title, issues } = data;
-  const t = useTranslations("workflowCanvas");
   const tn = useTranslations("workflows.nodeType");
   // the canvas is left to right in every language; what is written isn't
   const dir = directionOf(useLocale());
@@ -57,12 +56,6 @@ export const StepNode = memo(function StepNode({ id, data, selected, isConnectab
         </div>
         <p className="truncate text-sm font-semibold" title={title}>{title}</p>
         <p className="truncate text-xs text-muted-foreground" title={summary}>{summary}</p>
-        {NOT_RUNNABLE.has(step.type) && (
-          <p className="flex items-start gap-1.5 rounded-md bg-warning px-2 py-1 text-xs text-warning-foreground">
-            <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            {t("notRunnable")}
-          </p>
-        )}
       </div>
       {ports.length > 0 && (
         <div className="flex">

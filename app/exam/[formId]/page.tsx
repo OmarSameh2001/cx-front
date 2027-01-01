@@ -84,6 +84,8 @@ export default function ExamPage({
   // ?edit=<submission id>: change a submitted response (T2.2.11);
   // ?task=<task id>: change a response that a workflow returned to its sender
   // and send it again (E3.7), like ?edit but through the task;
+  // ?answer=<task id>: fill in the form a workflow asks for (T4.1.5). Only its
+  // start and where it leads to afterwards differ from any other attempt;
   // ?prefill=<token>: a prefilled link (T2.2.7). Read once, through the
   // router: coming from another page of the app, the browser's own address
   // is still that page's when this one first renders.
@@ -91,14 +93,21 @@ export default function ExamPage({
   const [link] = useState(() => {
     const edit = Number(searchParams.get("edit"));
     const task = Number(searchParams.get("task"));
+    const answer = Number(searchParams.get("answer"));
+    const isId = (id: number) => Number.isInteger(id) && id > 0;
     return {
-      edit: Number.isInteger(edit) && edit > 0 ? edit : null,
-      task: Number.isInteger(task) && task > 0 ? task : null,
+      edit: isId(edit) ? edit : null,
+      task: isId(task) ? task : null,
+      // changing a response that is there comes first
+      answer: isId(answer) && !isId(edit) && !isId(task) ? answer : null,
       prefill: searchParams.get("prefill"),
     };
   });
   // a returned response is changed like an edited one: no draft, consent or timer
   const editing = link.edit != null || link.task != null;
+  // where an attempt leads once it is over: the task that asked for it, or the response
+  const { answer: askedBy } = link;
+  const whenDone = useCallback((id: number) => (askedBy != null ? `/tasks/${askedBy}` : `/submissions/${id}`), [askedBy]);
   // why the workflow returned it, from the history of the task
   const [returnReason, setReturnReason] = useState<string | null>(null);
   // what was last sent, and its key: a repeat of the same answers (after a
@@ -176,10 +185,22 @@ export default function ExamPage({
             return;
           }
         }
+        let attempt: number | null = null;
+        if (link.answer != null) {
+          const asked = await taskService.getById(link.answer);
+          if (cancelled) return;
+          if (!asked.can_answer || asked.answer_submission_id == null || asked.form_step?.form_id !== Number(formId)) {
+            // Sent already, not this one's to fill in, or no attempt under way:
+            // a new one, which may be timed, starts only from the task's button
+            router.replace(whenDone(0));
+            return;
+          }
+          attempt = asked.answer_submission_id;
+        }
         const s = returned
           ? await submissionService.getById(returned.submission_id!)
-          : link.edit != null
-            ? await submissionService.getById(link.edit)
+          : link.edit != null || attempt != null
+            ? await submissionService.getById((link.edit ?? attempt)!)
             : await submissionService.start({ form_id: Number(formId), prefill: link.prefill });
         if (cancelled) return;
         if (returned && s.form_id !== Number(formId)) {
@@ -192,7 +213,7 @@ export default function ExamPage({
         }
         if (s.status !== "in_progress" && link.edit == null && link.task == null) {
           // already finalized — go view it
-          router.replace(`/submissions/${s.id}`);
+          router.replace(whenDone(s.id));
           return;
         }
         const f = link.task != null ? await taskService.form(link.task) : await submissionService.getForm(s.id);
@@ -217,7 +238,7 @@ export default function ExamPage({
     return () => {
       cancelled = true;
     };
-  }, [formId, router, link]);
+  }, [formId, router, link, whenDone]);
 
   // --- live clock for countdown ---
   useEffect(() => {
@@ -237,7 +258,7 @@ export default function ExamPage({
           setSubmission(latest);
           if (latest.status !== "in_progress") {
             showWarningToast(t("nowStatus", { status: translated(tt, `status.${latest.status}`, latest.status) }));
-            router.replace(`/submissions/${latest.id}`);
+            router.replace(whenDone(latest.id));
           }
         })
         .catch(() => {
@@ -250,7 +271,7 @@ export default function ExamPage({
       window.removeEventListener("focus", onFocus);
       document.removeEventListener("visibilitychange", onFocus);
     };
-  }, [router, t, tt]);
+  }, [router, t, tt, whenDone]);
 
   // --- block tab close / refresh while in progress ---
   useEffect(() => {
@@ -384,7 +405,7 @@ export default function ExamPage({
       submittedRef.current = true;
       showSuccessToast(t("saved"));
       if (final.ending) setFinished({ id: final.id, ending: final.ending });
-      else router.replace(`/submissions/${final.id}`);
+      else router.replace(whenDone(final.id));
     } catch (e) {
       submittedRef.current = false;
       if (e instanceof HttpError && e.code && ATTEMPT_OVER.has(e.code)) {
@@ -392,7 +413,7 @@ export default function ExamPage({
         submittedRef.current = true;
         setSubmission({ ...s, status: "expired" });
         showErrorToast(e.message);
-        router.replace(`/submissions/${s.id}`);
+        router.replace(whenDone(s.id));
         return;
       }
       // while time-up tries repeat, the notice on the page says so
@@ -401,7 +422,7 @@ export default function ExamPage({
     } finally {
       setSubmitting(false);
     }
-  }, [form, router, saveDraft, t, consent, locale]);
+  }, [form, router, saveDraft, t, consent, locale, whenDone]);
 
   async function saveEdit() {
     const s = submissionRef.current;
@@ -572,10 +593,10 @@ export default function ExamPage({
       <EndingScreen ending={finished.ending} fallbackTitle={tp("submittedTitle")} fallbackBody={tp("submittedBody")}>
         <button
           type="button"
-          onClick={() => router.replace(`/submissions/${finished.id}`)}
+          onClick={() => router.replace(whenDone(finished.id))}
           className="px-4 py-2 rounded-md border border-border bg-background text-sm font-medium text-foreground transition-colors hover:bg-muted/60"
         >
-          {t("viewResponse")}
+          {t(askedBy != null ? "backToTask" : "viewResponse")}
         </button>
       </EndingScreen>
     );
@@ -589,7 +610,7 @@ export default function ExamPage({
 
   return (
     <MediaScope links={form.media}>
-    {link.task != null && user && <AccountWatch key={user.id} userId={user.id} onChange={setAccountChanged} />}
+    {(link.task ?? askedBy) != null && user && <AccountWatch key={user.id} userId={user.id} onChange={setAccountChanged} />}
     <ThemedPage theme={form.theme} brand={form.brand}>
       <div className="max-w-3xl mx-auto px-4 py-8 flex flex-col gap-4">
         <div className="flex items-center justify-between">
@@ -600,7 +621,8 @@ export default function ExamPage({
                 showWarningToast(leaveMessage);
                 return;
               }
-              router.push(link.task != null ? `/tasks/${link.task}` : "/dashboard");
+              const task = link.task ?? askedBy;
+              router.push(task != null ? `/tasks/${task}` : "/dashboard");
             }}
             className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
           >

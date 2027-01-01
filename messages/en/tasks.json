@@ -23,7 +23,8 @@
   "kind": {
     "approval": "Approval",
     "task": "Task",
-    "revision": "To change and send again"
+    "revision": "To change and send again",
+    "form": "Form to fill in"
   },
   "from": "From",
   "since": "Waiting since",
@@ -41,7 +42,8 @@
     "rejected": "Rejected",
     "done": "Marked as done",
     "resubmitted": "Changed and sent again",
-    "returned": "Returned to the sender"
+    "returned": "Returned to the sender",
+    "answered": "Form filled in"
   },
   "why": {
     "title": "Why did it come to me?",
@@ -60,7 +62,8 @@
     "conditionDefault": "{title}: no branch matched, so the default was taken",
     "reassigned": "Given to someone else",
     "reassignedBy": "{at}: {by} gave it from {from} to {to}",
-    "reassignedAuto": "{at}: its deadline passed, so it went from {from} to {to}"
+    "reassignedAuto": "{at}: its deadline passed, so it went from {from} to {to}",
+    "requesterForm": "This step asks whoever sent the response to fill in the form."
   },
   "history": {
     "title": "History of this request",
@@ -73,7 +76,8 @@
       "open": "Waiting for a decision",
       "done": "Done",
       "cancelled": "No longer needed"
-    }
+    },
+    "waitingForm": "Waiting for the form"
   },
   "actionFailed": "Could not complete that. Try again.",
   "saved": "Saved",
@@ -134,5 +138,14 @@
     "reject": "If you reject, the person who sent this will read your comment. If you approve, they won't.",
     "return": "If you return it, the person who sent this will read your comment. If you approve, they won't.",
     "noSender": "Your comment stays with those who handle this response. It isn't sent to anyone."
+  },
+  "claimHintForm": "Taking it makes you the only one who fills in the form.",
+  "formSent": "The form was sent.",
+  "fillForm": {
+    "title": "Form to fill in",
+    "hint": "The workflow goes on once you send it. Your draft is kept if you leave it for later.",
+    "start": "Fill in the form",
+    "continue": "Go on with the form",
+    "opening": "Opening the form…"
   }
 }

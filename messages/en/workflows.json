@@ -84,7 +84,8 @@
       },
       "needed": "Choose one.",
       "submit": "Create and open"
-    }
+    },
+    "runs": "Runs"
   },
   "versions": {
     "title": "Version history",
@@ -118,7 +119,8 @@
     "port": {
       "approved": "approved",
       "rejected": "rejected",
-      "default": "otherwise"
+      "default": "otherwise",
+      "timeout": "time ran out"
     },
     "setting": {
       "name": "name",
@@ -138,7 +140,8 @@
       "duration": "waiting time",
       "workflow": "sub-workflow",
       "outcome": "outcome",
-      "other": "other settings"
+      "other": "other settings",
+      "event": "what it waits for"
     }
   },
   "affected": {
@@ -147,5 +150,69 @@
     "workflows": "Live workflows with problems",
     "dashboards": "Dashboards with a chart on a question that is gone",
     "failed": "The form is published, but it couldn't be checked whether live workflows and dashboards still fit it."
+  },
+  "runs": {
+    "back": "All workflows",
+    "title": "Workflow runs",
+    "show": "Show",
+    "tabs": {
+      "attention": "Needs attention",
+      "all": "All runs"
+    },
+    "attentionHint": "Runs that don't go on by themselves.",
+    "allHint": "Every run, the last one changed first.",
+    "refresh": "Refresh",
+    "filterStatus": "Filter by status",
+    "allStatuses": "All statuses",
+    "loadFailed": "Couldn't load the runs.",
+    "emptyAttention": "Nothing needs you. Every run goes on by itself.",
+    "emptyAll": "No workflow has run yet.",
+    "emptyFiltered": "No run has this status.",
+    "columns": {
+      "workflow": "Workflow",
+      "form": "Form",
+      "step": "Step",
+      "status": "Status",
+      "reason": "Reason",
+      "started": "Started",
+      "updated": "Last changed"
+    },
+    "run": "Run {id} · v{version}",
+    "startedBy": "Started by run {id}",
+    "goesOn": "Goes on {when}",
+    "status": {
+      "running": "Running",
+      "waiting": "Waiting",
+      "completed": "Completed",
+      "failed": "Failed",
+      "cancelled": "Cancelled"
+    },
+    "outcome": {
+      "approved": "Ended as approved",
+      "rejected": "Ended as rejected"
+    },
+    "reason": {
+      "failed": "It stopped on an error.",
+      "late": "Its next step is late. The background jobs may not be running.",
+      "nobody": "Nobody who was asked can do it any more. Give the task to someone else in Tasks."
+    },
+    "retry": {
+      "button": "Try again",
+      "label": "Try run {id} again",
+      "working": "Trying again...",
+      "done": "The run goes on within about a minute.",
+      "failed": "Couldn't try the run again."
+    },
+    "cancel": {
+      "button": "Cancel",
+      "label": "Cancel run {id}",
+      "title": "Cancel this run?",
+      "body": "This run of \"{name}\" stops for good, along with the runs it started. Its open tasks are closed. It can't be started again.",
+      "confirm": "Cancel the run",
+      "keep": "Keep it",
+      "working": "Cancelling...",
+      "done": "The run was cancelled.",
+      "failed": "Couldn't cancel the run."
+    }
   }
 }

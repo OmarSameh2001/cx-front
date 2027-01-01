@@ -1,7 +1,6 @@
 {
   "label": "Settings: {type}",
   "name": "Name of the step",
-  "notRunnable": "Workflows can't run this kind of step yet, so a workflow with it can't be published. Take the step out, or use a task that asks someone to fill in the form.",
   "notAvailable": "Not available (#{id})",
   "numberRange": "Enter a whole number from {min} to {max}.",
   "ruleTooBig": "That rule is too big. Remove some conditions first.",
@@ -37,12 +36,15 @@
     "subjectUnit": "Unit it is about",
     "unit": "Unit it counts for",
     "unitType": "Type of the unit it counts for",
-    "unitName": "Name of the unit it counts for"
+    "unitName": "Name of the unit it counts for",
+    "answer": "{step}: {question}",
+    "answerRow": "{step}: {question} – {row}"
   },
   "outcome": {
     "approved": "Approved",
     "rejected": "Rejected",
-    "done": "Done"
+    "done": "Done",
+    "completed": "Completed"
   },
   "people": {
     "nobody": "Nobody yet.",
@@ -88,11 +90,6 @@
       "minutes": "Minutes",
       "hours": "Hours",
       "days": "Days"
-    },
-    "amounts": {
-      "minutes": "{count, plural, one {# minute} other {# minutes}}",
-      "hours": "{count, plural, one {# hour} other {# hours}}",
-      "days": "{count, plural, one {# day} other {# days}}"
     },
     "clock": "What counts",
     "clocks": {
@@ -245,7 +242,8 @@
   "form": {
     "form": "Form to answer",
     "chooseForm": "Choose a form",
-    "assignee": "Who answers it"
+    "assignee": "Who answers it",
+    "formHint": "A published form that employees can answer. An anonymous form can't be used."
   },
   "action": {
     "status": "Set the review status to",
@@ -288,9 +286,32 @@
     "channelsHint": "How the sender is told."
   },
   "wait": {
-    "for": "Waits for {time}.",
-    "until": "Waits until the date this rule gives:",
-    "nothing": "It isn't set how long it waits."
+    "event": "What it waits for",
+    "events": {
+      "time": "A time",
+      "graded": "The response is graded",
+      "reviewed": "The response is reviewed"
+    },
+    "eventHints": {
+      "time": "For a while, or until a date.",
+      "graded": "Goes on once its score is final, at once if it already is.",
+      "reviewed": "Goes on once it is approved or rejected on the response's page, at once if it already is."
+    },
+    "time": "For how long",
+    "timeLimit": "The longest it waits",
+    "times": {
+      "none": "No limit",
+      "duration": "For a while",
+      "until": "Until a date"
+    },
+    "noDates": "To wait until a date, a form answered before this step needs a date question.",
+    "amount": "How much",
+    "unit": "Unit of time",
+    "everyHour": "Nights, weekends and holidays count too.",
+    "date": "Date",
+    "dateHint": "It goes on when that day begins, in the organisation's timezone. A date that has passed goes on at once.",
+    "dateNotThere": "{name} (not available here)",
+    "twoWays": "This step now has two ways out: \"It happened\", and \"Time ran out\" when the time passes first. Connect both."
   },
   "subWorkflow": {
     "workflow": "Workflow it runs",

@@ -3,8 +3,9 @@ import type { QuestionConfig } from "@/dto/form/question-config";
 import type { Rule } from "@/utils/rules/engine";
 import type { ApprovalMode } from "./document";
 
-// revision: a response returned to who sent it, to change and send again
-export type TaskKind = "approval" | "task" | "revision";
+// revision: a response returned to who sent it, to change and send again.
+// form: another form to fill in
+export type TaskKind = "approval" | "task" | "revision" | "form";
 export type TaskStatus = "pending" | "open" | "done" | "cancelled";
 export type TaskOutcome = "approved" | "rejected" | "done" | "resubmitted";
 
@@ -77,6 +78,13 @@ export interface TaskRead extends TaskSummary {
   can_decide: boolean;
   can_resubmit: boolean;
   can_reassign: boolean;
+  // kind "form": false once the form was sent, though the task closes a moment later
+  can_answer: boolean;
+  // the form to fill in; null for the other kinds, and where it would tell of an anonymous response
+  form_step: { form_id: number; form_name: string | null } | null;
+  // the response being written or sent for it, told only to whose task it is;
+  // null again once a timed attempt has expired
+  answer_submission_id: number | null;
   comment: string | null;
   why: TaskWhy;
   // null for someone who only looks after the workflows (workflows:read)
@@ -106,6 +114,12 @@ export interface TaskDecision {
   // made up once per decision (a UUID) and sent again when the request is
   // repeated: then nothing happens twice
   decision_key: string;
+}
+
+/** The attempt a form task is answered with. */
+export interface TaskAnswerStart {
+  submission_id: number;
+  form_id: number;
 }
 
 export interface TaskResubmit {

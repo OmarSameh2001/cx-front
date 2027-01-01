@@ -209,7 +209,10 @@
       "deadline_reminded": "أُرسل تذكير بموعد خطوة في سير العمل",
       "deadline_passed": "انقضى موعد خطوة في سير العمل",
       "instance_finished": "اكتمل سير العمل",
-      "instance_failed": "توقف سير العمل بسبب خطأ"
+      "instance_failed": "توقف سير العمل بسبب خطأ",
+      "task_answered": "تمت تعبئة نموذج في سير العمل",
+      "instance_cancelled": "أُلغي تشغيل سير عمل",
+      "instance_retried": "أُعيدت محاولة تشغيل سير عمل"
     }
   },
   "fields": {

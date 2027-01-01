@@ -4,7 +4,7 @@ import { AlertTriangle } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { formatLocale } from "@/i18n/dynamic";
 import { formatDateTime } from "@/utils/helper/dates";
-import type { TaskOutcome, TaskRef, TaskSummary } from "@/dto/workflow/task";
+import type { TaskKind, TaskOutcome, TaskRef, TaskSummary } from "@/dto/workflow/task";
 
 const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
   ["year", 31_536_000], ["month", 2_592_000], ["day", 86_400], ["hour", 3_600], ["minute", 60],
@@ -35,11 +35,12 @@ export function usePerson() {
 
 export function useOutcomeLabel() {
   const t = useTranslations("tasks.outcome");
-  return (outcome: TaskOutcome) => t(outcome);
+  // a form step isn't marked as done: its form was filled in
+  return (outcome: TaskOutcome, kind: TaskKind) => t(kind === "form" && outcome === "done" ? "answered" : outcome);
 }
 
 /** The deadline in words; overdue says so in text, not only in colour. */
-export function Deadline({ task }: { task: Pick<TaskSummary, "due_at" | "overdue_at" | "status"> }) {
+export function Deadline({ task }: { task: Pick<TaskSummary, "opened_at" | "due_at" | "overdue_at" | "status"> }) {
   const t = useTranslations("tasks");
   const relative = useRelative();
   const when = useWhen();
@@ -52,6 +53,7 @@ export function Deadline({ task }: { task: Pick<TaskSummary, "due_at" | "overdue
       </span>
     );
   }
-  if (!task.due_at) return <span>{t("noDeadline")}</span>;
+  // an open task without the time it opened: its times aren't told, so neither is that it has no deadline
+  if (!task.due_at) return task.opened_at ? <span>{t("noDeadline")}</span> : null;
   return <span title={when(task.due_at)}>{t("due", { when: relative(task.due_at) })}</span>;
 }

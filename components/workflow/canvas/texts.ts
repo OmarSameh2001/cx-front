@@ -2,7 +2,7 @@
 
 import { useTranslations } from "next-intl";
 
-import type { WorkflowNode } from "@/dto/workflow/document";
+import { outputPorts, type WorkflowNode } from "@/dto/workflow/document";
 import type { WorkflowReferences } from "@/dto/workflow/workflow";
 
 /** What a way out of a step is called; null for the only one of a step that just goes on. */
@@ -13,6 +13,8 @@ export function usePortLabel(): (node: WorkflowNode, port: string) => string | n
       const at = node.config.branches.findIndex((b) => b.id === port);
       if (at >= 0) return node.config.branches[at].label.trim() || t("branch", { number: at + 1 });
     }
+    if (node.type === "wait" && port === "next" && outputPorts(node).length > 1) return t("happened");
+    if (port === "timeout") return t("timeout");
     if (port === "default") return t("otherwise");
     if (port === "approved") return t("approved");
     if (port === "rejected") return t("rejected");
@@ -45,6 +47,7 @@ export function useStepSummary(references: WorkflowReferences): (node: WorkflowN
       case "action":
         return node.config.run?.status ? t(`status.${node.config.run.status}`) : t("noAction");
       case "wait":
+        if (node.config.event) return t(node.config.event === "submission.graded" ? "waitGraded" : "waitReviewed");
         if (node.config.duration) return t(`wait.${node.config.duration.unit}`, { count: node.config.duration.amount });
         return node.config.until ? t("waitUntil") : t("noWait");
       case "end":

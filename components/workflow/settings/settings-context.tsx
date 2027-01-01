@@ -5,6 +5,7 @@ import type { RuleScope } from "@/components/form/logic/condition-editor";
 import type { FormField } from "@/dto/form/form-field";
 import type { WorkflowDocument, WorkflowNode } from "@/dto/workflow/document";
 import type { WorkflowReferences } from "@/dto/workflow/workflow";
+import type { StepForms } from "./sources";
 
 // What every part of the panel needs of the node it is for.
 interface SettingsValue {
@@ -21,6 +22,8 @@ interface SettingsValue {
   /** The trigger's form, once one is chosen and its questions have arrived. */
   questions: FormField[];
   hiddenFields: { key: string; label?: string | null }[];
+  /** What the forms of the form steps ask, by form id. */
+  stepForms: StepForms;
   formState: "known" | "none" | "unknown";
   ruleScope: RuleScope;
 }

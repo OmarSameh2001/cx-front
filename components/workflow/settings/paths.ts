@@ -12,9 +12,13 @@ const CONDITION_PATHS = new Set([
 const FIELD = /^fields\.([A-Za-z][A-Za-z0-9_]{0,39})$/;
 const OUTCOME = /^decisions\.[A-Za-z0-9_-]{1,40}\.outcome$/;
 
+// an answer to the form of a form step, or one row of it
+const STEP_ANSWER = /^forms\.[A-Za-z0-9_-]{1,40}\.[A-Za-z0-9_-]{1,32}(?:\.(?:0|[1-9][0-9]{0,2}))?$/;
+
 /** Whether the rule editor can show a condition on this path. By its form
  * alone: a field or a step that is gone still shows, as one to replace. */
-export const readsPath = (path: string) => CONDITION_PATHS.has(path) || FIELD.test(path) || OUTCOME.test(path);
+export const readsPath = (path: string) =>
+  CONDITION_PATHS.has(path) || FIELD.test(path) || OUTCOME.test(path) || STEP_ANSWER.test(path);
 
 /** Every path a rule reads that is written out, not worked out. */
 export function pathsOf(rule: unknown): string[] {

@@ -3,6 +3,7 @@ import { UNIT_TYPES } from "@/dto/unit/unit";
 import type { WorkflowDocument, WorkflowNode } from "@/dto/workflow/document";
 import type { WorkflowFormFields } from "@/dto/workflow/workflow";
 import { optionsOf, valueKind, type ValueKind } from "@/utils/form/conditions";
+import { equal } from "@/utils/rules/engine";
 import { parseMapping } from "./field-mapping";
 import { stepsBefore, triggerOf } from "./graph";
 
@@ -11,9 +12,12 @@ import { stepsBefore, triggerOf } from "./graph";
 
 export interface SourceInfo {
   path: string;
-  of: "field" | "decision" | "fixed";
+  of: "field" | "decision" | "answer" | "fixed";
   /** a field's name, a step's id, or the path itself */
   name: string;
+  /** of "answer": what was asked, and which row of it */
+  question?: string;
+  row?: string;
   kind: ValueKind;
   /** the values it can have, for the kinds "choice" and "multi" */
   values?: string[];
@@ -84,9 +88,49 @@ export function mappedKind(rule: unknown, questions: FormField[]): Pick<SourceIn
   }
 }
 
+/** What a step can have come to, as later rules read it. */
+function outcomesOf(node: WorkflowNode): string[] {
+  switch (node.type) {
+    case "task":
+    case "form":
+      return ["done"];
+    case "approval":
+      // one that is sent back isn't decided: the workflow starts over
+      return node.config.on_reject === "return" ? ["approved"] : ["approved", "rejected"];
+    case "sub_workflow":
+      return ["completed", "approved", "rejected"];
+    default:
+      return [];
+  }
+}
+
+/** The forms of the form steps, by form id. */
+export type StepForms = Record<number, WorkflowFormFields>;
+
+/** The answers to the form of a form step: a grid row by row, as rules ask about it. */
+function answersOf(node: WorkflowNode, forms: StepForms, asked = questionsOf): SourceInfo[] {
+  const form = node.type === "form" && node.config.form_id !== null ? forms[node.config.form_id] : undefined;
+  return asked(form ?? null).flatMap((q): SourceInfo[] => {
+    const path = `forms.${node.id}.${q.key}`;
+    const rows = isGridType(q.type) ? (q.config?.rows ?? []) : [undefined];
+    return rows.flatMap((row, i) => {
+      const at = row === undefined ? undefined : i;
+      const kind = valueKind(q, at);
+      if (kind === null) return [];
+      return [{
+        path: at === undefined ? path : `${path}.${at}`, of: "answer" as const, name: node.id, question: q.question, row, kind,
+        ...(kind === "choice" || kind === "multi" ? { values: optionsOf(q, at) } : {}),
+      }];
+    });
+  });
+}
+
 /** What the rules of `node` may read: the trigger's fields first, then the
- * decisions of the steps before it, then what every response has. */
-export function sourcesFor(document: WorkflowDocument, node: WorkflowNode, questions: FormField[]): SourceInfo[] {
+ * decisions of the steps before it and the forms filled in there, then what
+ * every response has. */
+export function sourcesFor(
+  document: WorkflowDocument, node: WorkflowNode, questions: FormField[], forms: StepForms,
+): SourceInfo[] {
   // nothing is worked out or decided when the trigger looks at a response
   if (node.type === "trigger") return FIXED;
   const before = stepsBefore(document, node.id);
@@ -94,10 +138,30 @@ export function sourcesFor(document: WorkflowDocument, node: WorkflowNode, quest
     ([name, rule]): SourceInfo => ({ path: `fields.${name}`, of: "field", name, ...mappedKind(rule, questions) }),
   );
   const decisions = document.nodes.flatMap((n): SourceInfo[] => {
-    if (!before.has(n.id) || (n.type !== "approval" && n.type !== "task")) return [];
-    // one that is sent back isn't decided: the workflow starts over
-    const values = n.type === "task" ? ["done"] : n.config.on_reject === "return" ? ["approved"] : ["approved", "rejected"];
+    const values = before.has(n.id) ? outcomesOf(n) : [];
+    if (values.length === 0) return [];
     return [{ path: `decisions.${n.id}.outcome`, of: "decision", name: n.id, kind: "choice", values }];
   });
-  return [...fields, ...decisions, ...FIXED];
+  const answers = document.nodes.flatMap((n) => (before.has(n.id) ? answersOf(n, forms) : []));
+  return [...fields, ...decisions, ...answers, ...FIXED];
+}
+
+/** The dates a step may wait for: answers and mapped fields that hold a whole one. */
+export function datesFor(
+  document: WorkflowDocument, node: WorkflowNode, questions: FormField[], forms: StepForms,
+): { path: string; question?: FormField; source?: SourceInfo }[] {
+  const whole = dateQuestions(questions);
+  const before = stepsBefore(document, node.id);
+  const isWhole = (rule: unknown) => whole.some((q) => equal(rule, { var: `q.${q.key}` }));
+  const fields = Object.entries(triggerOf(document)?.config.fields ?? {}).filter(([, rule]) => isWhole(rule));
+  return [
+    ...whole.map((question) => ({ path: `q.${question.key}`, question })),
+    ...fields.map(([name]) => {
+      const path = `fields.${name}`;
+      return { path, source: { path, of: "field", name, kind: "date" } as SourceInfo };
+    }),
+    ...document.nodes
+      .flatMap((n) => (before.has(n.id) ? answersOf(n, forms, (form) => dateQuestions(questionsOf(form))) : []))
+      .map((source) => ({ path: source.path, source })),
+  ];
 }

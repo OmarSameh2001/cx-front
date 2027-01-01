@@ -379,6 +379,7 @@ export function Builder({
                   references={references}
                   onReferences={state.addReference}
                   formFields={state.formFields}
+                  stepForms={state.stepForms}
                   readOnly={!canEdit}
                 />
                 <Connections

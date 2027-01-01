@@ -1,7 +1,9 @@
 import { HttpService } from "../http";
 import type { Page } from "@/dto/common/page";
 import type { RespondentForm } from "@/dto/submission/submission";
-import type { TaskDecision, TaskHistoryEntry, TaskRead, TaskResubmit, TaskSummary } from "@/dto/workflow/task";
+import type {
+  TaskAnswerStart, TaskDecision, TaskHistoryEntry, TaskRead, TaskResubmit, TaskSummary,
+} from "@/dto/workflow/task";
 
 export class WorkflowTaskService extends HttpService {
   // "all" is the whole organisation's and needs workflows:read
@@ -36,6 +38,12 @@ export class WorkflowTaskService extends HttpService {
 
   async resubmit(id: number, payload: TaskResubmit) {
     return this.post<TaskRead>(`/workflow-tasks/${id}/resubmit`, payload);
+  }
+
+  // starts filling in the form a task asks for, or goes on with it. It is then
+  // saved and sent like any other response
+  async answer(id: number) {
+    return this.post<TaskAnswerStart>(`/workflow-tasks/${id}/answer`, {});
   }
 
   // needs workflows:publish

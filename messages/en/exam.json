@@ -49,5 +49,6 @@
     "saving": "Saving",
     "saveFailed": "Couldn't save your choice"
   },
-  "confirmBodyEditable": "You can change your answers for a while after sending them."
+  "confirmBodyEditable": "You can change your answers for a while after sending them.",
+  "backToTask": "Back to the task"
 }

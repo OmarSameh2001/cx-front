@@ -2,12 +2,12 @@
 
 import { ChevronDown } from "lucide-react";
 import { useTranslations } from "next-intl";
-import type { TaskRef, TaskWhy } from "@/dto/workflow/task";
+import type { TaskKind, TaskRef, TaskWhy } from "@/dto/workflow/task";
 import { useWhen } from "./task-text";
 
 // Plain sentences from what the API says: nothing is worked out here, and
 // nothing is added about who sent a response the API gave no sender for.
-export function TaskWhyPanel({ why }: { why: TaskWhy }) {
+export function TaskWhyPanel({ why, kind }: { why: TaskWhy; kind: TaskKind }) {
   const t = useTranslations("tasks.why");
   const tt = useTranslations("tasks");
   const when = useWhen();
@@ -30,7 +30,7 @@ export function TaskWhyPanel({ why }: { why: TaskWhy }) {
       rule = t("employee");
       break;
     case "requester":
-      rule = t("requester");
+      rule = t(kind === "form" ? "requesterForm" : "requester");
       break;
     default:
       rule = t("unknown");

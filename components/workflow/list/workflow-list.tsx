@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Archive, FolderOpen, History, LayoutTemplate, Loader2, Plus, Search, Workflow } from "lucide-react";
+import { Archive, FolderOpen, History, LayoutTemplate, ListTree, Loader2, Plus, Search, Workflow } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 
 import { PermissionGate } from "@/components/protection/authorization";
@@ -135,8 +135,15 @@ export default function WorkflowList() {
       <div className="col-span-full bg-card shadow-xs rounded-xl border border-border overflow-hidden">
         <header className="px-4 xs:px-7 py-5 border-b border-border flex flex-wrap items-center justify-between gap-2">
           <h1 className="font-semibold text-xl text-card-foreground">{t("title")}</h1>
-          <PermissionGate permission="workflows:update">
-            <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2">
+            <Link
+              href="/workflow/runs"
+              className="inline-flex items-center gap-2 border border-border bg-background hover:bg-accent text-foreground px-4 py-2 rounded"
+            >
+              <ListTree className="h-4 w-4" aria-hidden="true" />
+              {t("runs")}
+            </Link>
+            <PermissionGate permission="workflows:update">
               <button
                 type="button"
                 onClick={() => setCreating("template")}
@@ -153,8 +160,8 @@ export default function WorkflowList() {
                 <Plus className="h-4 w-4" aria-hidden="true" />
                 {t("new")}
               </button>
-            </div>
-          </PermissionGate>
+            </PermissionGate>
+          </div>
         </header>
         <div className="p-3">
           <div className="overflow-x-auto">

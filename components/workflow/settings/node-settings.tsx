@@ -4,7 +4,7 @@ import { useEffect, useId, useMemo, useRef } from "react";
 import { useTranslations } from "next-intl";
 import type { RuleScope } from "@/components/form/logic/condition-editor";
 import {
-  NOT_RUNNABLE, TRIGGER_EVENTS, type ApprovalMode, type EndOutcome, type NodeConfigs, type NodeOf, type NodeType, type ReviewStatus,
+  defaultConfig, TRIGGER_EVENTS, type ApprovalMode, type EndOutcome, type NodeConfigs, type NodeOf, type NodeType, type ReviewStatus,
 } from "@/dto/workflow/document";
 import type { WorkflowReferences } from "@/dto/workflow/workflow";
 import type { Rule } from "@/utils/rules/engine";
@@ -15,7 +15,7 @@ import { DeadlineEditor } from "./deadline-editor";
 import { triggerOf } from "./graph";
 import { IdPicker } from "./id-picker";
 import { anchorsOf, closestAnchor, placeIssues } from "./issues";
-import { CustomRule, MappedFields } from "./mapped-fields";
+import { MappedFields } from "./mapped-fields";
 import { withParam } from "./message-text";
 import { MessageTextEditor } from "./message-text-editor";
 import { readsPath } from "./paths";
@@ -25,6 +25,7 @@ import { SettingsProvider, useSettings } from "./settings-context";
 import { currentForm, questionsOf, sourcesFor } from "./sources";
 import { useSourceLabels } from "./texts";
 import type { NodeSettingsProps } from "./types";
+import { WaitSettings } from "./wait-settings";
 
 const TEMPLATE = "system.message";
 const MODES: ApprovalMode[] = ["any", "all", "majority", "sequential"];
@@ -34,7 +35,7 @@ const OUTCOMES: EndOutcome[] = ["completed", "approved", "rejected"];
 /** The settings of one step (T3.7.3). It keeps no copy of the node: each
  * change goes to the canvas as a whole new one, which always saves. */
 export default function NodeSettings(props: NodeSettingsProps) {
-  const { node, document, issues, focus, references, onReferences, formFields, readOnly, onChange } = props;
+  const { node, document, issues, focus, references, onReferences, formFields, stepForms, readOnly, onChange } = props;
   const t = useTranslations("workflowSettings");
   const tType = useTranslations("workflows.nodeType");
   const root = useRef<HTMLElement>(null);
@@ -50,7 +51,7 @@ export default function NodeSettings(props: NodeSettingsProps) {
     const names = references[kind];
     return Object.hasOwn(names, id) ? names[id] : t("notAvailable", { id });
   };
-  const sources = labelled(sourcesFor(document, node, questions), document.nodes);
+  const sources = labelled(sourcesFor(document, node, questions, stepForms), document.nodes);
   const ruleScope: RuleScope = {
     sources,
     hiddenFields,
@@ -92,7 +93,7 @@ export default function NodeSettings(props: NodeSettingsProps) {
   return (
     <SettingsProvider
       value={{
-        document, node, readOnly, prefix, placed, nameOf, onReferences, questions, hiddenFields, ruleScope,
+        document, node, readOnly, prefix, placed, nameOf, onReferences, questions, hiddenFields, stepForms, ruleScope,
         formState: form ? "known" : triggerOf(document)?.config.form_id == null ? "none" : "unknown",
       }}
     >
@@ -104,9 +105,6 @@ export default function NodeSettings(props: NodeSettingsProps) {
               <li key={message} dir="auto">{message}</li>
             ))}
           </ul>
-        )}
-        {NOT_RUNNABLE.has(node.type) && (
-          <p role="note" className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-foreground">{t("notRunnable")}</p>
         )}
         <Setting anchor="name" label={t("name")}>
           {(control) => (
@@ -146,7 +144,7 @@ function TypeSettings({ node, onChange }: Pick<NodeSettingsProps, "node" | "onCh
     case "end":
       return <EndSettings {...of(node, onChange)} />;
     case "wait":
-      return <WaitSummary config={node.config} />;
+      return <WaitSettings {...of(node, onChange)} />;
     case "sub_workflow":
       return <SubWorkflowSummary config={node.config} />;
   }
@@ -157,10 +155,11 @@ interface ConfigProps<T extends NodeType> {
   set: (patch: Partial<NodeConfigs[T]>) => void;
 }
 
-/** A node's settings, and how to change some of them. */
+/** A node's settings, and how to change some of them. A draft saved before a
+ * setting was there comes without it, which is the same as its default. */
 function of<T extends NodeType>(node: NodeOf<T>, onChange: NodeSettingsProps["onChange"]): ConfigProps<T> {
   return {
-    config: node.config,
+    config: { ...defaultConfig(node.type as T), ...node.config },
     set: (patch) => onChange({ ...node, config: { ...node.config, ...patch } } as NodeSettingsProps["node"]),
   };
 }
@@ -270,14 +269,22 @@ function TaskSettings({ config, set }: ConfigProps<"task">) {
 
 function FormSettings({ config, set }: ConfigProps<"form">) {
   const t = useTranslations("workflowSettings.form");
+  const tTask = useTranslations("workflowSettings.task");
   return (
     <>
-      <Setting anchor="config.form_id" label={t("form")}>
+      <Setting anchor="config.form_id" label={t("form")} hint={t("formHint")}>
         {(control) => (
           <IdPicker {...control} kind="forms" value={config.form_id} placeholder={t("chooseForm")} clearable onPick={(form_id) => set({ form_id })} onClear={() => set({ form_id: null })} />
         )}
       </Setting>
       <PersonSetting anchor="config.assignee" label={t("assignee")} value={config.assignee} onChange={(assignee) => set({ assignee })} />
+      <Setting anchor="config.instructions" label={tTask("instructions")} hint={tTask("instructionsHint", { count: config.instructions.length, max: 2000 })}>
+        {(control) => (
+          <textarea {...control} dir="auto" rows={5} maxLength={2000} value={config.instructions} onChange={(e) => set({ instructions: e.target.value })} className={INPUT} />
+        )}
+      </Setting>
+      <DeadlineEditor value={config.deadline} channels={config.channels} onChange={(deadline) => set({ deadline })} />
+      <ChannelsEditor value={config.channels} hint={tTask("channelsHint")} onChange={(channels) => set({ channels })} />
     </>
   );
 }
@@ -340,23 +347,6 @@ function EndSettings({ config, set }: ConfigProps<"end">) {
       />
       {config.outcome !== "completed" && <ChannelsEditor value={config.channels} hint={t("channelsHint")} onChange={(channels) => set({ channels })} />}
     </>
-  );
-}
-
-function WaitSummary({ config }: { config: NodeConfigs["wait"] }) {
-  const t = useTranslations("workflowSettings.wait");
-  const tUnit = useTranslations("workflowSettings.deadline.amounts");
-  return (
-    <div className="flex flex-col gap-2 text-sm text-foreground">
-      {config.duration && <p>{t("for", { time: tUnit(config.duration.unit, { count: config.duration.amount }) })}</p>}
-      {config.until !== null && (
-        <>
-          <p>{t("until")}</p>
-          <CustomRule rule={config.until} />
-        </>
-      )}
-      {!config.duration && config.until === null && <p className="text-muted-foreground">{t("nothing")}</p>}
-    </div>
   );
 }
 

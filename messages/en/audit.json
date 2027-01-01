@@ -209,7 +209,10 @@
       "deadline_reminded": "Workflow deadline reminder sent",
       "deadline_passed": "Workflow deadline passed",
       "instance_finished": "Workflow finished",
-      "instance_failed": "Workflow stopped on an error"
+      "instance_failed": "Workflow stopped on an error",
+      "task_answered": "Workflow form filled in",
+      "instance_cancelled": "Workflow run cancelled",
+      "instance_retried": "Workflow run tried again"
     }
   },
   "fields": {

@@ -54,7 +54,7 @@ export function TaskCard({ task, showAssignee }: { task: TaskSummary; showAssign
             <div className="flex gap-1">
               <dt>{t("outcomeLabel")}:</dt>
               <dd className={task.outcome === "rejected" ? "font-medium text-destructive" : "font-medium text-foreground"}>
-                {outcomeLabel(task.outcome)}
+                {outcomeLabel(task.outcome, task.kind)}
                 {task.decided_at && <span className="font-normal text-muted-foreground" title={when(task.decided_at)}> · {relative(task.decided_at)}</span>}
               </dd>
             </div>
