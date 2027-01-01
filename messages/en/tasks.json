@@ -33,6 +33,7 @@
   "senderUnknown": "Anonymous or a customer",
   "deleted": "a deleted employee",
   "forMe": "Me",
+  "notShown": "Not shown",
   "forRole": "Anyone with the role",
   "due": "Due {when}",
   "overdue": "Overdue, was due {when}",
@@ -147,5 +148,79 @@
     "start": "Fill in the form",
     "continue": "Go on with the form",
     "opening": "Opening the form…"
+  },
+  "onBehalfOf": "On behalf of {name}",
+  "paused": "Deadline paused",
+  "clock": {
+    "pause": "Pause the deadline",
+    "resume": "Resume the deadline",
+    "pausedDone": "The deadline is paused",
+    "resumedDone": "The deadline is running again"
+  },
+  "delegation": {
+    "title": "Delegation",
+    "hint": "While you are away, new tasks can go to someone else, who decides them on your behalf.",
+    "form": {
+      "title": "New delegation",
+      "forWhom": "For whom",
+      "myself": "Myself",
+      "delegate": "Who gets the tasks",
+      "delegatePlaceholder": "Choose an employee",
+      "nobody": "There is nobody you can choose. Ask an administrator to set up the delegation for you.",
+      "from": "From",
+      "fromHint": "Leave empty to start now.",
+      "until": "Until",
+      "scope": "Which tasks",
+      "all": "All workflows",
+      "chosen": "Only chosen workflows",
+      "noWorkflows": "There is no workflow to choose yet.",
+      "workflowsFailed": "Could not load the workflows.",
+      "badTime": "Enter the full date and time, or clear the field.",
+      "needDelegate": "Choose who gets the tasks.",
+      "needUntil": "Choose when it ends.",
+      "untilPast": "The end must be in the future.",
+      "untilBeforeFrom": "The end must be after the start.",
+      "needWorkflow": "Choose at least one workflow.",
+      "tooMany": "Choose at most {max} workflows.",
+      "submit": "Delegate",
+      "saving": "Saving…",
+      "saved": "The delegation was saved",
+      "failed": "Could not save the delegation."
+    },
+    "scope": {
+      "label": "Show",
+      "mine": "Mine",
+      "all": "Everyone’s"
+    },
+    "current": "Current and coming",
+    "past": "Ended",
+    "given": "You delegated to <n>{name}</n>",
+    "received": "<n>{name}</n> delegated to you",
+    "between": "<n>{from}</n> delegated to <n>{to}</n>",
+    "status": {
+      "scheduled": "Not started yet",
+      "active": "In force",
+      "ended": "Ended"
+    },
+    "whose": "Tasks of",
+    "to": "Go to",
+    "startsAt": "From",
+    "endsAt": "Until",
+    "endedAt": "Ended early",
+    "setBy": "Set up by",
+    "workflows": "Workflows",
+    "allWorkflows": "All workflows",
+    "separator": ", ",
+    "empty": "There is no current or coming delegation.",
+    "emptyPast": "No delegation has ended yet.",
+    "loadFailed": "Could not load the delegations. Check your connection and try again.",
+    "end": {
+      "button": "End delegation",
+      "confirmTitle": "End this delegation?",
+      "confirmBody": "The open tasks it moved go back to their owner within about a minute.",
+      "confirm": "End delegation",
+      "working": "Ending the delegation…",
+      "done": "The delegation has ended"
+    }
   }
 }

@@ -92,6 +92,25 @@ function formatTime(iso: string, locale: string) {
 const inputClass =
   "w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring";
 
+// per kind of record, the keys of `data` that hold an employee's id
+const PEOPLE_KEYS: Record<string, string[]> = {
+  workflow_instance: ["from_employee", "to_employee"],
+  task_delegation: ["employee_id", "delegate_id"],
+};
+
+// only a person does these: without an actor it isn't told, not "the system"
+const PERSON_ACTIONS = [
+  "workflow.task_claimed", "workflow.task_decided", "workflow.task_resubmitted",
+  "workflow.deadline_paused", "workflow.deadline_resumed",
+];
+
+// the entries whose data holds times to show as times
+const TIMED_ACTIONS = [
+  "delegation.created", "delegation.ended", "workflow.task_delegated", "workflow.task_undelegated",
+  "workflow.deadline_paused", "workflow.deadline_resumed",
+];
+const TIME_KEYS = ["starts_at", "ends_at", "due_at"];
+
 export default function AuditPage() {
   const t = useTranslations("audit");
   const locale = useLocale();
@@ -354,7 +373,11 @@ export default function AuditPage() {
                 const expanded = open.has(e.id);
                 const hasDetails = e.changes.length > 0 || (e.data && Object.keys(e.data).length > 0) || !!e.correlation_id;
                 const questions = (e.data?.questions ?? undefined) as Record<string, string> | undefined;
-                const details = Object.entries(e.data ?? {}).filter(([k]) => k !== "questions" && k !== "title");
+                // employee ids in data, shown by name; an empty one isn't shown at all
+                const people = PEOPLE_KEYS[e.entity_type ?? ""] ?? [];
+                const details = Object.entries(e.data ?? {}).filter(
+                  ([k, v]) => k !== "questions" && k !== "title" && !(people.includes(k) && v === null),
+                );
                 return (
                   <Fragment key={e.id}>
                     <tr
@@ -403,7 +426,7 @@ export default function AuditPage() {
                             {personName(e.actor_id)}
                           </button>
                         ) : (
-                          <span className="text-muted-foreground">{t("system")}</span>
+                          <span className="text-muted-foreground">{t(PERSON_ACTIONS.includes(e.action) ? "notShown" : "system")}</span>
                         )}
                       </td>
                       <td className="p-2 whitespace-nowrap font-mono text-xs text-muted-foreground">{e.ip ?? "—"}</td>
@@ -415,12 +438,24 @@ export default function AuditPage() {
                           <ChangeList changes={e.changes} entityType={e.entity_type} names={names} questions={questions} />
                           {details.length > 0 && (
                             <dl className="grid grid-cols-1 sm:grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-xs">
-                              {details.map(([k, v]) => (
-                                <Fragment key={k}>
-                                  <dt className="text-muted-foreground">{translated(t, `fields.${k}`, k.replace(/_/g, " "))}</dt>
-                                  <dd className="text-foreground break-all">{typeof v === "object" ? JSON.stringify(v) : String(v)}</dd>
-                                </Fragment>
-                              ))}
+                              {details.map(([k, v]) => {
+                                const person = people.includes(k) && typeof v === "number" ? personName(v) : null;
+                                let text = typeof v === "object" ? JSON.stringify(v) : String(v);
+                                if (k === "workflow_ids" && v === null && e.entity_type === "task_delegation") text = t("allWorkflows");
+                                else if (TIME_KEYS.includes(k) && typeof v === "string" && TIMED_ACTIONS.includes(e.action)) {
+                                  text = formatTime(v, locale);
+                                }
+                                return (
+                                  <Fragment key={k}>
+                                    <dt className="text-muted-foreground">
+                                      {person !== null ? translated(t, `people.${k}`, k) : translated(t, `fields.${k}`, k.replace(/_/g, " "))}
+                                    </dt>
+                                    <dd className="text-foreground break-all">
+                                      {person !== null ? <bdi>{person}</bdi> : text}
+                                    </dd>
+                                  </Fragment>
+                                );
+                              })}
                             </dl>
                           )}
                           {e.correlation_id && (

@@ -69,7 +69,8 @@
     "audit": "سجل التدقيق",
     "customer": "العملاء",
     "import": "الاستيراد",
-    "workflow": "سير العمل"
+    "workflow": "سير العمل",
+    "delegation": "التفويضات"
   },
   "entityTypes": {
     "data_table": "جدول بيانات",
@@ -84,7 +85,8 @@
     "permission": "صلاحية",
     "customer": "عميل",
     "workflow": "سير عمل",
-    "workflow_instance": "تشغيل سير عمل"
+    "workflow_instance": "تشغيل سير عمل",
+    "task_delegation": "تفويض"
   },
   "actions": {
     "data_table": {
@@ -212,10 +214,37 @@
       "instance_failed": "توقف سير العمل بسبب خطأ",
       "task_answered": "تمت تعبئة نموذج في سير العمل",
       "instance_cancelled": "أُلغي تشغيل سير عمل",
-      "instance_retried": "أُعيدت محاولة تشغيل سير عمل"
+      "instance_retried": "أُعيدت محاولة تشغيل سير عمل",
+      "task_delegated": "فُوّضت مهمة في سير العمل",
+      "task_undelegated": "عادت مهمة مفوَّضة إلى صاحبها",
+      "deadline_paused": "أُوقفت مهلة سير العمل مؤقتاً",
+      "deadline_resumed": "استؤنفت مهلة سير العمل"
+    },
+    "delegation": {
+      "created": "أُعدّ تفويض",
+      "ended": "أُنهي تفويض"
     }
   },
+  "notShown": "غير معروض",
+  "allWorkflows": "جميع مسارات العمل",
+  "people": {
+    "from_employee": "من",
+    "to_employee": "إلى",
+    "employee_id": "صاحب المهام",
+    "delegate_id": "المفوَّض إليه"
+  },
   "fields": {
+    "starts_at": "من تاريخ",
+    "ends_at": "حتى",
+    "due_at": "الموعد النهائي",
+    "workflow_ids": "مسارات العمل",
+    "delegation_id": "رقم التفويض",
+    "task_id": "رقم المهمة",
+    "node": "الخطوة",
+    "workflow_id": "رقم سير العمل",
+    "version": "الإصدار",
+    "submission_id": "رقم الرد",
+    "source": "المصدر",
     "role_id": "الدور",
     "unit_id": "الوحدة",
     "parent_unit_id": "الوحدة الأم",

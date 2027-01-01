@@ -46,6 +46,15 @@ export class WorkflowTaskService extends HttpService {
     return this.post<TaskAnswerStart>(`/workflow-tasks/${id}/answer`, {});
   }
 
+  // stops and restarts the deadline's clock, for every open task of the round
+  async pause(id: number) {
+    return this.post<TaskRead>(`/workflow-tasks/${id}/pause`, {});
+  }
+
+  async resume(id: number) {
+    return this.post<TaskRead>(`/workflow-tasks/${id}/resume`, {});
+  }
+
   // needs workflows:publish
   async reassign(id: number, employeeId: number) {
     return this.post<TaskRead>(`/workflow-tasks/${id}/reassign`, { employee_id: employeeId });

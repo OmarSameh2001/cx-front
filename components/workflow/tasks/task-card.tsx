@@ -23,7 +23,7 @@ export function TaskCard({ task, showAssignee }: { task: TaskSummary; showAssign
   const outcomeLabel = useOutcomeLabel();
   const done = task.status === "done";
   const forWhom =
-    task.assignee == null ? t("forRole") : task.assignee.id === user?.id ? t("forMe") : person(task.assignee, "");
+    task.assignee == null ? t(task.assignee_hidden ? "notShown" : "forRole") : task.assignee.id === user?.id ? t("forMe") : person(task.assignee, "");
 
   return (
     <li>
@@ -40,6 +40,11 @@ export function TaskCard({ task, showAssignee }: { task: TaskSummary; showAssign
         <p dir="auto" className="break-words text-sm text-muted-foreground">
           {[task.workflow_name, task.form_name].filter(Boolean).join(" · ")}
         </p>
+        {task.on_behalf_of && (
+          <p dir="auto" className="break-words text-xs font-medium text-foreground">
+            {t("onBehalfOf", { name: person(task.on_behalf_of, "") })}
+          </p>
+        )}
         <dl className="grid grid-cols-1 gap-x-4 gap-y-1 text-xs text-muted-foreground sm:grid-cols-2">
           <div className="flex gap-1"><dt>{t("from")}:</dt><dd dir="auto" className="text-foreground">{sender(task)}</dd></div>
           {task.opened_at && (

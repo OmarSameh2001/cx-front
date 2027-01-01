@@ -41,6 +41,7 @@ set -u
 PORT="${PORT:-8036}"
 PORT2="${PORT2:-8037}"
 TPORT="${MOCK_TEAMS_PORT:-9416}"
+export ACCESS_TOKEN_EXPIRE_MINUTES=120  # a run can take longer than the 15 minutes of a sign-in
 SELF=workflow-deadlines-edge-curl.sh TAG=wfdledges NET=225 SLACK=webhook PHONES=log
 # shellcheck source=workflow-deadlines-lib.sh
 . "$(dirname "$0")/workflow-deadlines-lib.sh" || exit 2
@@ -707,7 +708,9 @@ const before = was("last");
 is("one more tick changed nothing of the others", before.every.length, () => before.every.length === every.length
   && every.every((r) => r.run === on("km").run || ((old) => JSON.stringify([r.tasks, r.told, r.breaches, r.n, r.status]) === JSON.stringify([old.tasks, old.told, old.breaches, old.n, old.status]))(before.every.find((o) => o.run === r.run))));
 const messages = every.flatMap((r) => [r.told, r.sent].flatMap((by) => Object.values(by).flat()).map((m) => ({ ...m, home: r.organisation })));
-is(`the ${messages.length} messages name the step, the form, the time and the request, and nothing else`, messages.filter((m) => Object.keys(m.params).some((k) => !["step", "form", "due", "submission_id"].includes(k))), (l) => messages.length > 60 && l.length === 0);
+// that a run stopped (E4.1) also says which workflow and why, and goes to the admins only
+const named = { "workflow.stopped": ["step", "node_id", "workflow", "workflow_id", "run_error", "submission_id"] };
+is(`the ${messages.length} messages name the step, the form, the time and the request, and nothing else`, messages.filter((m) => Object.keys(m.params).some((k) => !(named[m.template] ?? ["step", "form", "due", "submission_id"]).includes(k))), (l) => messages.length > 60 && l.length === 0);
 const said = JSON.stringify(every.map((r) => [r.told, r.sent, r.log, r.breaches]));
 is("no answer, comment or name is in a message, the log or an event", read("secrets").filter((word) => said.includes(word)), (l) => l.length === 0);
 is("every message stayed in the organisation of its request", messages.filter((m) => m.organisation !== m.home), (l) => l.length === 0);

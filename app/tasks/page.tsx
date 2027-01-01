@@ -2,8 +2,9 @@
 
 import { HttpError } from "@/services/http";
 import { showErrorToast } from "@/utils/toaster/toaster";
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Inbox, RefreshCw } from "lucide-react";
+import { ChevronLeft, ChevronRight, Inbox, RefreshCw, UserPlus } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useAuth } from "@/app/_providers/auth-provider";
@@ -138,16 +139,25 @@ function TaskInbox() {
       <div className="mx-auto flex max-w-3xl flex-col gap-4 px-4 py-8">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h1 className="text-2xl font-semibold text-foreground">{t("title")}</h1>
-          <button
-            type="button"
-            onClick={() => void load("manual")}
-            disabled={refreshing || items == null}
-            aria-busy={refreshing}
-            className="inline-flex items-center gap-2 rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50 pointer-coarse:min-h-11"
-          >
-            <RefreshCw className={["h-4 w-4", refreshing ? "animate-spin" : ""].join(" ")} aria-hidden="true" />
-            {t("refresh")}
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <Link
+              href="/tasks/delegation"
+              className="inline-flex items-center gap-2 rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground transition-colors hover:bg-accent pointer-coarse:min-h-11"
+            >
+              <UserPlus className="h-4 w-4" aria-hidden="true" />
+              {t("delegation.title")}
+            </Link>
+            <button
+              type="button"
+              onClick={() => void load("manual")}
+              disabled={refreshing || items == null}
+              aria-busy={refreshing}
+              className="inline-flex items-center gap-2 rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50 pointer-coarse:min-h-11"
+            >
+              <RefreshCw className={["h-4 w-4", refreshing ? "animate-spin" : ""].join(" ")} aria-hidden="true" />
+              {t("refresh")}
+            </button>
+          </div>
         </div>
 
         <div role="group" aria-label={t("statusLabel")} className="flex flex-wrap gap-2">

@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, PauseCircle } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { formatLocale } from "@/i18n/dynamic";
 import { formatDateTime } from "@/utils/helper/dates";
@@ -40,11 +40,22 @@ export function useOutcomeLabel() {
 }
 
 /** The deadline in words; overdue says so in text, not only in colour. */
-export function Deadline({ task }: { task: Pick<TaskSummary, "opened_at" | "due_at" | "overdue_at" | "status"> }) {
+export function Deadline({ task }: {
+  task: Pick<TaskSummary, "opened_at" | "due_at" | "overdue_at" | "status"> & { paused?: boolean };
+}) {
   const t = useTranslations("tasks");
   const relative = useRelative();
   const when = useWhen();
   if (task.status === "done" || task.status === "cancelled") return null;
+  // no date: it moves when the clock is resumed
+  if (task.paused) {
+    return (
+      <span className="inline-flex items-center gap-1 font-medium">
+        <PauseCircle className="h-3.5 w-3.5" aria-hidden="true" />
+        {t("paused")}
+      </span>
+    );
+  }
   if (task.overdue_at) {
     return (
       <span className="inline-flex items-center gap-1 font-medium text-destructive" title={when(task.due_at)}>

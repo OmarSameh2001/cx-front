@@ -9,7 +9,7 @@
 #   B3, B4           a review of one's own response; a review while a workflow has
 #                    it; a workflow that turns approved into rejected, and back
 #   B5               a subscription that ended yesterday, and is renewed
-#   B6               steps nothing runs yet
+#   B6               a form, a wait and another workflow
 #   C3               a complaint about one's own manager, about somebody who holds
 #                    the role that is asked, and about oneself
 #   C7, C5           ids typed into a reassignment; names on a form made anonymous
@@ -558,15 +558,15 @@ tick 1 workflows.run workflows.deadlines; settle "$E1" "$E2"
 holds "$E1" "r.status==='completed'&&r.outcome==='approved'&&r.told.approved.length===1" "renewed: the step is taken, and its sender told"
 holds "$E2" "$ONCE&&r.ask.assignee===$HEAD&&r.ask.overdue" "  and the late one goes to the head of the shop, once"
 
-# --- steps nothing runs yet -------------------------------------------------------------------------
+# --- steps nothing ran before E4.1 ------------------------------------------------------------------
 
-echo "B6: steps nothing runs yet"
+echo "B6: a form, a wait and another workflow (run since E4.1)"
 call A POST /workflows "{\"name\":\"Unready $S\",\"document\":$(doc "[['t','trigger','',{form_id:${F[own.form]}}],['f','form','',{form_id:${F[own.form]},assignee:$(person lead)}],
   ['w','wait','',{duration:{amount:1,unit:'days'}}],['s','sub_workflow','',{workflow_id:$NOTHING}],['e','end','',{}]]" "[['t','next','f'],['f','next','w'],['w','next','s'],['s','next','e']]")}"
 expect 201 "a draft with a form, a wait and another workflow is saved"; UNREADY=$(get d.id); ETAG=$(get d.draft_etag)
-THREE="x.length===3&&['f','w','s'].every(n=>x.some(i=>i.node_id===n&&i.code==='workflow_checks.step_not_supported'))"
-call A POST "/workflows/$UNREADY/check"; truthy "(x=>$THREE)(d.issues)" "the check names the three, and nothing else"
-call A POST "/workflows/$UNREADY/publish" "" -H "If-Match: $ETAG"; refused 422 workflows.not_publishable "it can't be published"; truthy "(x=>$THREE)(d.detail)" "  for these reasons"
+ONLY="x.length===1&&x[0].node_id==='s'&&x[0].code==='workflow_checks.workflow_has_events'"
+call A POST "/workflows/$UNREADY/check"; truthy "(x=>$ONLY)(d.issues)" "the check has nothing against the three, but that the other workflow starts by itself"
+call A POST "/workflows/$UNREADY/publish" "" -H "If-Match: $ETAG"; refused 422 workflows.not_publishable "it can't be published"; truthy "(x=>$ONLY)(d.detail)" "  for that reason"
 
 # --- who a response is about ---------------------------------------------------------------------------
 

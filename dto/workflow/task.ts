@@ -25,6 +25,12 @@ export interface TaskSummary {
   requester: TaskRef | null;
   // null: anyone with the role in the unit may take it
   assignee: TaskRef | null;
+  // true: who it is isn't told, for privacy (assignee is then null)
+  assignee_hidden?: boolean;
+  // whose task the assignee got by delegation; null also where it isn't told
+  on_behalf_of: TaskRef | null;
+  // the deadline's clock is stopped: due_at moves when it is resumed
+  paused: boolean;
   opened_at: string | null;
   due_at: string | null;
   overdue_at: string | null;
@@ -78,6 +84,8 @@ export interface TaskRead extends TaskSummary {
   can_decide: boolean;
   can_resubmit: boolean;
   can_reassign: boolean;
+  can_pause: boolean;
+  can_resume: boolean;
   // kind "form": false once the form was sent, though the task closes a moment later
   can_answer: boolean;
   // the form to fill in; null for the other kinds, and where it would tell of an anonymous response
@@ -99,7 +107,11 @@ export interface TaskHistoryEntry {
   // those of one round were asked together
   round: number;
   assignee: TaskRef | null;
+  // true: who it is isn't told, for privacy (assignee is then null)
+  assignee_hidden?: boolean;
   decided_by: TaskRef | null;
+  on_behalf_of: TaskRef | null;
+  paused: boolean;
   outcome: TaskOutcome | null;
   comment: string | null;
   opened_at: string | null;

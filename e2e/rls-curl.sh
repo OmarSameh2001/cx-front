@@ -259,6 +259,10 @@ make() {
   call "$J" PATCH "/units/${ID[$J.child]}" "{\"contact_info\":\"x\",\"head_employee_id\":${ID[$J.emp]}}"; expect 200 "$N: makes them head of a unit"
   call "$J" POST /employees "{\"first_name\":\"Spare\",\"last_name\":\"$W\",\"username\":\"rls_s${J}_$S\",\"email\":\"rls-s$J-$S@example.com\",\"password\":\"secret123\",\"unit_id\":$U}"
   made spare "adds a spare employee"
+  # a delegation (E4.2): one to keep, and one that is ended
+  call "$J" POST /delegations "{\"employee_id\":${ID[$J.emp]},\"delegate_id\":$ME,\"ends_at\":\"$(date -u -d '+1 day' +%Y-%m-%dT%H:%M:%SZ)\"}"; made delegation "delegates the employee's tasks"
+  call "$J" POST /delegations "{\"delegate_id\":${ID[$J.emp]},\"ends_at\":\"$(date -u -d '+1 day' +%Y-%m-%dT%H:%M:%SZ)\"}"; made ended "and its own"
+  call "$J" POST "/delegations/${ID[$J.ended]}/end"; expect 200 "$N: ends that one"
   call "$J" DELETE "/employees/${ID[$J.spare]}"; expect 204 "$N: deletes them"
 
   call "$J" POST /assignments "{\"user_id\":${ID[$J.emp]},\"unit_id\":${ID[$J.branch]},\"description\":\"$W\"}"; made assignment "assigns them to a branch"
@@ -526,6 +530,7 @@ read_all() {
     "/roles?limit=200" "/roles/${ID[$J.role]}" "/lookups/roles" "/assignments?limit=200" "/assignments/${ID[$J.assignment]}" \
     "/customers?limit=200" "/customers/${ID[$J.customer]}" "/lookups/customers" "/lookup-lists" \
     "/workflow-tasks?scope=all&status=done" "/workflow-tasks?status=done" \
+    "/delegations" "/delegations?scope=all" "/delegations?scope=all&ended=true" "/delegations/workflows" \
     "/dashboards" "/dashboards/${ID[$J.dashboard]}" "/dashboards/queries" "/dashboards/sources" "/dashboards/sources/forms/$F" "/data-tables" "/data-tables/${ID[$J.table]}" "/data-tables/${ID[$J.table]}/rows" "/data-tables/${ID[$J.table]}/rows/${ID[$J.row]}" "/lookup-lists/${ID[$J.list]}" \
     "/forms?limit=100" "/forms/$F" "/lookups/forms" "/forms/$F/versions/1" "/forms/$F/lookup-options/${ID[$J.where]}" \
     "/forms/$F/customer-assignments" "/submissions?limit=100" "/submissions?form_id=$F" "/submissions/mine" \
@@ -564,7 +569,7 @@ closed() { call - GET "$1"; expect 401 "GET $1"; }
 spread 4 closed /auth/me /auth/session /organisations /units /employees /roles /roles/permissions /assignments /customers /lookup-lists \
   /forms "/forms/${ID[a.form]}" /forms/assigned-to-me /submissions /submissions/mine "/submissions/${ID[a.sub]}/detail" \
   "/results/forms/${ID[a.form]}/filter-options" /kiosks /connectors /custom-domains /files "/files/${ID[a.file]}/link" /audit/events \
-  /notifications /business-calendar /retention/settings /slack /lookups/employees /lookups/customers /subscription-plans
+  /notifications /delegations "/delegations?scope=all" /delegations/workflows /business-calendar /retention/settings /slack /lookups/employees /lookups/customers /subscription-plans
 call - POST /results/query "{\"form_id\":${ID[a.form]}}"; expect 401 "POST /results/query"
 call - POST /results/export "{\"form_id\":${ID[a.form]},\"format\":\"csv\"}"; expect 401 "POST /results/export"
 

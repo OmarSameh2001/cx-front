@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { use, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Check, ClipboardList, Loader2, Pencil, RotateCcw, X } from "lucide-react";
+import { ArrowLeft, Check, ClipboardList, Loader2, Pause, Pencil, Play, RotateCcw, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useAuth } from "@/app/_providers/auth-provider";
 import { EmployeePicker, type PickedEmployee } from "@/components/employee-picker";
@@ -77,7 +77,7 @@ function TaskScreen({ id }: { id: number }) {
   const [historyFailed, setHistoryFailed] = useState(false);
   const [comment, setComment] = useState("");
   const [commentMissing, setCommentMissing] = useState(false);
-  const [busy, setBusy] = useState<Decision | "claim" | "reassign" | "answer" | null>(null);
+  const [busy, setBusy] = useState<Decision | "claim" | "reassign" | "answer" | "clock" | null>(null);
   const [decided, setDecided] = useState(false);
   const [next, setNext] = useState<number | null>(null);
   const [assignee, setAssignee] = useState<PickedEmployee | null>(null);
@@ -210,6 +210,23 @@ function TaskScreen({ id }: { id: number }) {
     }
   }
 
+  // stops the deadline's clock, or starts it again
+  async function clock(run: "pause" | "resume") {
+    if (!task || busy) return;
+    setBusy("clock");
+    try {
+      setTask(await taskService[run](id));
+      showSuccessToast(t(run === "pause" ? "clock.pausedDone" : "clock.resumedDone"));
+      void loadHistory();
+    } catch (e) {
+      showErrorToast(e instanceof Error ? e.message : t("actionFailed"));
+      // the task is not as it was shown
+      if (e instanceof HttpError && (e.status === 404 || e.status === 409)) await reload();
+    } finally {
+      setBusy(null);
+    }
+  }
+
   // starts the form, or goes on with it, on the page where forms are filled in
   async function answer() {
     if (!task || busy) return;
@@ -291,7 +308,7 @@ function TaskScreen({ id }: { id: number }) {
 
   const open = task.status === "open";
   const sender = person(task.requester, t("senderUnknown"));
-  const forWhom = task.assignee == null ? t("forRole") : task.assignee.id === userId ? t("forMe") : person(task.assignee, "");
+  const forWhom = task.assignee == null ? t(task.assignee_hidden ? "notShown" : "forRole") : task.assignee.id === userId ? t("forMe") : person(task.assignee, "");
   const returnedReason = task.kind === "revision"
     ? [...(history ?? [])].reverse().find((h) => h.outcome === "rejected" && h.comment)?.comment ?? null
     : null;
@@ -332,7 +349,30 @@ function TaskScreen({ id }: { id: number }) {
               </div>
             )}
           </dl>
+          {task.on_behalf_of && (
+            <p dir="auto" className="break-words text-sm font-medium text-foreground">
+              {t("onBehalfOf", { name: person(task.on_behalf_of, "") })}
+            </p>
+          )}
           {open && <p className="text-sm text-foreground"><Deadline task={task} /></p>}
+          {open && (task.can_pause || task.can_resume) && (
+            <button
+              type="button"
+              onClick={() => void clock(task.can_resume ? "resume" : "pause")}
+              disabled={busy != null}
+              aria-busy={busy === "clock"}
+              className="inline-flex items-center justify-center gap-2 self-start rounded-md border border-border bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50 pointer-coarse:min-h-11"
+            >
+              {busy === "clock" ? (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              ) : task.can_resume ? (
+                <Play className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <Pause className="h-4 w-4" aria-hidden="true" />
+              )}
+              {t(task.can_resume ? "clock.resume" : "clock.pause")}
+            </button>
+          )}
           {task.mode && <p className="text-sm text-muted-foreground">{t(`mode.${task.mode}`)}</p>}
           {task.instructions && (
             <p dir="auto" className="whitespace-pre-line break-words rounded-md bg-muted px-3 py-2 text-sm text-foreground">

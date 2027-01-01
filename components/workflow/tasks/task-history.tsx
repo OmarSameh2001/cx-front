@@ -56,8 +56,13 @@ export function TaskHistoryPanel({
                   {e.task_id === currentId && <span className="ms-2 text-xs font-normal text-primary">{t("history.thisOne")}</span>}
                 </p>
                 <p dir="auto" className="break-words text-xs text-muted-foreground">
-                  {t("history.who")}: {person(e.decided_by ?? e.assignee, t("forRole"))}
+                  {t("history.who")}: {person(e.decided_by ?? e.assignee, t(e.assignee_hidden ? "notShown" : "forRole"))}
                 </p>
+                {e.on_behalf_of && (
+                  <p dir="auto" className="break-words text-xs text-muted-foreground">
+                    {t("onBehalfOf", { name: person(e.on_behalf_of, "") })}
+                  </p>
+                )}
                 <p className="text-xs text-foreground">
                   {e.outcome ? (
                     <span className={e.outcome === "rejected" ? "font-medium text-destructive" : "font-medium"}>

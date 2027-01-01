@@ -69,7 +69,8 @@
     "audit": "Audit log",
     "customer": "Customers",
     "import": "Imports",
-    "workflow": "Workflows"
+    "workflow": "Workflows",
+    "delegation": "Delegations"
   },
   "entityTypes": {
     "data_table": "data table",
@@ -84,7 +85,8 @@
     "permission": "permission",
     "customer": "Customer",
     "workflow": "workflow",
-    "workflow_instance": "workflow run"
+    "workflow_instance": "workflow run",
+    "task_delegation": "delegation"
   },
   "actions": {
     "data_table": {
@@ -212,10 +214,37 @@
       "instance_failed": "Workflow stopped on an error",
       "task_answered": "Workflow form filled in",
       "instance_cancelled": "Workflow run cancelled",
-      "instance_retried": "Workflow run tried again"
+      "instance_retried": "Workflow run tried again",
+      "task_delegated": "Workflow task delegated",
+      "task_undelegated": "Delegated task returned to its owner",
+      "deadline_paused": "Workflow deadline paused",
+      "deadline_resumed": "Workflow deadline resumed"
+    },
+    "delegation": {
+      "created": "Delegation set up",
+      "ended": "Delegation ended"
     }
   },
+  "notShown": "Not shown",
+  "allWorkflows": "All workflows",
+  "people": {
+    "from_employee": "From",
+    "to_employee": "To",
+    "employee_id": "Tasks of",
+    "delegate_id": "Delegated to"
+  },
   "fields": {
+    "starts_at": "From",
+    "ends_at": "Until",
+    "due_at": "Deadline",
+    "workflow_ids": "Workflows",
+    "delegation_id": "Delegation number",
+    "task_id": "Task number",
+    "node": "Step",
+    "workflow_id": "Workflow number",
+    "version": "Version",
+    "submission_id": "Response number",
+    "source": "Source",
     "role_id": "Role",
     "unit_id": "Unit",
     "parent_unit_id": "Parent unit",
