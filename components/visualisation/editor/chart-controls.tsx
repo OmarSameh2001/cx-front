@@ -10,6 +10,7 @@ import {
   AGGREGATES, CHART_TYPES, LIMIT_MAX, TITLE_MAX, dimensionChoices, dimensionRange, measureChoices, mostMeasures, newDimension, newMeasure,
   withAggregate, withQuery, withType,
 } from "@/utils/visualisation/chart-document";
+import { keyOf, sourceOf } from "@/utils/visualisation/source";
 import type { FilterRow } from "@/utils/visualisation/filter-rows";
 import { usePlaces } from "../dashboard/use-sources";
 import { useNames } from "../texts";
@@ -32,7 +33,7 @@ export function ChartControls({
   const tt = useTranslations("visualisation.chart.types");
   const tc = useTranslations("common");
   const { fieldName, measureName } = useNames();
-  const { places, failed: placesFailed, retry: retryPlaces } = usePlaces([source.form_id], rows.flatMap((r) => (r.kind === "condition" ? [r.field] : [])));
+  const { places, failed: placesFailed, retry: retryPlaces } = usePlaces([keyOf(sourceOf(source))], rows.flatMap((r) => (r.kind === "condition" ? [r.field] : [])));
   const { fields } = source;
   const { dimensions, measures, sort, limit } = chart.query;
   const [least, most] = dimensionRange(chart.type);

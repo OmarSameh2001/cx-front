@@ -321,6 +321,10 @@ make() {
   call "$J" DELETE "/data-tables/${ID[$J.table]}/rows/${ID[$J.spare]}"; expect 204 "$N: deletes it"
   call "$J" POST /data-tables "{\"name\":\"Spare $W\",$cols}"; made spare "adds a spare table"
   call "$J" DELETE "/data-tables/${ID[$J.spare]}"; expect 204 "$N: deletes it"
+  # a dataset and its rows (E4.6)
+  printf 'note\n%s\n' "$W" > "$TMP/data.csv"
+  call "$J" POST /datasets/file "" -F "name=Data $W" -F "file=@$(cygpath -m "$TMP/data.csv" 2>/dev/null || echo "$TMP/data.csv")"; made dataset "adds a dataset"
+  call "$J" PATCH "/datasets/${ID[$J.dataset]}" "{\"name\":\"Dataset $W\"}"; expect 200 "$N: changes it"
   # dashboards (E3.8): each save also keeps the form's snapshot in data_sources
   local chart="{\"schema\":\"chart/1.0\",\"type\":\"kpi\",\"title\":\"Chart $W\",\"query\":{\"schema\":\"query/1.0\",\"source\":{\"type\":\"form\",\"form_id\":$F},\"measures\":[{\"name\":\"n\",\"agg\":\"count\"}]}}"
   call "$J" POST /dashboards "{\"name\":\"Dashboard $W\",\"definition\":{\"schema\":\"dashboard/1.0\",\"widgets\":[{\"id\":\"w1\",\"chart\":$chart}]}}"; made dashboard "adds a dashboard"

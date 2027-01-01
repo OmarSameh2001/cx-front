@@ -70,7 +70,8 @@
     "customer": "Customers",
     "import": "Imports",
     "workflow": "Workflows",
-    "delegation": "Delegations"
+    "delegation": "Delegations",
+    "dataset": "Datasets"
   },
   "entityTypes": {
     "data_table": "data table",
@@ -86,7 +87,8 @@
     "customer": "Customer",
     "workflow": "workflow",
     "workflow_instance": "workflow run",
-    "task_delegation": "delegation"
+    "task_delegation": "delegation",
+    "dataset": "dataset"
   },
   "actions": {
     "data_table": {
@@ -228,6 +230,12 @@
     "delegation": {
       "created": "Delegation set up",
       "ended": "Delegation ended"
+    },
+    "dataset": {
+      "created": "Dataset created",
+      "updated": "Dataset changed",
+      "refreshed": "Dataset read again",
+      "deleted": "Dataset deleted"
     }
   },
   "notShown": "Not shown",

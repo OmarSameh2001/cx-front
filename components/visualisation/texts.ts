@@ -6,9 +6,9 @@ import { useLocale, useTranslations } from "next-intl";
 import type { Chart, Measure, SourceField } from "@/dto/visualisation/dashboard";
 import { formatLocale } from "@/i18n/dynamic";
 import type { Writing } from "@/utils/visualisation/format";
+import { SHARED_FIELDS, isShared } from "@/utils/visualisation/source";
 
-const SHARED = ["submitted_at", "unit", "branch", "employee", "status", "score", "decision_hours"] as const;
-type Shared = (typeof SHARED)[number];
+type Shared = (typeof SHARED_FIELDS)[number];
 
 /** How values are written in the page's language. */
 export function useWriting(): Writing {
@@ -41,14 +41,16 @@ export function useNames() {
   return useMemo(() => {
     // `complete` false: some fields aren't known yet, so one that isn't there may still come
     const fieldName = (name: string, fields?: SourceField[] | null, complete = true): string => {
-      if ((SHARED as readonly string[]).includes(name)) return t(`fields.${name as Shared}`);
+      if (isShared(name)) return t(`fields.${name as Shared}`);
       return fields?.find((f) => f.field === name)?.label || t(fields && complete ? "fields.unknown" : "fields.question");
     };
     const measureName = (measure: Measure, fields?: SourceField[] | null): string => {
       if (measure.label) return measure.label;
-      if (!measure.field) return t("measures.responses");
+      // a workflow's, a table's or a dataset's rows aren't responses
+      const ofForm = !fields?.length || fields.some((f) => f.field === "submitted_at");
+      if (!measure.field) return t(ofForm ? "measures.responses" : "measures.rows");
       // without the field's name, when it isn't known
-      const field = measure.field.startsWith("answers.") ? fields?.find((f) => f.field === measure.field)?.label : fieldName(measure.field);
+      const field = !isShared(measure.field) ? fields?.find((f) => f.field === measure.field)?.label : fieldName(measure.field);
       return field ? t(`measures.${measure.agg}Of`, { field }) : t(`measures.${measure.agg}`);
     };
     const chartName = (chart: Chart, fields?: SourceField[] | null): string => {

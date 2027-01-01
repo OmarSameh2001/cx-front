@@ -1,7 +1,8 @@
 import type { FilterOption } from "@/dto/results/results";
-import type { AnyWidget, FilterRequest, FormSource, Query, QueryResult, SourceField, Value } from "@/dto/visualisation/dashboard";
+import type { AnyWidget, FilterRequest, FormSource, Query, QueryResult, Source, SourceField, Value } from "@/dto/visualisation/dashboard";
 import { isLocked } from "@/dto/visualisation/dashboard";
 import { dayOf, optionOf } from "./format";
+import { isShared, keyOf } from "./source";
 
 // The values of a dashboard's filters (T3.8.10). They live in the page's
 // address, never in the dashboard: "?unit=3&unit=5&submitted_at=2026-01-01..".
@@ -90,8 +91,8 @@ function typed(dimension: string, text: string, field: SourceField | undefined):
 /** The filters that have a value. */
 export const activeOf = (state: FilterState, dimensions: string[]): string[] => [...new Set(dimensions)].filter((d) => isActive(state[d]));
 
-/** A filter on a question: only the form's fields tell what its values are. */
-export const needsFields = (dimension: string): boolean => dimension.startsWith("answers.");
+/** A filter on a question or column: only the source's fields tell what its values are. */
+export const needsFields = (dimension: string): boolean => !isShared(dimension);
 
 /**
  * As POST /dashboards/query takes them, for a chart on a form with these
@@ -116,15 +117,16 @@ export function toRequest(state: FilterState, dimensions: string[], fields: Sour
 /** The active filters that this answer doesn't follow. */
 export const notApplied = (active: string[], applied: string[]): string[] => active.filter((d) => !applied.includes(d));
 
-/** The forms the dashboard's charts read, each once. */
-export function formsOf(widgets: AnyWidget[]): number[] {
-  return [...new Set(widgets.flatMap((w) => (isLocked(w) ? [] : [w.chart.query.source.form_id])))];
+/** The keys of the sources the dashboard's charts read, each once. */
+export function sourcesOf(widgets: AnyWidget[]): string[] {
+  return [...new Set(widgets.flatMap((w) => (isLocked(w) ? [] : [keyOf(w.chart.query.source)])))];
 }
 
 /** Whether a dashboard can be filtered by a field: its values can be picked. */
 export function canFilterBy(field: SourceField): boolean {
   if (!field.dimension) return false;
   if (field.type === "date") return field.field === DATE_FILTER;
+  if (field.type === "text" || field.field === "assignee") return false;
   if (field.type === "choice" || field.type === "number") return (field.options?.length ?? 0) > 0;
   return true;
 }
@@ -148,13 +150,13 @@ export function mergeFields(sources: FormSource[]): Record<string, SourceField> 
 
 export type PlaceDimension = "unit" | "branch" | "employee";
 
-/** Asks which units, branches or employees a form's responses are counted under. */
-export function placesQuery(formId: number, dimension: PlaceDimension): Query {
+/** Asks which units, branches or employees a form's responses, or another source's rows, are counted under. */
+export function placesQuery(of: number | Source, field: string): Query {
   return {
     schema: "query/1.0",
-    source: { type: "form", form_id: formId },
+    source: typeof of === "number" ? { type: "form", form_id: of } : of,
     measures: [{ name: "n", agg: "count" }],
-    dimensions: [{ field: dimension }],
+    dimensions: [{ field }],
     filters: null,
     sort: [],
     limit: 10_000,
@@ -162,7 +164,7 @@ export function placesQuery(formId: number, dimension: PlaceDimension): Query {
 }
 
 /** The answer's ids with their names; one whose name didn't come can't be offered. */
-export function placesOf(result: QueryResult, dimension: PlaceDimension): FilterOption[] {
+export function placesOf(result: QueryResult, dimension: string): FilterOption[] {
   const names = result.labels[dimension] ?? {};
   return result.rows.flatMap((row) => {
     const id = row[dimension];

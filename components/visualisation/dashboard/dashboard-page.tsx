@@ -12,6 +12,7 @@ import { DashboardService } from "@/services/visualisation/dashboards";
 import { showConfirmToast, showErrorToast, showSuccessToast } from "@/utils/toaster/toaster";
 import { DESCRIPTION_MAX, NAME_MAX } from "../list/dashboard-dialog";
 import { useUnsavedGuard } from "../use-unsaved-guard";
+import { BrokenNotice } from "./broken-notice";
 import { DashboardBody } from "./dashboard-body";
 import { BackToList, PageMessage } from "./page-message";
 
@@ -157,7 +158,7 @@ export default function DashboardPage({ id }: { id: number }) {
         reload();
       } else if (e instanceof HttpError && (e.status === 404 || (e.status === 403 && code !== "organisations.subscription_expired"))) gone(e);
       // the edits stay: one of the charts has to go first
-      else if (code === "dashboards.form_unavailable") setProblem({ kind: "failed", message: t("formMissing") });
+      else if ((code === "dashboards.form_unavailable" || code === "dashboards.source_unavailable")) setProblem({ kind: "failed", message: t("formMissing") });
       else if (e instanceof HttpError && e.status === 409) {
         // an answer that was lost looks like a conflict: if the stored
         // dashboard is what was being saved, it was saved
@@ -264,6 +265,7 @@ export default function DashboardPage({ id }: { id: number }) {
         </div>
       )}
 
+      <BrokenNotice dashboardId={id} etag={saved.etag} />
       <DashboardBody
         definition={shown.definition}
         edit={draft && !saving ? (change) => setDraft((d) => d && { ...d, definition: change(d.definition) }) : undefined}

@@ -10,8 +10,9 @@ import { button, primaryButton } from "@/components/workflow/canvas/styles";
 import { isLocked, type AnyWidget, type Chart, type DashboardDefinition, type Widget } from "@/dto/visualisation/dashboard";
 import { newId, sizeFor } from "@/utils/visualisation/chart-document";
 import { placeFor } from "@/utils/visualisation/layout";
+import { keyOf } from "@/utils/visualisation/source";
 import {
-  activeOf, formsOf, mergeFields, needsFields, rangeProblem, readFilters, toRequest, writeFilters, type FilterState,
+  activeOf, sourcesOf, mergeFields, needsFields, rangeProblem, readFilters, toRequest, writeFilters, type FilterState,
 } from "@/utils/visualisation/url-filters";
 import { useNames } from "../texts";
 import { DashboardFilters } from "./dashboard-filters";
@@ -42,15 +43,15 @@ export function DashboardBody({
   const params = useSearchParams();
   const { widgets, filters } = definition;
 
-  const formIds = useMemo(() => formsOf(widgets), [widgets]);
-  const { sources, failed, retry } = useSources(formIds);
-  const fields = useMemo(() => mergeFields(formIds.map((id) => sources[id]).filter((s) => !!s)), [formIds, sources]);
+  const sourceKeys = useMemo(() => sourcesOf(widgets), [widgets]);
+  const { sources, failed, retry } = useSources(sourceKeys);
+  const fields = useMemo(() => mergeFields(sourceKeys.map((id) => sources[id]).filter((s) => !!s)), [sourceKeys, sources]);
   const allFields = useMemo(() => Object.values(fields), [fields]);
-  const complete = formIds.every((id) => sources[id]);
+  const complete = sourceKeys.every((id) => sources[id]);
 
   // ── the filters' values: in the address, so a link shows the same ─────────
   const dimensions = useMemo(() => [...new Set(filters.map((f) => f.dimension))], [filters]);
-  const { places, failed: placesFailed, retry: retryPlaces } = usePlaces(formIds, dimensions);
+  const { places, failed: placesFailed, retry: retryPlaces } = usePlaces(sourceKeys, dimensions);
   const [state, setState] = useState<FilterState>(() => readFilters(params, dimensions));
   const [applied, setApplied] = useState(state);
   const change = (next: FilterState) => {
@@ -84,7 +85,7 @@ export function DashboardBody({
     );
     setOpen(null);
   };
-  const nameOf = (w: AnyWidget) => (isLocked(w) ? tw("locked") : chartName(w.chart, sources[w.chart.query.source.form_id]?.fields));
+  const nameOf = (w: AnyWidget) => (isLocked(w) ? tw("locked") : chartName(w.chart, sources[keyOf(w.chart.query.source)]?.fields));
   const filterName = (dimension: string) => filters.find((f) => f.dimension === dimension)?.label || fieldName(dimension, allFields, complete);
 
   return (
@@ -130,15 +131,15 @@ export function DashboardBody({
       ) : (
         <DashboardGrid widgets={widgets} editing={!!edit} onChange={(next) => setWidgets(() => next)} nameOf={nameOf}>
           {(widget, handle) => {
-            const formId = isLocked(widget) ? null : widget.chart.query.source.form_id;
-            const source = formId === null ? null : sources[formId];
+            const sourceKey = isLocked(widget) ? null : keyOf(widget.chart.query.source);
+            const source = sourceKey === null ? null : sources[sourceKey];
             return (
               <WidgetCard
                 widget={widget}
                 filters={toRequest(applied, dimensions, source?.fields ?? [])}
                 active={active}
                 ready={source !== undefined || !byQuestion}
-                onRetryFields={formId !== null && failed.includes(formId) ? retry : undefined}
+                onRetryFields={sourceKey !== null && failed.includes(sourceKey) ? retry : undefined}
                 fields={source?.fields ?? null}
                 filterName={filterName}
                 editing={!!edit}

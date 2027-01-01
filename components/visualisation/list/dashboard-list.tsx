@@ -3,9 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChartColumn, FolderOpen, Loader2, Pencil, Plus, Search, Trash2, WandSparkles } from "lucide-react";
+import { ChartColumn, Database, FolderOpen, Loader2, Pencil, Plus, Search, Trash2, WandSparkles } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 
+import { useAuth } from "@/app/_providers/auth-provider";
 import { LoadingLabel } from "@/components/loading/loading-label";
 import { PermissionGate } from "@/components/protection/authorization";
 import CustomPagination from "@/components/table/parts/pagination";
@@ -33,6 +34,7 @@ export default function DashboardList() {
   const locale = useLocale();
   const router = useRouter();
   const ask = useQuestion();
+  const { permissions, isAdmin } = useAuth();
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
@@ -137,6 +139,15 @@ export default function DashboardList() {
         <header className="px-4 xs:px-7 py-5 border-b border-border flex flex-wrap items-center justify-between gap-2">
           <h1 className="font-semibold text-xl text-card-foreground">{t("title")}</h1>
           <div className="flex flex-wrap gap-2">
+            {(isAdmin || permissions["datasets:read"] || permissions["datasets:update"]) && (
+              <Link
+                href="/visualisation/datasets"
+                className="inline-flex items-center gap-2 border border-border bg-background hover:bg-accent text-foreground px-4 py-2 rounded cursor-pointer"
+              >
+                <Database className="h-4 w-4" aria-hidden="true" />
+                {t("datasets")}
+              </Link>
+            )}
             <button
               type="button"
               onClick={() => setPicking(true)}

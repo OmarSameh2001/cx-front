@@ -7,6 +7,7 @@ import type { FormSource } from "@/dto/visualisation/dashboard";
 import { HttpError } from "@/services/http";
 import { DashboardService } from "@/services/visualisation/dashboards";
 import { mergeChoices, placesOf, placesQuery, type PlaceDimension } from "@/utils/visualisation/url-filters";
+import { placeField, sourceFrom } from "@/utils/visualisation/source";
 import { createLimiter } from "@/utils/visualisation/limiter";
 import { inTurn } from "../use-query-result";
 
@@ -62,21 +63,24 @@ function useEach<T>(keys: string[], read: (key: string, signal: AbortSignal) => 
   };
 }
 
-const readSource = (key: string, signal: AbortSignal) => sourcesInTurn(() => service.source(Number(key), signal), signal);
+const readSource = (key: string, signal: AbortSignal) => sourcesInTurn(() => service.source(sourceFrom(key), signal), signal);
 
 /**
- * What can be charted of each form, by its id: undefined while it isn't known,
- * null when there is no such form for this person.
+ * What can be charted of each source, by its key ("form:1"): undefined while it
+ * isn't known, null when there is no such source for this person.
  */
-export function useSources(formIds: number[]) {
-  const { known, failed, retry } = useEach<FormSource>(formIds.map(String), readSource);
-  return { sources: known, failed: failed.map(Number), retry };
+export function useSources(keys: string[]) {
+  const { known, failed, retry } = useEach<FormSource>(keys, readSource);
+  return { sources: known, failed, retry };
 }
 
-// "12:unit". In the queue of the charts: it is the same kind of question
+// "form:12:unit". In the queue of the charts: it is the same kind of question
 const readPlaces = async (key: string, signal: AbortSignal) => {
-  const [formId, dimension] = key.split(":") as [string, PlaceDimension];
-  return placesOf(await inTurn(() => service.query(placesQuery(Number(formId), dimension), [], signal), signal), dimension);
+  const at = key.lastIndexOf(":");
+  const source = sourceFrom(key.slice(0, at));
+  const field = placeField(source, key.slice(at + 1) as PlaceDimension);
+  if (!field) return [];
+  return placesOf(await inTurn(() => service.query(placesQuery(source, field), [], signal), signal), field);
 };
 
 /**
@@ -85,11 +89,13 @@ const readPlaces = async (key: string, signal: AbortSignal) => {
  * asked for are read.
  */
 export function usePlaces(
-  formIds: number[],
+  sources: string[],
   dimensions: string[],
 ): { places: Record<PlaceDimension, FilterOption[]>; failed: boolean; retry: () => void } {
-  const asked = (["unit", "branch", "employee"] as const).filter((d) => dimensions.includes(d));
-  const { known, failed, retry } = useEach<FilterOption[]>(formIds.flatMap((id) => asked.map((d) => `${id}:${d}`)), readPlaces);
-  const of = (dimension: PlaceDimension) => mergeChoices(formIds.map((id) => known[`${id}:${dimension}`] ?? []));
+  const asked = (["unit", "branch", "employee"] as const).filter(
+    (d) => dimensions.includes(d) || (d === "employee" && dimensions.includes("assignee")),
+  );
+  const { known, failed, retry } = useEach<FilterOption[]>(sources.flatMap((id) => asked.map((d) => `${id}:${d}`)), readPlaces);
+  const of = (dimension: PlaceDimension) => mergeChoices(sources.map((id) => known[`${id}:${dimension}`] ?? []));
   return { places: { unit: of("unit"), branch: of("branch"), employee: of("employee") }, failed: failed.length > 0, retry };
 }

@@ -31,9 +31,17 @@ export interface Sort {
   direction: "asc" | "desc";
 }
 
+/** What a chart is made of (E4.6): see utils/visualisation/source.ts. */
+export type Source =
+  | { type: "form"; form_id: number }
+  | { type: "workflow"; workflow_id: number }
+  | { type: "workflow_tasks"; workflow_id: number }
+  | { type: "table"; table_id: number }
+  | { type: "dataset"; dataset_id: number };
+
 export interface Query {
   schema: "query/1.0";
-  source: { type: "form"; form_id: number };
+  source: Source;
   measures: Measure[];
   dimensions: Dimension[];
   filters?: Rule | null;
@@ -115,7 +123,7 @@ export interface SourceForm {
   name: string;
 }
 
-export type FieldType = "date" | "unit" | "branch" | "employee" | "status" | "choice" | "boolean" | "number";
+export type FieldType = "date" | "unit" | "branch" | "employee" | "status" | "choice" | "boolean" | "number" | "text";
 
 // a value of a cell, an option or a filter
 export type Value = string | number | boolean | null;
@@ -138,8 +146,16 @@ export interface SourceField {
   question_type: string | null;
 }
 
+export interface OtherSource {
+  source: Source;
+  name: string;
+}
+
+/** A source and what can be charted of it. */
 export interface FormSource {
-  form_id: number;
+  // a form; any other source has `source`
+  form_id?: number;
+  source?: Source;
   name: string;
   fields: SourceField[];
 }
@@ -182,10 +198,21 @@ export interface ReadyMade {
 export interface SavedQuery {
   id: number;
   name: string;
-  form_id: number;
+  // null: of another source, which the definition names
+  form_id: number | null;
   definition: Chart;
   created_by_me: boolean;
   can_delete: boolean;
+}
+
+/** A chart that asks for something its source no longer has. */
+export interface BrokenWidget {
+  dashboard_id: number;
+  dashboard: string;
+  widget_id: string;
+  title: string;
+  source_name: string;
+  missing: { field: string; label: string }[];
 }
 
 export function isLocked(widget: AnyWidget): widget is LockedWidget {

@@ -38,6 +38,8 @@ export function operatorsFor(field: Pick<SourceField, "field" | "type" | "option
       return [">=", "<=", ...emptiness];
     case "boolean":
       return ["==", ...emptiness];
+    case "text":
+      return ["==", "!=", ...emptiness];
     case "choice":
       return field.options && field.options.length > 0 ? [...LISTS, ...emptiness] : emptiness;
     default:
@@ -68,6 +70,8 @@ export function fits(type: FieldType, value: unknown): boolean {
       return value === "submitted" || value === "late";
     case "choice":
       return typeof value === "string";
+    case "text":
+      return typeof value === "string" && value !== "";
   }
 }
 

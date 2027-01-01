@@ -1,6 +1,8 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
 import { test, type Page } from "@playwright/test";
 
-import enDashboards from "../../cx-api/common/i18n/messages/en/dashboards.json";
 import enExam from "../messages/en/exam.json";
 import enNotifications from "../messages/en/notifications.json";
 import { answerOn, card, complaints, expectNoSidewaysScroll, ok, type Lang, type MadeForm } from "./forms-e29";
@@ -27,6 +29,10 @@ const AR = TEXT.ar;
 const TAG = "e39release1";
 
 // The titles of the ready-made dashboard's figures are the API's own messages.
+// Read, not imported: where the app is built (Vercel) there is no cx-api.
+const enDashboards = JSON.parse(
+  readFileSync(path.resolve(__dirname, "../../cx-api/common/i18n/messages/en/dashboards.json"), "utf8"),
+) as Record<"ready_responses" | "ready_decision_hours", string>;
 const FIGURES = { responses: enDashboards.ready_responses, decisionHours: enDashboards.ready_decision_hours };
 // What the requester is told at the end is the API's notification template
 // (cx-api/modules/notifications/templates.py, "workflow.approved"): it has no

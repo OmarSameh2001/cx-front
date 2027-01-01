@@ -1,6 +1,7 @@
 import type {
   Aggregate, Chart, ChartType, Dimension, FormSource, Measure, SourceField,
 } from "@/dto/visualisation/dashboard";
+import { isShared, sourceOf } from "./source";
 
 // Edits of a stored chart (T3.8.8). What the editor has no control for (a
 // label, a second sort) stays as it was stored until its part is changed.
@@ -42,7 +43,7 @@ export function dimensionChoices(source: FormSource, chart: Pick<Chart, "type" |
 
 /** What each aggregate can be of; for count, also no field at all: the responses. */
 export function measureChoices(source: FormSource, agg: Aggregate): SourceField[] {
-  return source.fields.filter((f) => (agg === "count" ? f.field.startsWith("answers.") : f.measure));
+  return source.fields.filter((f) => (agg === "count" ? !isShared(f.field) : f.measure));
 }
 
 export function newDimension(source: FormSource, field: string): Dimension {
@@ -87,7 +88,9 @@ export function withType(chart: Chart, type: ChartType, source: FormSource): Cha
   });
   if (type === "line") {
     const date = dimensions.find((d) => isDate(source, d.field));
-    dimensions = [date ?? newDimension(source, "submitted_at"), ...dimensions.filter((d) => d !== date)];
+    const first = date?.field ?? (isDate(source, "submitted_at") ? "submitted_at" : source.fields.find((f) => f.type === "date")?.field);
+    // without any date it stays as it is, and the editor says what is missing
+    if (first) dimensions = [date ?? newDimension(source, first), ...dimensions.filter((d) => d !== date && d.field !== first)];
   }
   dimensions = dimensions.slice(0, most);
   while (dimensions.length < least) {
@@ -113,7 +116,7 @@ export function newChart(source: FormSource, type: ChartType = "bar", title = ""
       title,
       query: {
         schema: "query/1.0",
-        source: { type: "form", form_id: source.form_id },
+        source: sourceOf(source),
         measures: [newMeasure([])],
         dimensions: [],
         filters: null,

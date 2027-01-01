@@ -10,11 +10,12 @@ import { useDialog } from "@/components/workflow/list/use-dialog";
 import type { Chart, FormSource } from "@/dto/visualisation/dashboard";
 import { chartProblem, newChart } from "@/utils/visualisation/chart-document";
 import { isComplete, rowsToRule, ruleToRows, type FilterRow } from "@/utils/visualisation/filter-rows";
+import { keyOf } from "@/utils/visualisation/source";
 import { useSources } from "../dashboard/use-sources";
 import { useQuestion } from "../use-question";
 import { ChartControls } from "./chart-controls";
 import { ChartPreview } from "./chart-preview";
-import { FormSelect } from "./form-select";
+import { SourceSelect } from "./source-select";
 import { SavedQueries } from "./saved-queries";
 
 /** What is being edited, once the fields of its form are known. */
@@ -46,7 +47,7 @@ export default function ChartEditor({
   const tw = useTranslations("visualisation.widget");
   const ask = useQuestion();
   const tc = useTranslations("common");
-  const [formId, setFormId] = useState<number | null>(initial?.query.source.form_id ?? null);
+  const [sourceKey, setSourceKey] = useState<string | null>(initial ? keyOf(initial.query.source) : null);
   // what to go on from when the form's fields arrive: the chart opened, a saved one, or null for a new one
   const [start, setStart] = useState<{ times: number; chart: Chart | null }>({ times: 0, chart: initial });
   const [changed, setChanged] = useState(false);
@@ -54,11 +55,11 @@ export default function ChartEditor({
     onPending?.(changed);
     return () => onPending?.(false);
   }, [changed, onPending]);
-  const { sources, failed, retry } = useSources(formId === null ? [] : [formId]);
+  const { sources, failed, retry } = useSources(sourceKey === null ? [] : [sourceKey]);
   // undefined: not known, or no form yet; null: there is no such form for this person
-  const source = formId === null ? undefined : sources[formId];
+  const source = sourceKey === null ? undefined : sources[sourceKey];
 
-  const key = `${formId}|${start.times}`;
+  const key = `${sourceKey}|${start.times}`;
   const [kept, setDraft] = useState<Draft | null>(null);
   let draft = kept?.key === key ? kept : null;
   if (!draft && source) {
@@ -79,8 +80,8 @@ export default function ChartEditor({
   const box = useRef<HTMLDivElement>(null);
   useDialog(box, close);
 
-  const begin = (id: number, chart: Chart | null) => {
-    setFormId(id);
+  const begin = (id: string, chart: Chart | null) => {
+    setSourceKey(id);
     setStart((s) => ({ times: s.times + 1, chart }));
     setChanged(true);
   };
@@ -123,7 +124,7 @@ export default function ChartEditor({
 
         <div className="grid min-h-0 flex-1 gap-4 overflow-y-auto p-4 lg:grid-cols-2">
           <div className="flex min-w-0 flex-col gap-4">
-            <FormSelect value={formId} onChange={(id) => begin(id, null)} name={source?.name} />
+            <SourceSelect value={sourceKey} onChange={(id) => begin(id, null)} name={source?.name} />
             {failed.length > 0 && (
               <div role="alert" className="flex flex-wrap items-center gap-2">
                 <p className="text-sm text-destructive">{t("sourceFailed")}</p>
@@ -133,7 +134,7 @@ export default function ChartEditor({
                 </button>
               </div>
             )}
-            {formId !== null && source === undefined && failed.length === 0 && (
+            {sourceKey !== null && source === undefined && failed.length === 0 && (
               <p className="text-sm text-muted-foreground">
                 <LoadingLabel label={tc("loading")} />
               </p>
@@ -143,7 +144,7 @@ export default function ChartEditor({
                 {tw("missing")}
               </p>
             )}
-            <SavedQueries formId={formId} chart={whole} onUse={(saved) => begin(saved.query.source.form_id, saved)} />
+            <SavedQueries sourceKey={sourceKey} chart={whole} onUse={(saved) => begin(keyOf(saved.query.source), saved)} />
             {source && draft && (
               <ChartControls
                 // what it holds of its own belongs to this draft

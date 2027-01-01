@@ -11,6 +11,7 @@ import { plotOf, tableOf } from "@/utils/visualisation/plot";
 import { useNames, useWriting } from "../texts";
 import { ChartNotes } from "./chart-notes";
 import { ResultTable } from "./result-table";
+import { isShared } from "@/utils/visualisation/source";
 
 function Loading() {
   const t = useTranslations("common");
@@ -53,7 +54,7 @@ export function ChartView({
   const columnName = (column: ResultColumn) => {
     if (column.kind === "measure") return nameOfMeasure(column.key);
     const own = chart.query.dimensions.find((d) => d.field === column.key)?.label;
-    return own || (column.key.startsWith("answers.") && column.label) || fieldName(column.key, fields);
+    return own || (!isShared(column.key) && column.label) || fieldName(column.key, fields);
   };
 
   if (chart.type === "kpi") {

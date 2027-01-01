@@ -22,7 +22,8 @@
     "deleteTitle": "Delete this dashboard?",
     "deleteBody": "\"{name}\" is deleted for everyone who can see it. The forms and their responses stay.",
     "deleted": "Dashboard deleted.",
-    "deleteFailed": "The dashboard couldn't be deleted."
+    "deleteFailed": "The dashboard couldn't be deleted.",
+    "datasets": "Datasets"
   },
   "dialog": {
     "newTitle": "New dashboard",
@@ -71,13 +72,13 @@
     "discardBody": "The dashboard goes back to how it was saved.",
     "discard": "Discard",
     "keep": "Keep editing",
-    "formMissing": "One of the charts uses a form that was deleted or that you can't see, so nothing was saved. Remove the chart that says so, then save again.",
+    "formMissing": "One of the charts uses a source that was deleted or that you can't see, so nothing was saved. Remove the chart that says so, then save again.",
     "fieldsFailed": "Some questions or filter choices couldn't be loaded."
   },
   "widget": {
     "locked": "Hidden chart",
-    "lockedBody": "This chart uses a form whose responses you can't see.",
-    "missing": "The form behind this chart was deleted, or you can't see its responses.",
+    "lockedBody": "This chart uses a source you can't see.",
+    "missing": "The source behind this chart was deleted, or you can't see it.",
     "missingEditing": "Remove it: the dashboard can't be saved while it is here.",
     "failed": "The chart couldn't be loaded.",
     "asTable": "Show {name} as a table",
@@ -86,7 +87,7 @@
     "remove": "Remove {name}",
     "ignored": "{count, plural, one {This filter doesn't apply here: {names}} other {These filters don't apply here: {names}}}",
     "comma": ", ",
-    "fieldsFailed": "This form's questions couldn't be loaded, and a filter needs them."
+    "fieldsFailed": "This source's fields couldn't be loaded, and a filter needs them."
   },
   "move": {
     "handle": "Move {name}: drag, or press for buttons",
@@ -133,7 +134,7 @@
     },
     "label": "{type}: {name}. The same numbers are in the table.",
     "legend": "Legend",
-    "empty": "No responses to show.",
+    "empty": "Nothing to show.",
     "rest": "All the others",
     "moreRows": "Show more ({shown} of {total})",
     "by": "{measure} by {first}",
@@ -169,7 +170,7 @@
     "score": "Score",
     "decision_hours": "Hours to a decision (clock hours)",
     "question": "Question",
-    "unknown": "Question no longer in the form"
+    "unknown": "Field no longer in the source"
   },
   "measures": {
     "responses": "Responses",
@@ -182,7 +183,8 @@
     "sumOf": "Sum: {field}",
     "avgOf": "Average: {field}",
     "minOf": "Lowest: {field}",
-    "maxOf": "Highest: {field}"
+    "maxOf": "Highest: {field}",
+    "rows": "Number of rows"
   },
   "saved": {
     "title": "Saved queries",
@@ -203,11 +205,11 @@
   "editor": {
     "titleNew": "New chart",
     "titleEdit": "Edit chart",
-    "form": "Form",
-    "chooseForm": "Choose a form",
-    "noForms": "There is no form whose responses you can see.",
-    "formsFailed": "The forms couldn't be loaded.",
-    "sourceFailed": "This form's questions couldn't be loaded.",
+    "form": "Made of",
+    "chooseForm": "Choose a source",
+    "noForms": "There is nothing you can make a chart of.",
+    "formsFailed": "The sources couldn't be loaded.",
+    "sourceFailed": "This source's fields couldn't be loaded.",
     "type": "Type",
     "chartTitle": "Title",
     "chartTitlePlaceholder": "Made from the settings when empty",
@@ -215,7 +217,7 @@
     "measureNumber": "Number {number}",
     "aggregate": "How it is worked out",
     "measureOf": "Of what",
-    "allResponses": "All responses",
+    "allResponses": "All of them",
     "addMeasure": "Add number",
     "removeMeasure": "Remove number {number}",
     "aggregates": {
@@ -247,7 +249,7 @@
     },
     "limit": "At most, rows",
     "filters": {
-      "title": "Only responses where",
+      "title": "Only where",
       "all": "All of these must hold.",
       "add": "Add condition",
       "row": "Condition {number}",
@@ -273,7 +275,7 @@
       }
     },
     "preview": "Preview",
-    "previewEmpty": "Choose a form to see the chart.",
+    "previewEmpty": "Choose a source to see the chart.",
     "add": "Add to dashboard",
     "apply": "Apply",
     "discardTitle": "Close without keeping the chart?",
@@ -285,7 +287,7 @@
       "tooManyDimensions": "This type can't be grouped by that many fields.",
       "lineNeedsDate": "A line needs a date first.",
       "pieMultiple": "A pie can't show a question with several answers.",
-      "unknownField": "The chart uses a question the form no longer has. Choose another.",
+      "unknownField": "The chart uses a field the source no longer has. Choose another.",
       "sameDimension": "Group by two different fields.",
       "measureMissing": "Choose what to show.",
       "measureField": "Choose what to work it out of.",
@@ -293,6 +295,77 @@
       "limit": "The number of rows is from 1 to 10,000.",
       "filters": "Finish the conditions to see the chart."
     },
-    "choicesFailed": "The choices for a condition couldn't be loaded."
+    "choicesFailed": "The choices for a condition couldn't be loaded.",
+    "sources": {
+      "form": "Form responses",
+      "workflow": "Workflow runs",
+      "workflow_tasks": "Workflow steps and deadlines",
+      "table": "Data tables",
+      "dataset": "Datasets"
+    }
+  },
+  "broken": {
+    "title": "Some charts ask for data that is no longer there",
+    "untitled": "Chart without a title",
+    "unnamed": "a field that is gone",
+    "comma": ", ",
+    "missing": "{name}: {source} no longer has {fields}",
+    "changed": "{name}: a field of {source} is of another type now"
+  },
+  "datasets": {
+    "back": "Dashboards",
+    "title": "Datasets",
+    "subtitle": "Data from files, web addresses and databases, to make charts of.",
+    "new": "New dataset",
+    "empty": "No datasets yet.",
+    "loadFailed": "The datasets couldn't be loaded.",
+    "heads": {
+      "name": "Name",
+      "kind": "From",
+      "columns": "Columns",
+      "rows": "Rows",
+      "read": "Last read"
+    },
+    "kinds": {
+      "file": "File",
+      "url": "Web address (JSON)",
+      "postgres": "Postgres database",
+      "mysql": "MySQL database"
+    },
+    "name": "Name",
+    "nameRequired": "Give the dataset a name.",
+    "kind": "Where the data is",
+    "file": "File",
+    "fileRequired": "Choose a file.",
+    "fileHint": "Excel (.xlsx), CSV or JSON, up to 2 MB. The first row of a sheet names the columns.",
+    "url": "Address",
+    "urlHint": "The address must be public and https. It is stored encrypted, and the data is read again only when you refresh it.",
+    "recordsPath": "Where the list of records is (empty: find it)",
+    "databaseHint": "Use a database user that can only read: one that can change anything is refused. The data stays in the database and is read each time a chart is shown.",
+    "host": "Host",
+    "port": "Port",
+    "database": "Database",
+    "table": "Table or view",
+    "username": "User name",
+    "password": "Password",
+    "verify": "Check the server's certificate",
+    "verifyHint": "Turn this off only when the server has a certificate of its own. The connection is encrypted either way.",
+    "roles": "Roles that may make charts of it",
+    "rolesHint": "They see all of its data, whatever their unit. They also need the permission to read datasets.",
+    "rolesFailed": "The roles couldn't be loaded.",
+    "reading": "Reading...",
+    "saving": "Saving...",
+    "saved": "Dataset saved.",
+    "refreshed": "Dataset read again.",
+    "refresh": "Read {name} again",
+    "source": "Change where {name} comes from",
+    "sourceTitle": "Where {name} comes from",
+    "edit": "Edit {name}",
+    "editTitle": "Edit dataset",
+    "delete": "Delete {name}",
+    "deleteTitle": "Delete this dataset?",
+    "deleteBody": "\"{name}\" and its rows are deleted. Charts made of it stop working.",
+    "deleted": "Dataset deleted.",
+    "drift": "Columns that are gone or changed type: {columns}"
   }
 }

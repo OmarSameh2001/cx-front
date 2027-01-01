@@ -1,16 +1,20 @@
 import { HttpService } from "../http";
 import type { Page } from "@/dto/common/page";
+import { idOf, keyOf } from "@/utils/visualisation/source";
 import type {
+  BrokenWidget,
   Chart,
   DashboardRead,
   DashboardSummary,
   DashboardWrite,
   FilterRequest,
   FormSource,
+  OtherSource,
   Query,
   QueryResult,
   ReadyMade,
   SavedQuery,
+  Source,
   SourceForm,
 } from "@/dto/visualisation/dashboard";
 
@@ -46,8 +50,23 @@ export class DashboardService extends HttpService {
     return (await this.get<{ items: SourceForm[] }>("/dashboards/sources")).items;
   }
 
-  async source(formId: number, signal?: AbortSignal) {
-    return this.get<FormSource>(`/dashboards/sources/forms/${formId}`, { signal });
+  // those forms, and the workflows, data tables and datasets they may chart (E4.6)
+  async allSources() {
+    return this.get<{ items: SourceForm[]; others: OtherSource[] }>("/dashboards/sources");
+  }
+
+  async source(source: Source, signal?: AbortSignal) {
+    const kind = source.type === "form" ? "forms" : source.type;
+    return this.get<FormSource>(`/dashboards/sources/${kind}/${idOf(source)}`, { signal });
+  }
+
+  // the charts that ask for something their source no longer has
+  async broken(dashboardId: number) {
+    return (await this.get<{ items: BrokenWidget[] }>(`/dashboards/${dashboardId}/broken`)).items;
+  }
+
+  async brokenBySource(source: Source) {
+    return (await this.get<{ items: BrokenWidget[] }>(`/dashboards/sources/${source.type}/${idOf(source)}/broken`)).items;
   }
 
   async query(query: Query, filters: FilterRequest[], signal?: AbortSignal) {
@@ -59,8 +78,9 @@ export class DashboardService extends HttpService {
     return this.get<ReadyMade>(`/dashboards/ready-made/${formId}`);
   }
 
-  async savedQueries(formId?: number) {
-    return (await this.get<{ items: SavedQuery[] }>(`/dashboards/queries${formId ? `?form_id=${formId}` : ""}`)).items;
+  async savedQueries(source?: Source) {
+    const only = !source ? "" : source.type === "form" ? `?form_id=${source.form_id}` : `?source=${keyOf(source)}`;
+    return (await this.get<{ items: SavedQuery[] }>(`/dashboards/queries${only}`)).items;
   }
 
   // the whole chart, so its type is kept with its query

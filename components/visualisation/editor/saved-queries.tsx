@@ -1,5 +1,6 @@
 "use client";
 
+import { sourceFrom } from "@/utils/visualisation/source";
 import { useEffect, useState } from "react";
 import { Loader2, Save, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -17,10 +18,10 @@ const service = new DashboardService();
 
 /** Charts kept to start others from: use one, keep this one, delete one (T3.8.8). */
 export function SavedQueries({
-  formId, chart, onUse,
+  sourceKey, chart, onUse,
 }: {
-  // of this form; null: of every form
-  formId: number | null;
+  // of this source; null: of every one
+  sourceKey: string | null;
   // what would be saved; null: it isn't whole yet
   chart: Chart | null;
   onUse: (chart: Chart) => void;
@@ -29,7 +30,7 @@ export function SavedQueries({
   const tc = useTranslations("common");
   const ask = useQuestion();
   const [times, setTimes] = useState(0);
-  const key = `${formId ?? "all"}|${times}`;
+  const key = `${sourceKey ?? "all"}|${times}`;
   const [loaded, setLoaded] = useState<{ key: string; items: SavedQuery[] | null } | null>(null);
   const [name, setName] = useState("");
   const [saving, setSaving] = useState(false);
@@ -38,13 +39,13 @@ export function SavedQueries({
   useEffect(() => {
     let cancelled = false;
     service
-      .savedQueries(formId ?? undefined)
+      .savedQueries(sourceKey ? sourceFrom(sourceKey) : undefined)
       .then((items) => !cancelled && setLoaded({ key, items }))
       .catch(() => !cancelled && setLoaded({ key, items: null }));
     return () => {
       cancelled = true;
     };
-  }, [key, formId]);
+  }, [key, sourceKey]);
 
   async function save() {
     if (!chart || saving) return;
@@ -135,7 +136,7 @@ export function SavedQueries({
             ))}
           </ul>
         )}
-        {formId !== null && (
+        {sourceKey !== null && (
           <div className="flex items-end gap-2">
             <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs text-muted-foreground">
               {t("name")}

@@ -198,6 +198,17 @@ function ValueInput({
       />
     );
   }
+  if (field.type === "text") {
+    return (
+      <input
+        value={typeof row.value === "string" ? row.value : ""}
+        maxLength={200}
+        onChange={(e) => onChange(e.target.value || null)}
+        aria-label={label}
+        className={fieldClass}
+      />
+    );
+  }
   return <NumberInput value={typeof row.value === "number" ? row.value : null} onChange={onChange} label={label} />;
 }
 

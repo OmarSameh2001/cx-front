@@ -70,7 +70,8 @@
     "customer": "العملاء",
     "import": "الاستيراد",
     "workflow": "سير العمل",
-    "delegation": "التفويضات"
+    "delegation": "التفويضات",
+    "dataset": "مجموعات البيانات"
   },
   "entityTypes": {
     "data_table": "جدول بيانات",
@@ -86,7 +87,8 @@
     "customer": "عميل",
     "workflow": "سير عمل",
     "workflow_instance": "تشغيل سير عمل",
-    "task_delegation": "تفويض"
+    "task_delegation": "تفويض",
+    "dataset": "مجموعة بيانات"
   },
   "actions": {
     "data_table": {
@@ -228,6 +230,12 @@
     "delegation": {
       "created": "أُعدّ تفويض",
       "ended": "أُنهي تفويض"
+    },
+    "dataset": {
+      "created": "تم إنشاء مجموعة بيانات",
+      "updated": "تم تغيير مجموعة بيانات",
+      "refreshed": "تمت قراءة مجموعة البيانات مرة أخرى",
+      "deleted": "تم حذف مجموعة بيانات"
     }
   },
   "notShown": "غير معروض",
