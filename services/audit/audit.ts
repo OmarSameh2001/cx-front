@@ -22,6 +22,13 @@ export class AuditService extends HttpService {
     return this.get<AuditPage>(`/audit/platform-events${toQuery(params)}`);
   }
 
+  // the entries these filters find, as CSV; truncated: there were more than one file holds
+  async export(params: AuditQuery = {}) {
+    const query = toQuery({ ...params, cursor: undefined, limit: undefined });
+    const res = await this.get<Response>(`/audit/export${query ? `${query}&` : "?"}format=csv`, { responseType: "response" });
+    return { file: await res.blob(), truncated: res.headers.get("X-Truncated") === "true" };
+  }
+
   // one record's change log, for anyone who may open the record
   async recordHistory(entityType: string, entityId: number, cursor?: string) {
     const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : "";

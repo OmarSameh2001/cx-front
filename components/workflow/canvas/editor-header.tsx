@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft, History, ListChecks, Loader2, PowerOff, Redo2, Rocket, Undo2 } from "lucide-react";
+import { ArrowLeft, FlaskConical, History, ListChecks, Loader2, PowerOff, Redo2, Rocket, Undo2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import { StatusBadge } from "@/components/workflow/list/status-badge";
@@ -12,7 +12,7 @@ import type { WorkflowDraftState } from "./use-workflow-draft";
 
 /** The name and description, how the saving goes, and what is done with the workflow as a whole. */
 export function EditorHeader({
-  state, workflow, canEdit, canPublish, checking, versionsOpen, onCheck, onVersions, onPublish, onRetire,
+  state, workflow, canEdit, canPublish, checking, versionsOpen, simulatorOpen, onSimulate, onCheck, onVersions, onPublish, onRetire,
 }: {
   state: WorkflowDraftState;
   workflow: WorkflowRead;
@@ -20,6 +20,8 @@ export function EditorHeader({
   canPublish: boolean;
   checking: boolean;
   versionsOpen: boolean;
+  simulatorOpen: boolean;
+  onSimulate: () => void;
   onCheck: () => void;
   onVersions: () => void;
   onPublish: () => void;
@@ -123,6 +125,17 @@ export function EditorHeader({
             <History className="h-4 w-4" aria-hidden="true" />
             {t("header.versions")}
           </button>
+          {canEdit && (
+            <button
+              type="button"
+              className={`${button} ${simulatorOpen ? "border-primary" : ""}`}
+              onClick={onSimulate}
+              aria-pressed={simulatorOpen}
+            >
+              <FlaskConical className="h-4 w-4" aria-hidden="true" />
+              {t("header.simulate")}
+            </button>
+          )}
           <button
             type="button"
             className={button}

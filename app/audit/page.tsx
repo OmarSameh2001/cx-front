@@ -1,11 +1,11 @@
 "use client";
 
 import { Fragment, useEffect, useMemo, useState } from "react";
-import { ChevronDown, ChevronRight, RefreshCw, X } from "lucide-react";
+import { ChevronDown, ChevronRight, Download, Loader2, Lock, RefreshCw, X } from "lucide-react";
 import { useAuth } from "@/app/_providers/auth-provider";
 import { ChangeList } from "@/components/audit/change-list";
 import { AuditService } from "@/services/audit/audit";
-import { showErrorToast } from "@/utils/toaster/toaster";
+import { showErrorToast, showInfoToast } from "@/utils/toaster/toaster";
 import { useLocale, useTranslations } from "next-intl";
 import { formatLocale, translated } from "@/i18n/dynamic";
 import {
@@ -16,9 +16,16 @@ import {
   type Severity,
 } from "@/dto/audit/audit";
 import { LoadingLabel } from "@/components/loading/loading-label";
+import { LookupPicker } from "@/components/workflow/settings/id-picker";
+import { LookupService } from "@/services/lookup/lookup";
+import { WorkflowService } from "@/services/workflow/workflows";
 
 const auditService = new AuditService();
 const PAGE_SIZE = 50;
+const lookups = new LookupService();
+const workflows = new WorkflowService();
+const findPeople = (text?: string) => lookups.employees(text, 50);
+const findWorkflows = async (text?: string) => (await workflows.list({ q: text, limit: 50 })).items;
 
 const SEVERITY_STYLES: Record<Severity, string> = {
   debug: "bg-muted text-muted-foreground border-border",
@@ -36,6 +43,7 @@ type Filters = {
   entity_type: string;
   entity_id: string;
   actor_id: string;
+  workflow_id: string;
   correlation_id: string;
   from: string;
   to: string;
@@ -48,6 +56,7 @@ const EMPTY_FILTERS: Filters = {
   entity_type: "",
   entity_id: "",
   actor_id: "",
+  workflow_id: "",
   correlation_id: "",
   from: "",
   to: "",
@@ -61,6 +70,7 @@ function toQuery(f: Filters): AuditQuery {
     entity_type: f.entity_type || undefined,
     entity_id: f.entity_type && f.entity_id ? Number(f.entity_id) : undefined,
     actor_id: f.actor_id ? Number(f.actor_id) : undefined,
+    workflow_id: f.workflow_id ? Number(f.workflow_id) : undefined,
     correlation_id: f.correlation_id || undefined,
     // whole days in the viewer's time zone; "to" includes that day
     occurred_from: f.from ? new Date(`${f.from}T00:00:00`).toISOString() : undefined,
@@ -190,6 +200,28 @@ export default function AuditPage() {
     [catalogue, filters.area]
   );
 
+  // the names of what was picked: a page with no entries names nobody
+  const [picked, setPicked] = useState<{ person?: string; workflow?: string }>({});
+  const [exporting, setExporting] = useState(false);
+
+  async function exportCsv() {
+    setExporting(true);
+    try {
+      const { file, truncated } = await auditService.export(toQuery(applied));
+      const url = URL.createObjectURL(file);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "audit-log.csv";
+      a.click();
+      URL.revokeObjectURL(url);
+      if (truncated) showInfoToast(t("export.truncated"));
+    } catch (e) {
+      showErrorToast(e instanceof Error ? e.message : t("export.failed"));
+    } finally {
+      setExporting(false);
+    }
+  }
+
   function apply(next: Partial<Filters>) {
     const merged = { ...filters, ...next };
     setLoading(true);
@@ -224,7 +256,14 @@ export default function AuditPage() {
   }
 
   const chips = [
-    applied.actor_id && { key: "actor_id", label: t("byChip", { name: personName(Number(applied.actor_id)) ?? "" }) },
+    applied.actor_id && {
+      key: "actor_id",
+      label: t("byChip", { name: names.employee?.[applied.actor_id] ?? picked.person ?? t("employeeNumber", { id: applied.actor_id }) }),
+    },
+    applied.workflow_id && {
+      key: "workflow_id",
+      label: t("workflowChip", { name: picked.workflow ?? `#${applied.workflow_id}` }),
+    },
     applied.entity_type && applied.entity_id && {
       key: "entity",
       label: t("historyChip", {
@@ -267,6 +306,9 @@ export default function AuditPage() {
                     if (s === scope) return;
                     setLoading(true);
                     setScope(s);
+                    // people and workflows belong to an organisation
+                    setFilters((f) => ({ ...f, actor_id: "", workflow_id: "" }));
+                    setApplied((f) => ({ ...f, actor_id: "", workflow_id: "" }));
                   }}
                   className={`px-3 py-1.5 capitalize ${scope === s ? "bg-primary text-primary-foreground" : "bg-background text-foreground hover:bg-accent"}`}
                 >
@@ -274,6 +316,17 @@ export default function AuditPage() {
                 </button>
               ))}
             </div>
+          )}
+          {scope === "organisation" && (
+            <button
+              onClick={() => void exportCsv()}
+              disabled={exporting}
+              aria-busy={exporting}
+              className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm text-foreground hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {exporting ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <Download size={16} aria-hidden="true" />}
+              {t("export.button")}
+            </button>
           )}
           <button
             onClick={reload}
@@ -330,6 +383,32 @@ export default function AuditPage() {
             <input type="date" className={inputClass} value={filters.to} onChange={(e) => apply({ to: e.target.value })} />
           </label>
         </div>
+        {scope === "organisation" && (
+          <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {([
+              { key: "actor_id", of: "person", kind: "units", find: findPeople },
+              { key: "workflow_id", of: "workflow", kind: "workflows", find: findWorkflows },
+            ] as const).map((p) => (
+              <div key={p.key} className="text-xs text-muted-foreground space-y-1">
+                <span aria-hidden="true">{t(p.of)}</span>
+                <LookupPicker
+                  kind={p.kind}
+                  find={p.find}
+                  clearable
+                  value={filters[p.key] ? Number(filters[p.key]) : null}
+                  name={picked[p.of] ?? (p.of === "person" ? (names.employee?.[filters.actor_id] ?? "") : "")}
+                  placeholder={t("any")}
+                  label={t(p.of)}
+                  onPick={(id, name) => {
+                    setPicked((was) => ({ ...was, [p.of]: name }));
+                    apply({ [p.key]: String(id) } as Partial<Filters>);
+                  }}
+                  onClear={() => apply({ [p.key]: "" } as Partial<Filters>)}
+                />
+              </div>
+            ))}
+          </div>
+        )}
         {chips.length > 0 && (
           <div className="mt-3 flex flex-wrap gap-2">
             {chips.map((c) => (
@@ -371,7 +450,7 @@ export default function AuditPage() {
               )}
               {items.map((e) => {
                 const expanded = open.has(e.id);
-                const hasDetails = e.changes.length > 0 || (e.data && Object.keys(e.data).length > 0) || !!e.correlation_id;
+                const hasDetails = !!e.masked || e.changes.length > 0 || (e.data && Object.keys(e.data).length > 0) || !!e.correlation_id;
                 const questions = (e.data?.questions ?? undefined) as Record<string, string> | undefined;
                 // employee ids in data, shown by name; an empty one isn't shown at all
                 const people = PEOPLE_KEYS[e.entity_type ?? ""] ?? [];
@@ -391,6 +470,12 @@ export default function AuditPage() {
                       <td className="p-2"><SeverityBadge severity={e.severity} /></td>
                       <td className="p-2">
                         <span className="font-medium text-foreground">{actionLabel(e.action, e.action_label)}</span>
+                        {e.masked && (
+                          <span className="ms-2 inline-flex items-center gap-1 rounded border border-border bg-muted px-1.5 text-xs text-muted-foreground">
+                            <Lock size={12} aria-hidden="true" />
+                            {t("masked.badge")}
+                          </span>
+                        )}
                         {e.changes.length > 0 && (
                           <span className="ms-2 text-xs text-muted-foreground">
                             {t("fieldCount", { count: e.changes.length })}
@@ -420,6 +505,7 @@ export default function AuditPage() {
                             title={t("showPersonActions")}
                             onClick={(ev) => {
                               ev.stopPropagation();
+                              setPicked((was) => ({ ...was, person: personName(e.actor_id) ?? undefined }));
                               apply({ actor_id: String(e.actor_id) });
                             }}
                           >
@@ -429,12 +515,13 @@ export default function AuditPage() {
                           <span className="text-muted-foreground">{t(PERSON_ACTIONS.includes(e.action) ? "notShown" : "system")}</span>
                         )}
                       </td>
-                      <td className="p-2 whitespace-nowrap font-mono text-xs text-muted-foreground">{e.ip ?? "—"}</td>
+                      <td className="p-2 whitespace-nowrap font-mono text-xs text-muted-foreground">{e.ip ?? (e.masked ? t("masked.value") : "—")}</td>
                     </tr>
                     {expanded && (
                       <tr className="border-t border-border bg-background">
                         <td />
                         <td colSpan={6} className="p-3 space-y-3">
+                          {e.masked && <p className="text-xs text-muted-foreground">{t("masked.note")}</p>}
                           <ChangeList changes={e.changes} entityType={e.entity_type} names={names} questions={questions} />
                           {details.length > 0 && (
                             <dl className="grid grid-cols-1 sm:grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-xs">

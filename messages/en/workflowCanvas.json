@@ -13,7 +13,8 @@
     "publish": "Publish",
     "publishing": "Publishing...",
     "retire": "Retire",
-    "retiring": "Retiring..."
+    "retiring": "Retiring...",
+    "simulate": "Simulate"
   },
   "load": {
     "failed": "Couldn't load the workflow",
@@ -76,7 +77,8 @@
     "otherwise": "Otherwise",
     "branch": "Branch {number}",
     "happened": "It happened",
-    "timeout": "Time ran out"
+    "timeout": "Time ran out",
+    "returned": "Sent back"
   },
   "connections": {
     "title": "Where it goes next",
@@ -171,8 +173,8 @@
     "edgeFromPort": "From {from}, {port}, to {to}.",
     "edgeRole": "connection",
     "issues": "{count, plural, one {# thing to fix} other {# things to fix}}.",
-    "stepHelp": "Press Enter or Space to select the step and see its settings and connections. Then move it with the arrow keys, delete it with Delete, or leave it with Escape.",
-    "stepHelpReadOnly": "Press Enter or Space to select the step and see its settings, and Escape to leave it.",
+    "stepHelp": "Press Enter or Space to select the step, then Enter again to go to its settings and connections. Move it with the arrow keys, delete it with Delete, or leave it with Escape.",
+    "stepHelpReadOnly": "Press Enter or Space to select the step, then Enter again to go to its settings, and Escape to leave it.",
     "edgeHelp": "Press Enter or Space to select the connection. Then delete it with Delete, or leave it with Escape.",
     "edgeHelpReadOnly": "Press Enter or Space to select the connection, and Escape to leave it.",
     "moved": "The step moved {direction}. It is now at {x}, {y}.",
@@ -186,5 +188,57 @@
     "zoomIn": "Zoom in",
     "zoomOut": "Zoom out",
     "fitView": "Show the whole workflow"
+  },
+  "path": {
+    "visit": "Step {numbers}",
+    "visitLabel": "On the path, as step {numbers}.",
+    "offPath": "Not on the path.",
+    "onPath": "On the path.",
+    "waiting": "Waiting here",
+    "running": "Now here",
+    "failed": "Failed here",
+    "stopped": "Stops here",
+    "help": "This step is shown to look at."
+  },
+  "sim": {
+    "title": "Simulate",
+    "hint": "See what a run of this draft would do. Nothing is saved or sent.",
+    "close": "Close",
+    "answers": "Sample answers",
+    "noForm": "The trigger has no published form, so there is nothing to answer.",
+    "skipped": "Files and looked-up values can't be filled in here.",
+    "requester": "Who sends it",
+    "unit": "For which unit",
+    "anyPerson": "Nobody known (customer or public link)",
+    "subject": "Who it is about (optional)",
+    "anySubject": "Nobody",
+    "anyUnit": "Their own unit",
+    "score": "Score (optional)",
+    "decisions": "Assumed decisions",
+    "decisionFor": "What {step} comes to",
+    "run": "Run",
+    "running": "Running...",
+    "result": "What would happen",
+    "outdated": "The draft changed since this was run. Run it again.",
+    "failed": "Couldn't run the simulation.",
+    "problems": "Problems with the sample answers",
+    "score_result": "Score: {score}",
+    "ends": "Ends: {outcome}",
+    "stopped": "It would stop: {reason}",
+    "others": "{count, plural, one {and # other} other {and # others}}",
+    "hiddenOnly": "{count, plural, one {# person you can't look up} other {# people you can't look up}}",
+    "assumed": "Assumed",
+    "outcome": {
+      "completed": "completed",
+      "approved": "approved",
+      "rejected": "rejected"
+    },
+    "flag": {
+      "no_approver": "Nobody would be found to approve.",
+      "requester_excluded": "The sender is left out: nobody approves their own request.",
+      "not_written": "Nothing is written in a simulation.",
+      "not_sent": "No message is sent in a simulation.",
+      "lookup_hidden": "Something here isn't shown: you can't look it up."
+    }
   }
 }

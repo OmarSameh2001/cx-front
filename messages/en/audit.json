@@ -305,5 +305,18 @@
     "version": "(version {version})",
     "showOlder": "Show older changes",
     "loadFailed": "Could not load the history"
+  },
+  "person": "Person",
+  "workflow": "Workflow",
+  "workflowChip": "Workflow: {name}",
+  "export": {
+    "button": "Export CSV",
+    "truncated": "There are more entries than one file holds. The file has the newest 10,000; narrow the filters for the rest.",
+    "failed": "Couldn't export the audit log."
+  },
+  "masked": {
+    "badge": "Masked",
+    "value": "Masked",
+    "note": "Some values are masked for you."
   }
 }

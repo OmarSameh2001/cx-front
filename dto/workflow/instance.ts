@@ -32,5 +32,23 @@ export interface WorkflowRun {
 
 /** Why a run needs somebody: it stopped on an error, its next step is late, or
  * nobody who was asked is there to do it. */
+/** The way a run took (GET /workflow-instances/{id}/path): the drawing without its settings. */
+export interface RunPath {
+  id: number;
+  workflow_id: number;
+  workflow_name: string;
+  version: number;
+  status: RunStatus;
+  document: {
+    nodes: { id: string; type: NodeType; name: string; position: { x: number; y: number } }[];
+    edges: { id: string; source: string; port: string; target: string }[];
+  };
+  visited: { n: number; node_id: string; port: string | null; at: string | null }[];
+  current_node_id: string | null;
+  error_node_id: string | null;
+  // the way would tell of an anonymous response, or of a table the person can't read
+  hidden: boolean;
+}
+
 export type StuckReason = "failed" | "late" | "nobody";
 export interface StuckRun extends WorkflowRun { reason: StuckReason }

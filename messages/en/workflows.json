@@ -68,14 +68,16 @@
       "back": "All templates",
       "name": "Name",
       "fill": "What is your organisation's own",
-      "fillHint": "All of it is needed. A unit left empty would mean the unit of whoever sends the request, so the request could go to their own unit instead of HR.",
+      "fillHint": "All of it is needed. A unit left empty would mean the unit of whoever sends the request, so the request could go to their own unit instead of the one you meant.",
       "fillHintForm": "It is needed: the workflow starts when someone answers this form.",
       "field": {
         "form": "The form that starts it",
         "role": "{step}: the role that decides",
         "unit": "{step}: the unit where that role is",
         "escalation": "{step}, when nobody answers in time: the unit whose head decides instead",
-        "formHint": "Only a published form can start a workflow."
+        "formHint": "Only a published form can start a workflow.",
+        "stepRole": "{step}: the role",
+        "stepUnit": "{step}: the unit"
       },
       "choose": {
         "form": "Choose a form",
@@ -213,6 +215,16 @@
       "working": "Cancelling...",
       "done": "The run was cancelled.",
       "failed": "Couldn't cancel the run."
+    },
+    "path": {
+      "link": "Path",
+      "label": "Path of run {id}",
+      "title": "Path of run #{id}",
+      "back": "All runs",
+      "steps": "Steps taken",
+      "hidden": "The path isn't shown for this response.",
+      "failed": "Couldn't load this run.",
+      "none": "No step has been taken yet."
     }
   }
 }

@@ -1,6 +1,6 @@
 import { HttpService } from "../http";
 import type { Page } from "@/dto/common/page";
-import type { RunStatus, StuckRun, WorkflowRun } from "@/dto/workflow/instance";
+import type { RunStatus, StuckRun, RunPath, WorkflowRun } from "@/dto/workflow/instance";
 
 export class WorkflowRunService extends HttpService {
   // last changed first
@@ -18,6 +18,11 @@ export class WorkflowRunService extends HttpService {
   // stops it for good, with the runs it started; needs workflows:publish
   async cancel(id: number) {
     return this.post<unknown>(`/workflow-instances/${id}/cancel`, {});
+  }
+
+  // the steps it went through, on the drawing of its version
+  async path(id: number) {
+    return this.get<RunPath>(`/workflow-instances/${id}/path`);
   }
 
   // takes the step it failed at again; needs workflows:publish

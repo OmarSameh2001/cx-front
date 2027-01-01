@@ -8,7 +8,23 @@ import type { Point } from "./document-edit";
 // that is edited; these are worked out from it on each change. A step that
 // didn't change keeps its object, so React Flow doesn't draw it again.
 
-export type StepFlowNode = Node<{ step: WorkflowNode; title: string; issues: number }, "step">;
+/** A way a run took, or would take, drawn over the workflow. */
+export interface PathView {
+  // node id -> the numbers of its visits
+  visits: ReadonlyMap<string, number[]>;
+  edges: ReadonlySet<string>;
+  // where it stands, or stops
+  here: { node: string; state: "waiting" | "running" | "failed" | "stopped" } | null;
+}
+export type NodeMark = { numbers: string; state: "waiting" | "running" | "failed" | "stopped" | null };
+
+export type StepFlowNode = Node<{
+  step: WorkflowNode; title: string; issues: number;
+  // with a path shown: what this step has of it, or that it isn't on it
+  mark?: NodeMark | "off";
+  // where the step's settings aren't known: its ways out, from the edges
+  ports?: string[];
+}, "step">;
 export type StepFlowEdge = Edge<{ passes: number | null; issues: number; lane: number }, "step">;
 
 export interface Size {
@@ -25,11 +41,36 @@ export interface CanvasView {
   dragged: ReadonlyMap<string, Point>;
   nodeIssues: Readonly<Record<string, number>>;
   edgeIssues: Readonly<Record<string, number>>;
+  path?: PathView;
+  // node id -> ways out, for a document without settings
+  ports?: ReadonlyMap<string, string[]>;
+}
+
+export function pathOf(
+  document: WorkflowDocument, visits: { n: number; node_id: string; port: string | null }[], here: PathView["here"],
+): PathView {
+  const numbers = new Map<string, number[]>();
+  const taken = new Set<string>();
+  for (const v of visits) {
+    numbers.set(v.node_id, [...(numbers.get(v.node_id) ?? []), v.n]);
+    const edge = document.edges.find((e) => e.source === v.node_id && e.port === v.port);
+    if (edge) taken.add(edge.id);
+  }
+  // a run's listed steps leave out the trigger it began at: on the way, unnumbered
+  const start = document.nodes.find((n) => n.type === "trigger");
+  if (start && visits.length > 0 && !numbers.has(start.id)) {
+    numbers.set(start.id, []);
+    const edge = document.edges.find((e) => e.source === start.id && e.port === "next");
+    if (edge) taken.add(edge.id);
+  }
+  return { visits: numbers, edges: taken, here };
 }
 
 export interface FlowTexts {
   title: (node: WorkflowNode) => string;
   nodeLabel: (node: WorkflowNode, issues: number) => string;
+  // added to the label of a step when a path is shown
+  markLabel: (mark: NodeMark | "off") => string;
   edgeLabel: (edge: WorkflowEdge, issues: number) => string;
   // what a screen reader calls a step and a connection
   nodeRole: string;
@@ -56,12 +97,18 @@ export function toFlowNodes(document: WorkflowDocument, view: CanvasView, texts:
     const measured = view.sizes.get(step.id);
     const position = view.dragged.get(step.id) ?? step.position;
     const title = texts.title(step);
-    const ariaLabel = texts.nodeLabel(step, issues);
-    return kept(madeNodes, step, [issues, selected, measured, position, title, ariaLabel, texts.nodeRole], () => ({
+    const visits = view.path?.visits.get(step.id);
+    const here = view.path?.here?.node === step.id ? view.path.here.state : null;
+    const mark: NodeMark | "off" | undefined =
+      view.path && (visits || here ? { numbers: visits?.join(", ") ?? "", state: here } : "off");
+    const ariaLabel = [texts.nodeLabel(step, issues), mark ? texts.markLabel(mark) : ""].filter(Boolean).join(" ");
+    const ports = view.ports && (view.ports.get(step.id) ?? []);
+    // the aria label says the mark, so it stands for it here
+    return kept(madeNodes, step, [issues, selected, measured, position, title, ariaLabel, texts.nodeRole, ports?.join(" ")], () => ({
       id: step.id,
       type: "step" as const,
       position,
-      data: { step, title, issues },
+      data: { step, title, issues, ...(mark && { mark }), ...(ports && { ports }) },
       selected,
       ariaLabel,
       domAttributes: { "aria-roledescription": texts.nodeRole },
@@ -77,9 +124,12 @@ export function toFlowEdges(document: WorkflowDocument, view: CanvasView, texts:
     const selected = view.selectedEdges.has(edge.id);
     const source = nodes.get(edge.source);
     // ways back from the same step run beside each other, not on top
-    const lane = source ? Math.max(0, outputPorts(source).indexOf(edge.port)) : 0;
+    const ports = source && (view.ports ? (view.ports.get(source.id) ?? []) : outputPorts(source));
+    const lane = ports ? Math.max(0, ports.indexOf(edge.port)) : 0;
+    const className = view.path ? (view.path.edges.has(edge.id) ? "on-path" : "off-path") : "";
     const ariaLabel = texts.edgeLabel(edge, issues);
-    return kept(madeEdges, edge, [issues, selected, lane, ariaLabel, texts.edgeRole], () => ({
+    return kept(madeEdges, edge, [issues, selected, lane, ariaLabel, texts.edgeRole, className], () => ({
+      className,
       id: edge.id,
       type: "step" as const,
       source: edge.source,

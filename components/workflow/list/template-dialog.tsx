@@ -112,10 +112,16 @@ function Fill({ template, busy, onBusy, onBack }: {
   const missing = template.choose.filter((c) => !picked[choiceKey(c)]);
 
   const labelOf = (c: Choice) => {
-    const step = template.document.nodes.find((n) => n.id === c.node_id)?.name ?? "";
+    const node = template.document.nodes.find((n) => n.id === c.node_id);
+    const step = node?.name ?? "";
     if (c.kind === "form") return t("field.form");
-    if (c.kind === "role") return t("field.role", { step });
-    return c.field.includes("escalation") ? t("field.escalation", { step }) : t("field.unit", { step });
+    // "decides" only where somebody does: else the role is asked to do, or is told
+    const decides = node?.type === "approval";
+    if (c.field.includes("escalation")) {
+      return t(c.kind === "role" ? "field.stepRole" : decides ? "field.escalation" : "field.stepUnit", { step });
+    }
+    if (c.kind === "role") return t(decides ? "field.role" : "field.stepRole", { step });
+    return t(c.field.includes("role") || decides ? "field.unit" : "field.stepUnit", { step });
   };
 
   async function submit(e: React.FormEvent) {

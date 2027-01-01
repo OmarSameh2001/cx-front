@@ -19,7 +19,17 @@ export function usePortLabel(): (node: WorkflowNode, port: string) => string | n
     if (port === "default") return t("otherwise");
     if (port === "approved") return t("approved");
     if (port === "rejected") return t("rejected");
+    if (port === "returned") return t("returned");
     return port === "next" ? null : port;
+  };
+}
+
+/** The same where the step's settings aren't known (a run's path): a branch's own name isn't. */
+export function usePlainPortLabel(): (port: string) => string | null {
+  const t = useTranslations("workflowCanvas.port");
+  return (port) => {
+    if (port === "default") return t("otherwise");
+    return port === "timeout" || port === "approved" || port === "rejected" || port === "returned" ? t(port) : null;
   };
 }
 

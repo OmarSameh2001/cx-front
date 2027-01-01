@@ -13,12 +13,12 @@ import { PALETTE, type NodeType, type WorkflowDocument } from "@/dto/workflow/do
 import { directionOf } from "@/i18n/locales";
 import { NODE_HEIGHT, NODE_WIDTH, whyNotConnect, type Connection, type Point } from "@/utils/workflow/document-edit";
 import {
-  toFlowEdges, toFlowNodes, type FlowTexts, type Size, type StepFlowEdge, type StepFlowNode,
+  toFlowEdges, toFlowNodes, type FlowTexts, type PathView, type Size, type StepFlowEdge, type StepFlowNode,
 } from "@/utils/workflow/flow-map";
 import { DRAG_TYPE } from "./palette";
 import { StepEdge } from "./step-edge";
 import { StepNode } from "./step-node";
-import { usePortLabel } from "./texts";
+import { usePlainPortLabel, usePortLabel } from "./texts";
 
 const nodeTypes = { step: StepNode };
 const edgeTypes = { step: StepEdge };
@@ -52,7 +52,7 @@ const asConnection = (c: { source: string; target: string; sourceHandle?: string
  * one step of undo.
  */
 export function Canvas({
-  document, names, selection, onSelect, nodeIssues, edgeIssues, readOnly, onMove, onConnect, onDelete, onDrop,
+  document, names, selection, onSelect, nodeIssues, edgeIssues, readOnly, onMove, onConnect, onDelete, onDrop, onOpen, path, plain,
 }: {
   document: WorkflowDocument;
   names: Record<string, string>;
@@ -65,11 +65,18 @@ export function Canvas({
   onConnect: (connection: Connection) => void;
   onDelete: (nodeIds: string[], edgeIds: string[]) => void;
   onDrop: (type: NodeType, position: Point) => void;
+  /** Enter on a step that is already selected: to its settings */
+  onOpen?: (nodeId: string) => void;
+  path?: PathView;
+  /** the document has no settings: a run's path, to look at */
+  plain?: boolean;
 }) {
   const t = useTranslations("workflowCanvas");
   const tn = useTranslations("workflows.nodeType");
   const dir = directionOf(useLocale());
   const portLabel = usePortLabel();
+  const plainLabel = usePlainPortLabel();
+  const tp = useTranslations("workflowCanvas.path");
   const flow = useReactFlow<StepFlowNode, StepFlowEdge>();
   const [sizes, setSizes] = useState<ReadonlyMap<string, Size>>(new Map());
   const [dragged, setDragged] = useState<ReadonlyMap<string, Point>>(new Map());
@@ -84,20 +91,28 @@ export function Canvas({
       ].filter(Boolean).join(" "),
     edgeLabel: (edge, issues) => {
       const source = byId.get(edge.source);
-      const port = source ? portLabel(source, edge.port) : null;
+      const port = !source ? null : plain ? plainLabel(edge.port) : portLabel(source, edge.port);
       const from = names[edge.source] ?? "";
       const to = names[edge.target] ?? "";
       return [
         port === null ? t("aria.edge", { from, to }) : t("aria.edgeFromPort", { from, port, to }),
         edge.max_passes === null ? "" : t("edge.passes", { count: edge.max_passes }),
         issues > 0 ? t("aria.issues", { count: issues }) : "",
+        path?.edges.has(edge.id) ? tp("onPath") : "",
       ].filter(Boolean).join(" ");
     },
+    markLabel: (mark) =>
+      mark === "off"
+        ? tp("offPath")
+        : [mark.numbers ? tp("visitLabel", { numbers: mark.numbers }) : "", mark.state ? tp(mark.state) : ""].filter(Boolean).join(" ") || tp("onPath"),
     nodeRole: t("aria.stepRole"),
     edgeRole: t("aria.edgeRole"),
   };
   const view = {
-    selectedNodes: selection.nodes, selectedEdges: selection.edges, sizes, dragged, nodeIssues, edgeIssues,
+    selectedNodes: selection.nodes, selectedEdges: selection.edges, sizes, dragged, nodeIssues, edgeIssues, path,
+    ports: plain
+      ? new Map(document.nodes.map((n) => [n.id, [...new Set(document.edges.filter((e) => e.source === n.id).map((e) => e.port))].sort()]))
+      : undefined,
   };
   const nodes = toFlowNodes(document, view, texts);
   const edges = toFlowEdges(document, view, texts);
@@ -131,17 +146,17 @@ export function Canvas({
 
   const ariaLabels = useMemo<Partial<AriaLabelConfig>>(
     () => ({
-      "node.a11yDescription.default": readOnly ? t("aria.stepHelpReadOnly") : t("aria.stepHelp"),
+      "node.a11yDescription.default": plain ? t("path.help") : readOnly ? t("aria.stepHelpReadOnly") : t("aria.stepHelp"),
       // the arrow key's name: up, down, left or right
       "node.a11yDescription.ariaLiveMessage": ({ direction, x, y }) =>
         t("aria.moved", { direction: t(`aria.direction.${direction as "up" | "down" | "left" | "right"}`), x, y }),
-      "edge.a11yDescription.default": readOnly ? t("aria.edgeHelpReadOnly") : t("aria.edgeHelp"),
+      "edge.a11yDescription.default": plain ? t("path.help") : readOnly ? t("aria.edgeHelpReadOnly") : t("aria.edgeHelp"),
       "controls.ariaLabel": t("aria.controls"),
       "controls.zoomIn.ariaLabel": t("aria.zoomIn"),
       "controls.zoomOut.ariaLabel": t("aria.zoomOut"),
       "controls.fitView.ariaLabel": t("aria.fitView"),
     }),
-    [t, readOnly]
+    [t, readOnly, plain]
   );
 
   const drop = (event: DragEvent) => {
@@ -155,7 +170,18 @@ export function Canvas({
   // not React Flow's own, which listens to the whole page: a key pressed with
   // the focus nowhere, or in the settings, must never delete a step
   const box = useRef<HTMLDivElement>(null);
-  const deleteSelected = (event: KeyboardEvent) => {
+  const keyDown = (event: KeyboardEvent) => {
+    if (event.key === "Enter" && onOpen) {
+      // the first Enter selects (React Flow's own); the next one goes to the settings
+      const id = (event.target as HTMLElement).classList.contains("react-flow__node")
+        ? (event.target as HTMLElement).dataset.id
+        : undefined;
+      if (id && selection.nodes.has(id)) {
+        event.preventDefault();
+        onOpen(id);
+      }
+      return;
+    }
     if (readOnly || (event.key !== "Delete" && event.key !== "Backspace")) return;
     if (selection.nodes.size + selection.edges.size === 0) return;
     event.preventDefault();
@@ -171,7 +197,7 @@ export function Canvas({
       // a click on the empty canvas puts the focus in it too
       tabIndex={-1}
       className="workflow-canvas relative min-h-0 flex-1 outline-none"
-      onKeyDown={deleteSelected}
+      onKeyDown={keyDown}
       onDrop={drop}
       onDragOver={(e) => {
         if (readOnly || !e.dataTransfer.types.includes(DRAG_TYPE)) return;

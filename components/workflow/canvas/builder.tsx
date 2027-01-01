@@ -6,6 +6,7 @@ import { Plus, RefreshCw, SlidersHorizontal, Trash2, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import NodeSettings from "@/components/workflow/settings/node-settings";
+import { SimulatorPanel, type Simulated } from "@/components/workflow/canvas/simulator-panel";
 import VersionsPanel from "@/components/workflow/versions/versions-panel";
 import { MAX_EDGES, MAX_NODES, newPartId, type NodeType } from "@/dto/workflow/document";
 import type { WorkflowIssue, WorkflowRead } from "@/dto/workflow/workflow";
@@ -16,7 +17,7 @@ import {
   addNode, connect, disconnect, freePosition, moveNodes, NODE_HEIGHT, NODE_WIDTH, removeParts, setMaxPasses, stepNames,
   updateNode, whyNotAdd, whyNotConnect, type Connection, type Point,
 } from "@/utils/workflow/document-edit";
-import { countIssues, type Size, type StepFlowEdge, type StepFlowNode } from "@/utils/workflow/flow-map";
+import { countIssues, pathOf, type Size, type StepFlowEdge, type StepFlowNode } from "@/utils/workflow/flow-map";
 import { Canvas, NO_SELECTION, type Selection } from "./canvas";
 import { Connections } from "./connections";
 import { EdgeSettings } from "./edge-settings";
@@ -55,6 +56,10 @@ export function Builder({
   // the notice of a conflict was put aside by "keep looking"
   const [lookingOn, setLookingOn] = useState(false);
   const canvas = useRef<HTMLDivElement>(null);
+  const settings = useRef<HTMLElement>(null);
+  // the simulator stays as it was while closed: its inputs and last result
+  const [simulator, setSimulator] = useState<"unused" | "open" | "closed">("unused");
+  const [simulated, setSimulated] = useState<Simulated | null>(null);
   const picks = useRef(0);
 
   const names = stepNames(document, tn);
@@ -65,6 +70,17 @@ export function Builder({
   const selected = nodes.length + edges.length;
   const node = selected === 1 ? nodes[0] : undefined;
   const edge = selected === 1 ? edges[0] : undefined;
+  const simulating = simulator === "open";
+  const closeSimulator = () => setSimulator((s) => (s === "unused" ? s : "closed"));
+  // not over a draft that changed since: the result is of another one
+  const path = simulating && simulated && simulated.document === document
+    ? pathOf(
+        document, simulated.result.steps,
+        simulated.result.stopped
+          ? { node: simulated.result.steps.at(-1)?.node_id ?? "", state: "stopped" }
+          : null,
+      )
+    : undefined;
 
   useEffect(() => {
     if (sheet === null) return;
@@ -79,6 +95,7 @@ export function Builder({
     setSelection(next);
     setFocus(null);
     setShowVersions(false);
+    closeSimulator();
   };
   const selectNode = (id: string) => select({ nodes: new Set([id]), edges: new Set() });
   const selectEdge = (id: string) => select({ nodes: new Set(), edges: new Set([id]) });
@@ -225,6 +242,12 @@ export function Builder({
     setSheet("panel");
   }
 
+  /** From the canvas by keyboard: the focus to the step's settings. */
+  function openSettings() {
+    setSheet("panel");
+    requestAnimationFrame(() => settings.current?.focus());
+  }
+
   // ── the page ──────────────────────────────────────────────────────────────
 
   const sheetHeader = (
@@ -255,6 +278,12 @@ export function Builder({
         canPublish={canPublish}
         checking={list.checking}
         versionsOpen={showVersions}
+        simulatorOpen={simulating}
+        onSimulate={() => {
+          select(NO_SELECTION);
+          setSimulator(simulating ? "closed" : "open");
+          setSheet(simulating ? null : "panel");
+        }}
         onCheck={() => void check()}
         onVersions={() => {
           // so that a click on any step, also the last one, brings its settings back
@@ -310,7 +339,7 @@ export function Builder({
           type="button"
           className={`${button} min-w-0`}
           onClick={() => setSheet("panel")}
-          disabled={!showVersions && selected === 0}
+          disabled={!showVersions && !simulating && selected === 0}
         >
           <SlidersHorizontal className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span className="truncate">{node ? t("panel.settingsOf", { name: names[node.id] }) : t("panel.settings")}</span>
@@ -347,6 +376,8 @@ export function Builder({
                 onConnect={join}
                 onDelete={remove}
                 onDrop={add}
+                onOpen={openSettings}
+                path={path}
               />
             </ReferencesContext>
           </div>
@@ -354,11 +385,29 @@ export function Builder({
         </div>
 
         <aside
-          aria-label={showVersions ? t("header.versions") : t("panel.settings")}
+          ref={settings}
+          tabIndex={-1}
+          aria-label={showVersions ? t("header.versions") : simulating ? t("sim.title") : t("panel.settings")}
           className={`${sheetClass(sheet === "panel")} lg:w-96 lg:border-s lg:border-border`}
         >
           {sheetHeader}
-          <div className="flex flex-col gap-4 p-4">
+          {simulator !== "unused" && (
+            <div hidden={!simulating} className="p-4">
+              <SimulatorPanel
+                workflowId={workflow.id}
+                document={document}
+                form={state.formFields}
+                names={names}
+                simulated={simulated}
+                onSimulated={setSimulated}
+                onClose={() => {
+                  closeSimulator();
+                  setSheet(null);
+                }}
+              />
+            </div>
+          )}
+          <div hidden={simulating} className={simulating ? "" : "flex flex-col gap-4 p-4"}>
             {showVersions ? (
               <VersionsPanel
                 workflow={workflow}

@@ -1,5 +1,6 @@
 import { HttpService } from "../http";
 import type { Page } from "@/dto/common/page";
+import type { SimulationRequest, SimulationResult } from "@/dto/workflow/simulation";
 import type {
   AffectedByForm,
   WorkflowCreate,
@@ -57,6 +58,11 @@ export class WorkflowService extends HttpService {
   // refused with the code "workflows.not_publishable" while check() finds something
   async publish(id: number, etag: string) {
     return this.post<WorkflowRead>(`/workflows/${id}/publish`, {}, { headers: { "If-Match": etag } });
+  }
+
+  // what a run would do; nothing is written or sent
+  async simulate(id: number, payload: SimulationRequest) {
+    return this.post<SimulationResult>(`/workflows/${id}/simulate`, payload);
   }
 
   // starts nothing new; what already runs goes on

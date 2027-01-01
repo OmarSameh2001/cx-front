@@ -26,7 +26,7 @@ export interface Connection {
 // the size of a step before the browser has measured it
 export const NODE_WIDTH = 240;
 export const NODE_HEIGHT = 110;
-const PORT_WIDTH = 112;
+export const PORT_WIDTH = 112;
 
 /** Each port needs room for its label, so a step with many is wider. */
 export const nodeWidth = (node: WorkflowNode): number =>

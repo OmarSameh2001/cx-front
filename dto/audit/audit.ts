@@ -27,6 +27,8 @@ export interface AuditEvent {
   correlation_id: string | null;
   changes: AuditChange[];
   data: Record<string, unknown> | null;
+  // some values are kept from this reader
+  masked?: boolean;
 }
 
 export interface AuditPage {
@@ -43,6 +45,7 @@ export interface AuditQuery {
   entity_type?: string;
   entity_id?: number;
   actor_id?: number;
+  workflow_id?: number;
   correlation_id?: string;
   occurred_from?: string;
   occurred_to?: string;

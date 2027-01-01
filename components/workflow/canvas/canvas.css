@@ -72,3 +72,12 @@
     inset: -15px;
   }
 }
+
+/* a run's path, real or simulated: thicker, and the rest faded */
+.workflow-canvas .react-flow__edge.on-path .react-flow__edge-path {
+  stroke: hsl(var(--primary));
+  stroke-width: 4;
+}
+.workflow-canvas .react-flow__edge.off-path {
+  opacity: 0.35;
+}

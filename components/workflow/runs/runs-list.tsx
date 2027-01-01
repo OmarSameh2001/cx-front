@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowLeft, Ban, CircleCheck, ListTree, Loader2, RefreshCw, RotateCcw } from "lucide-react";
+import { ArrowLeft, CircleCheck, ListTree, RefreshCw, Route } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import { useAuth } from "@/app/_providers/auth-provider";
@@ -11,21 +11,18 @@ import CustomPagination from "@/components/table/parts/pagination";
 import { useWhen } from "@/components/workflow/tasks/task-text";
 import { RUN_STATUSES, type RunStatus, type StuckRun, type WorkflowRun } from "@/dto/workflow/instance";
 import { WorkflowRunService } from "@/services/workflow/runs";
-import { showConfirmToast, showLoadingError, showLoadingSuccess, showLoadingToast } from "@/utils/toaster/toaster";
+import { RunActions, useRunActions } from "./run-actions";
 import { RunStatusBadge } from "./run-status";
 
 const service = new WorkflowRunService();
 
 type Tab = "attention" | "all";
 type Row = WorkflowRun & Partial<Pick<StuckRun, "reason">>;
-type Action = "retry" | "cancel";
 
 const COLUMNS = ["workflow", "form", "step", "status", "reason", "started", "updated"] as const;
 
 const plainButton =
   "inline-flex items-center gap-2 rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50 pointer-coarse:min-h-11";
-const rowButton =
-  "inline-flex items-center gap-1.5 rounded-md border border-border bg-background px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50 pointer-coarse:min-h-11";
 
 function TabButton({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {
   return (
@@ -59,7 +56,8 @@ export default function RunsList() {
   const [page, setPage] = useState(1);
   const [perPage, setPerPage] = useState(10);
   const [reload, setReload] = useState(0);
-  const [busy, setBusy] = useState<{ id: number; action: Action } | null>(null);
+  // also when refused: it changed since it was read
+  const { busy, retry, askToCancel } = useRunActions(() => setReload((n) => n + 1));
 
   const requestKey = `${tab}|${status}|${page}|${perPage}|${reload}`;
   const [loaded, setLoaded] = useState<{ key: string; items: Row[]; total: number; failed: boolean } | null>(null);
@@ -90,30 +88,6 @@ export default function RunsList() {
     setTab(next);
     setPage(1);
   };
-
-  async function act(run: Row, action: Action) {
-    setBusy({ id: run.id, action });
-    const toastId = showLoadingToast(t(`${action}.working`));
-    try {
-      await service[action](run.id);
-      showLoadingSuccess(toastId, t(`${action}.done`));
-    } catch (e) {
-      showLoadingError(toastId, e instanceof Error ? e.message : t(`${action}.failed`));
-    } finally {
-      setBusy(null);
-      // also when refused: it changed since it was read
-      setReload((n) => n + 1);
-    }
-  }
-
-  const askToCancel = (run: Row) =>
-    showConfirmToast({
-      title: t("cancel.title"),
-      message: t("cancel.body", { name: run.workflow_name }),
-      confirmText: t("cancel.confirm"),
-      cancelText: t("cancel.keep"),
-      onConfirm: () => void act(run, "cancel"),
-    });
 
   const reasonOf = (run: Row): string => {
     if (run.error_message) return run.error_message;
@@ -208,6 +182,14 @@ export default function RunsList() {
                           <bdi>{run.workflow_name}</bdi>
                         </Link>
                         <p className="text-xs text-muted-foreground">{t("run", { id: String(run.id), version: run.version })}</p>
+                        <Link
+                          href={`/workflow/runs/${run.id}`}
+                          aria-label={t("path.label", { id: String(run.id) })}
+                          className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline pointer-coarse:min-h-11"
+                        >
+                          <Route className="h-3.5 w-3.5" aria-hidden="true" />
+                          {t("path.link")}
+                        </Link>
                         {run.parent_id !== null && (
                           <p className="text-xs text-muted-foreground">{t("startedBy", { id: String(run.parent_id) })}</p>
                         )}
@@ -225,40 +207,7 @@ export default function RunsList() {
                       {canAct && (
                         <td className="whitespace-nowrap p-2">
                           <div className="flex items-center gap-2">
-                            {run.status === "failed" && (
-                              <button
-                                type="button"
-                                onClick={() => void act(run, "retry")}
-                                disabled={busy !== null}
-                                aria-busy={busy?.id === run.id && busy.action === "retry"}
-                                aria-label={t("retry.label", { id: String(run.id) })}
-                                className={rowButton}
-                              >
-                                {busy?.id === run.id && busy.action === "retry" ? (
-                                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                                ) : (
-                                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                                )}
-                                {t("retry.button")}
-                              </button>
-                            )}
-                            {(run.status === "failed" || run.status === "running" || run.status === "waiting") && (
-                              <button
-                                type="button"
-                                onClick={() => askToCancel(run)}
-                                disabled={busy !== null}
-                                aria-busy={busy?.id === run.id && busy.action === "cancel"}
-                                aria-label={t("cancel.label", { id: String(run.id) })}
-                                className={`${rowButton} hover:text-destructive`}
-                              >
-                                {busy?.id === run.id && busy.action === "cancel" ? (
-                                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                                ) : (
-                                  <Ban className="h-3.5 w-3.5" aria-hidden="true" />
-                                )}
-                                {t("cancel.button")}
-                              </button>
-                            )}
+                            <RunActions run={run} busy={busy} onRetry={retry} onCancel={askToCancel} />
                           </div>
                         </td>
                       )}

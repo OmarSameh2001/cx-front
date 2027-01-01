@@ -222,5 +222,6 @@
       "working": "Ending the delegation…",
       "done": "The delegation has ended"
     }
-  }
+  },
+  "decisionFor": "Decide on: {title}"
 }

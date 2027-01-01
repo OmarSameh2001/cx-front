@@ -8,7 +8,8 @@ type RequestOptions = Omit<RequestInit, "body"> & {
   // JSON, or FormData (a file upload) sent as it is
   body?: unknown;
   // "blob": the response is a file to save, not JSON
-  responseType?: "json" | "blob";
+  // "response": the file and what its headers say
+  responseType?: "json" | "blob" | "response";
   next?: {
     revalidate?: number | false;
     tags?: string[];
@@ -245,6 +246,7 @@ export class HttpService {
       // 204 No Content (e.g. every DELETE) has no body to parse.
       if (res.status === 204) return undefined as T;
       if (responseType === "blob") return res.blob() as Promise<T>;
+      if (responseType === "response") return res as T;
 
       return res.json() as Promise<T>;
     }

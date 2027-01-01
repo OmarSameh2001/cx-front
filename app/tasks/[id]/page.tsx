@@ -549,7 +549,7 @@ function TaskScreen({ id }: { id: number }) {
                 className="w-full resize-y rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground"
               />
             )}
-            <div className="flex flex-wrap gap-2">
+            <div role="group" aria-label={t("decisionFor", { title: task.title })} className="flex flex-wrap gap-2">
               {task.can_decide && task.kind === "approval" && (
                 <>
                   <button
