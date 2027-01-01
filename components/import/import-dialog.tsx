@@ -10,22 +10,35 @@ import { showErrorToast, showSuccessToast } from "@/utils/toaster/toaster";
 
 const importService = new ImportService();
 
+/** An import of something else with the same steps: a data table's rows (E4.3). */
+export interface ImportSource {
+  // the template file's name, without its ending
+  name: string;
+  title: string;
+  intro: string;
+  template: () => Promise<Blob>;
+  upload: (file: File, opts: { commit: boolean; keyColumn?: string }) => Promise<ImportResult>;
+  // what a line may find its record by; none chosen: every line is a new one
+  keyColumns: { value: string; label: string }[];
+}
+
 // Excel import (T2.5.5, T2.5.6): download the template, check a file (every
 // problem listed with its row), then import it. Nothing is saved until the
 // file has no problems, and then all of it is.
 export function ImportDialog({
   kind,
+  source,
   onClose,
   onImported,
 }: {
-  kind: ImportKind;
   onClose: () => void;
   onImported: () => void;
-}) {
+} & ({ kind: ImportKind; source?: never } | { kind?: never; source: ImportSource })) {
   const t = useTranslations("imports");
   const tc = useTranslations("common");
   const [file, setFile] = useState<File | null>(null);
   const [password, setPassword] = useState("");
+  const [keyColumn, setKeyColumn] = useState("");
   const [result, setResult] = useState<ImportResult | null>(null);
   const [busy, setBusy] = useState<"template" | "check" | "import" | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -33,11 +46,11 @@ export function ImportDialog({
   async function downloadTemplate() {
     setBusy("template");
     try {
-      const blob = await importService.template(kind);
+      const blob = await (source ? source.template() : importService.template(kind));
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `${kind}-template.xlsx`;
+      a.download = `${source?.name ?? kind}-template.xlsx`;
       a.click();
       URL.revokeObjectURL(url);
     } catch {
@@ -52,7 +65,9 @@ export function ImportDialog({
     setBusy(commit ? "import" : "check");
     setError(null);
     try {
-      const res = await importService.upload(kind, file, { commit, password: password || undefined });
+      const res = await (source
+        ? source.upload(file, { commit, keyColumn: keyColumn || undefined })
+        : importService.upload(kind, file, { commit, password: password || undefined }));
       setResult(res);
       if (res.committed) {
         showSuccessToast(t("done", { created: res.created, updated: res.updated }));
@@ -74,7 +89,7 @@ export function ImportDialog({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/70 p-4">
       <div className="w-full max-w-2xl max-h-[90vh] flex flex-col rounded-xl border border-border bg-card text-foreground shadow-xl">
         <div className="flex items-center justify-between px-5 py-4 border-b border-border">
-          <h2 className="text-lg font-semibold">{t(`title.${kind}`)}</h2>
+          <h2 className="text-lg font-semibold">{source ? source.title : t(`title.${kind}`)}</h2>
           <button
             type="button"
             onClick={onClose}
@@ -86,7 +101,7 @@ export function ImportDialog({
         </div>
 
         <div className="px-5 py-4 space-y-4 overflow-y-auto">
-          <p className="text-sm text-muted-foreground">{t(`intro.${kind}`)}</p>
+          <p className="text-sm text-muted-foreground">{source ? source.intro : t(`intro.${kind}`)}</p>
 
           <button
             type="button"
@@ -111,6 +126,28 @@ export function ImportDialog({
               className="block w-full text-sm text-foreground file:me-3 file:px-3 file:py-2 file:rounded-md file:border file:border-border file:bg-muted file:text-foreground hover:file:bg-accent"
             />
           </label>
+
+          {source && (
+            <label className="block">
+              <span className="block text-sm font-medium mb-1">{t("keyColumn")}</span>
+              <select
+                value={keyColumn}
+                disabled={busy !== null}
+                onChange={(e) => {
+                  setKeyColumn(e.target.value);
+                  // a check made with another one says nothing now
+                  setResult(null);
+                  setError(null);
+                }}
+                className="w-full px-3 py-2 rounded-md border border-border bg-background text-sm text-foreground"
+              >
+                <option value="">{t("keyNone")}</option>
+                {source.keyColumns.map((c) => (
+                  <option key={c.value} value={c.value}>{c.label}</option>
+                ))}
+              </select>
+            </label>
+          )}
 
           {kind === "employees" && (
             <label className="block">

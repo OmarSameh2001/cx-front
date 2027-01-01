@@ -129,7 +129,14 @@
       "rejected": "Ends as rejected"
     },
     "waitGraded": "Until it is graded",
-    "waitReviewed": "Until it is reviewed"
+    "waitReviewed": "Until it is reviewed",
+    "noTable": "no table chosen",
+    "table": {
+      "insert_row": "Adds a row to {table}",
+      "update_row": "Changes a row of {table}",
+      "upsert_row": "Changes or adds a row of {table}",
+      "find_row": "Finds a row of {table}"
+    }
   },
   "issues": {
     "title": "To fix before publishing",

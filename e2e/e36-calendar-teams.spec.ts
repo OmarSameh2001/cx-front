@@ -490,6 +490,22 @@ const MESSAGES: Said[] = [
     en: [`Not approved: ${FORM}`, `The response to ${FORM} was not approved. Reason: ${REASON}`],
     ar: [`لم تتم الموافقة: ${FORM}`, `لم تتم الموافقة على الرد على ${FORM}. السبب: ${REASON}`],
   },
+  // E4.1: a form to fill in as a step, and a run that stopped
+  {
+    template: "workflow.form", link: TASK,
+    en: [`Form to fill in: ${STEP}`, `A response to ${FORM} needs another form to be filled in.`],
+    ar: [`نموذج مطلوب تعبئته: ${STEP}`, `هناك رد على ${FORM} يحتاج إلى تعبئة نموذج آخر.`],
+  },
+  {
+    template: "workflow.form_due", link: TASK,
+    en: [`Form to fill in: ${STEP}`, `A response to ${FORM} needs another form to be filled in. It is due by ${DUE}.`],
+    ar: [`نموذج مطلوب تعبئته: ${STEP}`, `هناك رد على ${FORM} يحتاج إلى تعبئة نموذج آخر. آخر موعد لإرساله: ${DUE}.`],
+  },
+  {
+    template: "workflow.stopped", link: "/workflow/runs",
+    en: ["Workflow stopped: Leave", `A run stopped at the step "${STEP}" and needs somebody to look at it. A rule of the step couldn't be worked out.`],
+    ar: ["توقف سير العمل: Leave", `توقفت إحدى مرات تشغيل سير العمل عند الخطوة "${STEP}" وتحتاج إلى من يراجعها. تعذّر حساب إحدى قواعد الخطوة.`],
+  },
   {
     template: "workflow.approval", link: TASK,
     en: [`Approval needed: ${STEP}`, `A response to ${FORM} is waiting for a decision.`],
@@ -576,13 +592,13 @@ print(json.dumps(sorted(name for name in templates.TEMPLATES if name.startswith(
 
 test.describe("what a workflow tells people", () => {
   const WORDS = {
-    en: { title: "Notifications", unread: "Notifications, 13 unread" },
+    en: { title: "Notifications", unread: "Notifications, 16 unread" },
     ar: { title: "الإشعارات", unread: null },
   };
   const MARKUP = `<img src=x onerror="document.title='run'"> <b>bold</b>`;
 
   test.beforeAll(async () => {
-    const params = { step: STEP, form: FORM, due: DUE, reason: REASON };
+    const params = { step: STEP, form: FORM, due: DUE, reason: REASON, workflow: "Leave", run_error: "rule_failed" };
     const known = tell([
       { template: "workflow.approval", link: TASK, params: { ...params, step: MARKUP, form: "Another form" } },
       ...MESSAGES.map(({ template, link }) => ({ template, link, params })),

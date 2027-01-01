@@ -451,13 +451,14 @@ make() {
   call "$J" GET "/customers/${ID[$J.customer2]}"; expect 404 "$N:   they're gone"
 
   # what no route here can make: linked accounts, a response waiting for a connection, a
-  # tenant, an email (none is queued while email is off) and a workflow's run with a task. The email is
+  # tenant, an email (none is queued while email is off) and a workflow's run with a task and a row it found. The email is
   # already "skipped" and the run "completed", so no job ever picks them up
-  api_py - "$O" "$ME" "${ID[$J.emp]}" "${ID[$J.connection]}" "${ID[$J.ksub]}" "$W" <<'PYEOF' || stop "$N's extra rows"
+  api_py - "$O" "$ME" "${ID[$J.emp]}" "${ID[$J.connection]}" "${ID[$J.ksub]}" "$W" "${ID[$J.table]}" "${ID[$J.row]}" <<'PYEOF' || stop "$N's extra rows"
 import sys
 from sqlalchemy import text
 from db import system_session
 o, me, emp, connection, submission = map(int, sys.argv[1:6]); word = sys.argv[6]
+table, row = map(int, sys.argv[7:9])
 with system_session() as db:
     for who in (me, emp):
         db.execute(text("insert into user_identities (organisation_id, employee_id, provider, subject, email) "
@@ -476,6 +477,13 @@ with system_session() as db:
                     "assignee_id, decided_by, outcome, decided_at) select i.organisation_id, i.id, 'e', :n, 1, 0, 'task', 'done', :e, :e, 'done', now() "
                     "from workflow_instances i where i.organisation_id = :o and i.submission_id = :s"),
                {"o": o, "s": submission, "n": word, "e": me})
+    # the row of a data table it found, and the response that was in it (E4.3)
+    db.execute(text("insert into workflow_table_rows (organisation_id, instance_id, node_id, root_id, path, table_id, row_id, created, "
+                    "step_number, is_current) select i.organisation_id, i.id, 'f', i.id, 'f', :t, :r, false, 1, true "
+                    "from workflow_instances i where i.organisation_id = :o and i.submission_id = :s"),
+               {"o": o, "s": submission, "t": table, "r": row})
+    db.execute(text("insert into workflow_sources (organisation_id, table_row_id, submission_id) select organisation_id, id, :s "
+                    "from workflow_table_rows where organisation_id = :o"), {"o": o, "s": submission})
     db.commit()
 PYEOF
   call "$J" GET /auth/sso/identities; truthy "d.length===1&&d[0].email==='$W@example.com'" "$N: sees its linked account"

@@ -3,8 +3,11 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 
+import type { Target } from "@/components/data-tables/use-targets";
+import { tableIdsOf, type Tables } from "@/components/workflow/settings/row-values";
 import type { WorkflowDocument } from "@/dto/workflow/document";
 import type { WorkflowFormFields, WorkflowRead, WorkflowReferences } from "@/dto/workflow/workflow";
+import { DataTableService } from "@/services/data-table/data-tables";
 import { HttpError } from "@/services/http";
 import { WorkflowService } from "@/services/workflow/workflows";
 import { useBuilderHistory } from "@/utils/form/use-builder-history";
@@ -16,6 +19,7 @@ import {
 import { signedInUserId } from "./use-account-changed";
 
 const service = new WorkflowService();
+const dataTables = new DataTableService();
 
 export type Gone = "notFound" | "forbidden";
 
@@ -42,7 +46,7 @@ const isLost = (e: unknown): boolean => e instanceof HttpError && (e.status === 
 /** The page no longer shows what was about to be published. */
 const PAGE_MOVED_ON = new Error("the page moved on");
 
-const NO_NAMES: WorkflowReferences = { forms: {}, roles: {}, units: {}, employees: {}, workflows: {} };
+const NO_NAMES: WorkflowReferences = { forms: {}, roles: {}, units: {}, employees: {}, workflows: {}, tables: {} };
 
 /**
  * A workflow's draft on the page: loading it, its 20 steps of undo, saving by
@@ -346,6 +350,30 @@ export function useWorkflowDraft({
     });
   }, [stepFormIds]);
 
+  // ── the tables of the table steps, and those their links name ─────────────
+
+  const [tables, setTables] = useState<Tables>({});
+  const askedTables = useRef(new Set<number>());
+  const tableIds = tableIdsOf(draft.document, tables).join(",");
+  useEffect(() => {
+    for (const tableId of tableIds.split(",").filter(Boolean).map(Number)) {
+      if (askedTables.current.has(tableId)) continue;
+      askedTables.current.add(tableId);
+      void dataTables
+        .getById(tableId)
+        .then((read): Target => read)
+        .catch((e): Target => {
+          // not theirs to read, or gone: the same to them
+          if (e instanceof HttpError && (e.status === 404 || e.status === 403)) return "hidden";
+          askedTables.current.delete(tableId);
+          return "failed";
+        })
+        .then((target) => {
+          if (alive.current) setTables((all) => ({ ...all, [tableId]: target }));
+        });
+    }
+  }, [tableIds]);
+
   return {
     draft,
     setDraft,
@@ -378,6 +406,8 @@ export function useWorkflowDraft({
     formFields: form !== null && form.id === formId ? form.fields : null,
     /** By form id; one that isn't there yet, or couldn't be read, is missing. */
     stepForms,
+    /** By id; one still being read is missing. */
+    tables,
   };
 }
 export type WorkflowDraftState = ReturnType<typeof useWorkflowDraft>;

@@ -4,13 +4,15 @@ import { useEffect, useId, useMemo, useRef } from "react";
 import { useTranslations } from "next-intl";
 import type { RuleScope } from "@/components/form/logic/condition-editor";
 import {
-  defaultConfig, TRIGGER_EVENTS, type ApprovalMode, type EndOutcome, type NodeConfigs, type NodeOf, type NodeType, type ReviewStatus,
+  ACTIONS, defaultConfig, TRIGGER_EVENTS, type ApprovalMode, type EndOutcome, type NodeConfigs, type NodeOf, type NodeType, type ReviewStatus,
 } from "@/dto/workflow/document";
 import type { WorkflowReferences } from "@/dto/workflow/workflow";
 import type { Rule } from "@/utils/rules/engine";
 import { BranchesEditor } from "./branches-editor";
 import { ChannelsEditor } from "./channels-editor";
-import { CheckboxSetting, INPUT, RadioSetting, Setting, SettingGroup, SMALL_BUTTON, useSetting, Messages } from "./controls";
+import {
+  CheckboxSetting, INPUT, RadioSetting, SelectSetting, Setting, SettingGroup, SMALL_BUTTON, useSetting, Messages,
+} from "./controls";
 import { DeadlineEditor } from "./deadline-editor";
 import { triggerOf } from "./graph";
 import { IdPicker } from "./id-picker";
@@ -23,6 +25,8 @@ import { PeopleEditor, PersonSetting } from "./people-editor";
 import { RuleEditor } from "./rule-editor";
 import { SettingsProvider, useSettings } from "./settings-context";
 import { currentForm, questionsOf, sourcesFor } from "./sources";
+import { SubWorkflowSettings } from "./sub-workflow-settings";
+import { ACTION_KEYS, runFor, TableSettings } from "./table-settings";
 import { useSourceLabels } from "./texts";
 import type { NodeSettingsProps } from "./types";
 import { WaitSettings } from "./wait-settings";
@@ -35,13 +39,13 @@ const OUTCOMES: EndOutcome[] = ["completed", "approved", "rejected"];
 /** The settings of one step (T3.7.3). It keeps no copy of the node: each
  * change goes to the canvas as a whole new one, which always saves. */
 export default function NodeSettings(props: NodeSettingsProps) {
-  const { node, document, issues, focus, references, onReferences, formFields, stepForms, readOnly, onChange } = props;
+  const { node, document, issues, focus, references, onReferences, formFields, stepForms, tables, workflowId, readOnly, onChange } = props;
   const t = useTranslations("workflowSettings");
   const tType = useTranslations("workflows.nodeType");
   const root = useRef<HTMLElement>(null);
   const prefix = useId();
   const labelled = useSourceLabels();
-  const anchors = anchorsOf(node);
+  const anchors = anchorsOf(node, tables);
   const { placed, rest } = placeIssues(issues, anchors);
 
   const form = currentForm(document, formFields);
@@ -51,7 +55,7 @@ export default function NodeSettings(props: NodeSettingsProps) {
     const names = references[kind];
     return Object.hasOwn(names, id) ? names[id] : t("notAvailable", { id });
   };
-  const sources = labelled(sourcesFor(document, node, questions, stepForms), document.nodes);
+  const sources = labelled(sourcesFor(document, node, questions, stepForms, tables), document.nodes);
   const ruleScope: RuleScope = {
     sources,
     hiddenFields,
@@ -77,7 +81,7 @@ export default function NodeSettings(props: NodeSettingsProps) {
   useEffect(() => {
     if (!focus || answered.current === focus.at) return;
     answered.current = focus.at;
-    const anchor = closestAnchor(focus.field, anchorsOf(node)) ?? (issues.length > 0 ? "top" : "name");
+    const anchor = closestAnchor(focus.field, anchorsOf(node, tables)) ?? (issues.length > 0 ? "top" : "name");
     const setting =
       root.current?.querySelector<HTMLElement>(`[data-setting="${anchor}"]`) ??
       root.current?.querySelector<HTMLElement>('[data-setting="name"]');
@@ -88,12 +92,12 @@ export default function NodeSettings(props: NodeSettingsProps) {
       setting.querySelector<HTMLElement>("button:enabled") ??
       setting;
     control.focus({ preventScroll: true });
-  }, [focus, node, issues]);
+  }, [focus, node, issues, tables]);
 
   return (
     <SettingsProvider
       value={{
-        document, node, readOnly, prefix, placed, nameOf, onReferences, questions, hiddenFields, stepForms, ruleScope,
+        document, node, readOnly, prefix, placed, nameOf, onReferences, questions, hiddenFields, stepForms, tables, ruleScope,
         formState: form ? "known" : triggerOf(document)?.config.form_id == null ? "none" : "unknown",
       }}
     >
@@ -119,13 +123,13 @@ export default function NodeSettings(props: NodeSettingsProps) {
             />
           )}
         </Setting>
-        <TypeSettings node={node} onChange={onChange} />
+        <TypeSettings node={node} workflowId={workflowId} onChange={onChange} />
       </section>
     </SettingsProvider>
   );
 }
 
-function TypeSettings({ node, onChange }: Pick<NodeSettingsProps, "node" | "onChange">) {
+function TypeSettings({ node, workflowId, onChange }: Pick<NodeSettingsProps, "node" | "workflowId" | "onChange">) {
   switch (node.type) {
     case "trigger":
       return <TriggerSettings {...of(node, onChange)} />;
@@ -146,7 +150,7 @@ function TypeSettings({ node, onChange }: Pick<NodeSettingsProps, "node" | "onCh
     case "wait":
       return <WaitSettings {...of(node, onChange)} />;
     case "sub_workflow":
-      return <SubWorkflowSummary config={node.config} />;
+      return <SubWorkflowSettings workflowId={workflowId} {...of(node, onChange)} />;
   }
 }
 
@@ -291,15 +295,30 @@ function FormSettings({ config, set }: ConfigProps<"form">) {
 
 function ActionSettings({ config, set }: ConfigProps<"action">) {
   const t = useTranslations("workflowSettings.action");
+  const { run } = config;
   return (
-    <RadioSetting
-      anchor="config.run"
-      label={t("status")}
-      hint={t("statusHint")}
-      value={config.run?.status ?? null}
-      options={REVIEW_STATUSES.map((status) => ({ value: status, label: t(`statuses.${status}`) }))}
-      onChange={(status) => set({ run: { action: "submission.set_review_status", status } })}
-    />
+    <>
+      {/* a step with nothing chosen offers the review status, as it always did */}
+      <SelectSetting
+        anchor="config.run.action"
+        label={t("action")}
+        value={run?.action ?? "submission.set_review_status"}
+        options={ACTIONS.map((action) => ({ value: action, label: t(`actions.${ACTION_KEYS[action]}`) }))}
+        onChange={(action) => set({ run: runFor(action, run) })}
+      />
+      {run && run.action !== "submission.set_review_status" ? (
+        <TableSettings run={run} onChange={(next) => set({ run: next })} />
+      ) : (
+        <RadioSetting
+          anchor="config.run"
+          label={t("status")}
+          hint={t("statusHint")}
+          value={run?.status ?? null}
+          options={REVIEW_STATUSES.map((status) => ({ value: status, label: t(`statuses.${status}`) }))}
+          onChange={(status) => set({ run: { action: "submission.set_review_status", status } })}
+        />
+      )}
+    </>
   );
 }
 
@@ -347,25 +366,5 @@ function EndSettings({ config, set }: ConfigProps<"end">) {
       />
       {config.outcome !== "completed" && <ChannelsEditor value={config.channels} hint={t("channelsHint")} onChange={(channels) => set({ channels })} />}
     </>
-  );
-}
-
-function SubWorkflowSummary({ config }: { config: NodeConfigs["sub_workflow"] }) {
-  const t = useTranslations("workflowSettings.subWorkflow");
-  const { nameOf } = useSettings();
-  const inputs = Object.keys(config.inputs);
-  return (
-    <dl className="flex flex-col gap-2 text-sm text-foreground">
-      <div>
-        <dt className="text-xs text-muted-foreground">{t("workflow")}</dt>
-        <dd dir="auto">{config.workflow_id === null ? t("nothing") : nameOf("workflows", config.workflow_id)}</dd>
-      </div>
-      {inputs.length > 0 && (
-        <div>
-          <dt className="text-xs text-muted-foreground">{t("inputs")}</dt>
-          <dd dir="ltr" className="break-words text-start">{inputs.join(", ")}</dd>
-        </div>
-      )}
-    </dl>
   );
 }

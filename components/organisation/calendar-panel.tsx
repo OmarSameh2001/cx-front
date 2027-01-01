@@ -3,9 +3,10 @@
 // The organisation's working days, hours and holidays (E3.6, T4.2.3). Leave
 // requests and deadlines count with them. Admin only. Saving replaces the
 // whole calendar, so it is read again first: what someone else saved
-// meanwhile is never dropped without a word.
+// meanwhile is never dropped without a word. A unit may have its own
+// (E4.2a); until then it is shown the organisation's, not to be edited.
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2, Plus, RotateCw, Save, Trash2, TriangleAlert, Undo2 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 
@@ -13,12 +14,17 @@ import { useAuth } from "@/app/_providers/auth-provider";
 import { LoadingLabel } from "@/components/loading/loading-label";
 import { TimezonePicker } from "@/components/organisation/timezone-picker";
 import { useLeaveGuard } from "@/components/workflow/canvas/use-leave-guard";
-import { MAX_HOLIDAYS, type BusinessCalendar, type BusinessCalendarRead } from "@/dto/calendar/calendar";
+import { LookupPicker } from "@/components/workflow/settings/id-picker";
+import {
+  MAX_HOLIDAYS, type BusinessCalendar, type BusinessCalendarRead, type CalendarUnit,
+} from "@/dto/calendar/calendar";
 import { formatLocale } from "@/i18n/dynamic";
 import { BusinessCalendarService } from "@/services/calendar/calendar";
 import { HttpError } from "@/services/http";
 import { daysBetween, mergeCalendars, plain, sameCalendar, todayIn } from "@/utils/calendar/calendar";
-import { showInfoToast, showLoadingError, showLoadingSuccess, showLoadingToast } from "@/utils/toaster/toaster";
+import {
+  showConfirmToast, showInfoToast, showLoadingError, showLoadingSuccess, showLoadingToast,
+} from "@/utils/toaster/toaster";
 
 const service = new BusinessCalendarService();
 
@@ -57,6 +63,15 @@ export default function CalendarPanel() {
 function Panel() {
   const t = useTranslations("organisation.calendar");
   const tc = useTranslations("common");
+  // whose calendar is on the page; null: the organisation's
+  const [unit, setUnit] = useState<CalendarUnit | null>(null);
+  const unitId = unit?.id ?? null;
+  const [withOwn, setWithOwn] = useState<CalendarUnit[]>([]);
+  // a unit without its own is being given one
+  const [giving, setGiving] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  // the latest one asked for: a late answer for another unit is dropped
+  const asked = useRef(0);
   // as it was last read, and as it is on the page
   const [base, setBase] = useState<BusinessCalendarRead | null>(null);
   const [draft, setDraft] = useState<BusinessCalendar | null>(null);
@@ -73,12 +88,24 @@ function Panel() {
     setTheirs(null);
     setErrors({});
     setFailed(false);
+    setGiving(false);
   }, []);
   // nothing of the language in it: switching it must not read over the edits
-  const load = useCallback(() => service.read().then(show).catch(() => setFailed(true)), [show]);
+  const load = useCallback(() => {
+    const mine = ++asked.current;
+    return service.read(unitId)
+      .then((read) => { if (mine === asked.current) show(read); })
+      .catch(() => { if (mine === asked.current) setFailed(true); });
+  }, [show, unitId]);
   useEffect(() => {
     void load();
   }, [load]);
+
+  // only shortcuts: without them every unit is still found by the picker
+  const loadWithOwn = useCallback(() => service.units().then(setWithOwn).catch(() => undefined), []);
+  useEffect(() => {
+    void loadWithOwn();
+  }, [loadWithOwn]);
 
   const changed = !!base && !!draft && !sameCalendar(base, draft);
   useLeaveGuard(changed, () => base && show(base));
@@ -100,24 +127,75 @@ function Panel() {
     setErrors((e) => ({ ...e, [field]: undefined }));
   }
 
+  function open(next: CalendarUnit | null) {
+    if ((next?.id ?? null) === unitId) return;
+    setUnit(next);
+    setBase(null);
+    setDraft(null);
+    setTheirs(null);
+    setGiving(false);
+    setFailed(false);
+  }
+
+  function pick(next: CalendarUnit | null) {
+    if (!changed || (next?.id ?? null) === unitId) return open(next);
+    showConfirmToast({
+      title: t("discardTitle"),
+      message: t("discardBody"),
+      confirmText: t("discard"),
+      cancelText: tc("cancel"),
+      onConfirm: () => open(next),
+    });
+  }
+
+  function returnToOrganisation(of: CalendarUnit) {
+    // the answer is for the page as it is now, not for a unit picked later
+    const at = asked.current;
+    showConfirmToast({
+      title: t("useOrganisationTitle"),
+      message: t("useOrganisationBody", { unit: of.name }),
+      confirmText: t("useOrganisation"),
+      cancelText: tc("cancel"),
+      onConfirm: async () => {
+        const toastId = showLoadingToast(tc("deleting"));
+        setRemoving(true);
+        try {
+          const read = await service.remove(of.id);
+          if (at === asked.current) show(read);
+          showLoadingSuccess(toastId, t("removed", { unit: of.name }));
+          void loadWithOwn();
+        } catch (e) {
+          showLoadingError(toastId, e instanceof Error ? e.message : t("removeFailed"));
+        } finally {
+          setRemoving(false);
+        }
+      },
+    });
+  }
+
   async function save() {
     if (!draft || !base || saving) return;
+    // the answer is for the page as it is now, not for a unit picked meanwhile
+    const at = asked.current;
     const toastId = showLoadingToast(tc("saving"));
     setSaving(true);
     setErrors({});
     try {
-      const now = await service.read();
-      if (!sameCalendar(now, base) && !sameCalendar(now, draft)) {
-        setTheirs(now);
+      const now = await service.read(unitId);
+      // a unit given its own, or returned, by someone else counts too
+      if (now.inherited !== base.inherited || (!sameCalendar(now, base) && !sameCalendar(now, draft))) {
+        if (at === asked.current) setTheirs(now);
         showLoadingError(toastId, t("conflictTitle"));
         return;
       }
-      show(await service.save(plain(draft)));
+      const saved = await service.save(plain(draft), unitId);
+      if (at === asked.current) show(saved);
       showLoadingSuccess(toastId, t("saved"));
+      void loadWithOwn();
     } catch (e) {
       const message = e instanceof Error ? e.message : t("saveFailed");
       const field = fieldOf(e);
-      if (field) setErrors({ [field]: message });
+      if (field && at === asked.current) setErrors({ [field]: message });
       showLoadingError(toastId, message);
     } finally {
       setSaving(false);
@@ -129,6 +207,7 @@ function Panel() {
     setDraft(mergeCalendars(base, draft, theirs));
     setBase(theirs);
     setTheirs(null);
+    setGiving(theirs.inherited);
   }
 
   const problems: Errors = {};
@@ -139,6 +218,10 @@ function Panel() {
   }
   const shown: Errors = { ...errors, ...problems };
   const valid = Object.keys(problems).length === 0;
+  const busy = saving || removing;
+  // the organisation's, shown for a unit: nothing to edit until it gets its own
+  const locked = busy || (!!base?.inherited && !giving);
+  const savable = !!base && !locked && (changed || base.is_default || base.inherited);
 
   return (
     <section
@@ -148,6 +231,42 @@ function Panel() {
       <div>
         <h2 id="calendar-title" className="text-base font-semibold text-foreground">{t("title")}</h2>
         <p className="text-xs text-muted-foreground">{t("hint")}</p>
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <div className="flex w-full flex-col gap-1 sm:max-w-sm">
+          <label htmlFor="calendar-unit" className="text-xs text-muted-foreground">{t("whose")}</label>
+          <LookupPicker
+            id="calendar-unit"
+            kind="units"
+            label={t("whose")}
+            value={unitId}
+            name={unit?.name ?? null}
+            placeholder={t("wholeOrganisation")}
+            clearable
+            disabled={busy}
+            onPick={(id, name) => pick({ id, name })}
+            onClear={() => pick(null)}
+          />
+        </div>
+        {withOwn.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs text-muted-foreground">{t("withOwn")}</span>
+            {withOwn.map((u) => (
+              <button
+                key={u.id}
+                type="button"
+                disabled={busy}
+                aria-pressed={u.id === unitId}
+                onClick={() => pick(u)}
+                className="rounded-md border border-border bg-background px-2 py-1 text-xs text-foreground hover:bg-accent aria-pressed:border-primary disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <bdi>{u.name}</bdi>
+              </button>
+            ))}
+          </div>
+        )}
+        <p className="text-xs text-muted-foreground">{t("unitHint")}</p>
       </div>
 
       {!base || !draft ? (
@@ -164,12 +283,26 @@ function Panel() {
         )
       ) : (
         <form
+          key={unitId ?? "organisation"}
           className="flex flex-col gap-5"
           onSubmit={(e) => {
             e.preventDefault();
-            if (valid && (changed || base.is_default)) void save();
+            if (valid && savable) void save();
           }}
         >
+          {unit && base.inherited && (
+            <div className="flex flex-wrap items-center gap-2 rounded-md border border-border bg-muted px-3 py-2 text-sm text-foreground">
+              <p role="status">{t(giving ? "giving" : "inherited", { unit: unit.name })}</p>
+              {giving ? (
+                <button type="button" onClick={() => show(base)} disabled={busy} className={plainButton}>{tc("cancel")}</button>
+              ) : (
+                <button type="button" onClick={() => setGiving(true)} disabled={busy} className={plainButton}>
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                  {t("giveOwn")}
+                </button>
+              )}
+            </div>
+          )}
           {base.is_default && (
             <p role="note" className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-foreground">{t("isDefault")}</p>
           )}
@@ -194,7 +327,7 @@ function Panel() {
                 id="calendar-timezone"
                 value={draft.timezone}
                 onPick={(timezone) => change({ timezone }, "timezone")}
-                disabled={saving}
+                disabled={locked}
                 aria-invalid={shown.timezone ? true : undefined}
                 aria-describedby={shown.timezone ? "calendar-timezone-error" : undefined}
               />
@@ -210,7 +343,7 @@ function Panel() {
                       type="time"
                       value={draft[key]}
                       onChange={(e) => change({ [key]: e.target.value }, "hours")}
-                      disabled={saving}
+                      disabled={locked}
                       aria-invalid={!!shown.hours}
                       className={inputCls}
                     />
@@ -221,13 +354,13 @@ function Panel() {
             </fieldset>
           </div>
 
-          <Weekend value={draft.weekend_days} error={shown.weekend} disabled={saving} onChange={(weekend_days) => change({ weekend_days }, "weekend")} />
-          <Holidays draft={draft} error={shown.holidays} disabled={saving} onChange={(holidays) => change({ holidays }, "holidays")} />
+          <Weekend value={draft.weekend_days} error={shown.weekend} disabled={locked} onChange={(weekend_days) => change({ weekend_days }, "weekend")} />
+          <Holidays draft={draft} error={shown.holidays} disabled={locked} onChange={(holidays) => change({ holidays }, "holidays")} />
 
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="submit"
-              disabled={saving || !valid || !!theirs || !(changed || base.is_default)}
+              disabled={!valid || !!theirs || !savable}
               className={`${buttonCls} bg-primary text-primary-foreground hover:bg-primary/90`}
             >
               {saving ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Save className="h-4 w-4" aria-hidden="true" />}
@@ -241,6 +374,12 @@ function Panel() {
                 </button>
                 <span role="status" className="text-sm text-muted-foreground">{t("unsaved")}</span>
               </>
+            )}
+            {unit && !base.inherited && (
+              <button type="button" onClick={() => returnToOrganisation(unit)} disabled={busy} className={`${plainButton} ms-auto`}>
+                {removing ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Undo2 className="h-4 w-4 rtl:-scale-x-100" aria-hidden="true" />}
+                {t("useOrganisation")}
+              </button>
             )}
           </div>
         </form>

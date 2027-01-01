@@ -49,6 +49,7 @@ const answer = (page: Page, title: string, button: string) =>
 const C = enOrganisation.calendar;
 const DEFAULTS: BusinessCalendarRead = {
   timezone: "Africa/Cairo", weekend_days: [5, 6], work_start: "09:00", work_end: "17:00", holidays: [], is_default: true,
+  unit_id: null, inherited: false,
 };
 
 test.describe("working days and holidays", () => {
@@ -60,7 +61,7 @@ test.describe("working days and holidays", () => {
         if (now.refuse) return now.refuse;
         const sent = route.request().postDataJSON() as BusinessCalendar;
         now.saved.push(sent);
-        now.stored = { ...sent, is_default: false };
+        now.stored = { ...sent, is_default: false, unit_id: null, inherited: false };
         return now.stored;
       },
     });
@@ -304,7 +305,7 @@ test("a draft with a form step saved before it had all its settings opens, and s
   await expect(add(enWorkflows.nodeType.task)).toBeVisible();
   await expect(add(enWorkflows.nodeType.form)).toBeVisible();
   // set up on the canvas with T4.3.6
-  await expect(add(enWorkflows.nodeType.sub_workflow)).toHaveCount(0);
+  await expect(add(enWorkflows.nodeType.sub_workflow)).toHaveCount(1);
   await page.getByRole("button", { name: enCanvas.header.check, exact: true }).click();
   await expect(page.getByRole("region", { name: enCanvas.issues.title }).getByText(why)).toBeVisible();
 });

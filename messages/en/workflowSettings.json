@@ -38,7 +38,10 @@
     "unitType": "Type of the unit it counts for",
     "unitName": "Name of the unit it counts for",
     "answer": "{step}: {question}",
-    "answerRow": "{step}: {question} – {row}"
+    "answerRow": "{step}: {question} – {row}",
+    "rowItself": "{step}: the row",
+    "row": "{step} row: {column}",
+    "rowLinked": "{step} row: {link} → {column}"
   },
   "outcome": {
     "approved": "Approved",
@@ -252,6 +255,14 @@
       "in_review": "In review",
       "approved": "Approved",
       "rejected": "Rejected"
+    },
+    "action": "What it does",
+    "actions": {
+      "review_status": "Set the review status",
+      "insert_row": "Add a row to a data table",
+      "update_row": "Change a row of a data table",
+      "upsert_row": "Change a row, or add it",
+      "find_row": "Find a row of a data table"
     }
   },
   "notify": {
@@ -316,6 +327,55 @@
   "subWorkflow": {
     "workflow": "Workflow it runs",
     "inputs": "Values it passes on",
-    "nothing": "Not chosen"
+    "choose": "Choose a workflow",
+    "workflowHint": "Published workflows that only another one starts, for this form or for any.",
+    "loading": "Loading what it reads…",
+    "inputsHint": "It reads these as its fields.",
+    "noInputs": "It reads no fields.",
+    "notPassed": "Not passed",
+    "unread": "The published workflow doesn't read this.",
+    "notLive": "That workflow isn't published now.",
+    "failed": "What it reads couldn't be loaded.",
+    "startsByItself": "It starts by itself, so another workflow can't run it."
+  },
+  "table": {
+    "table": "Data table",
+    "choose": "Choose a table",
+    "writeHint": "Only tables you can change are listed.",
+    "readHint": "Only tables you can read are listed.",
+    "loading": "Loading the table…",
+    "hidden": "This table isn't available to you, so its columns aren't shown. What the step is set to is kept.",
+    "failed": "The table couldn't be loaded. Reload the page to try again.",
+    "matchColumn": "Find the row by",
+    "matchHints": {
+      "update_row": "If no row matches, nothing changes.",
+      "upsert_row": "If no row matches, one is added.",
+      "find_row": "Later steps can read the row. If none matches, its values are empty."
+    },
+    "chooseColumn": "Choose a column",
+    "rowId": "Row number (ID)",
+    "matchValue": "Where it equals",
+    "values": "Columns",
+    "addHint": "What goes into the new row. Columns marked required need a value.",
+    "changeHint": "Only the columns you set are changed.",
+    "required": "{name} (required)",
+    "notSet": "Not set",
+    "unchanged": "Leave as it is",
+    "gone": "{name} (not in the table)",
+    "remove": "Remove {name}"
+  },
+  "value": {
+    "choose": "Choose…",
+    "fixed": "A fixed value",
+    "empty": "Make it empty",
+    "custom": "A custom rule",
+    "notThere": "{name} (not available here)",
+    "fixedFor": "Value for {name}",
+    "invalid": "That isn't a value of this column.",
+    "groups": {
+      "answers": "Answers",
+      "fields": "Fields",
+      "rows": "Rows of tables"
+    }
   }
 }

@@ -21,6 +21,8 @@
   "summary": "{rows} rows: {created} to add, {updated} to change, {unchanged} already up to date.",
   "ready": "No problems found. Nothing has been saved yet.",
   "problems": "{count, plural, one {# problem} other {# problems}} to fix. Nothing was saved.",
+  "keyColumn": "Find the row to change by",
+  "keyNone": "Nothing: every line is a new row",
   "row": "Row",
   "column": "Column",
   "problem": "Problem",

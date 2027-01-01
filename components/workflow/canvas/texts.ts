@@ -2,7 +2,8 @@
 
 import { useTranslations } from "next-intl";
 
-import { outputPorts, type WorkflowNode } from "@/dto/workflow/document";
+import { ACTION_KEYS } from "@/components/workflow/settings/table-settings";
+import { outputPorts, tableRunOf, type WorkflowNode } from "@/dto/workflow/document";
 import type { WorkflowReferences } from "@/dto/workflow/workflow";
 
 /** What a way out of a step is called; null for the only one of a step that just goes on. */
@@ -27,7 +28,7 @@ export function useStepSummary(references: WorkflowReferences): (node: WorkflowN
   const t = useTranslations("workflowCanvas.summary");
   const named = (kind: keyof WorkflowReferences, id: number | null, none: string) =>
     // one without a name says only that: not whether it was deleted or isn't theirs
-    id === null ? none : (references[kind][id] ?? t("notAvailable", { id: `#${id}` }));
+    id === null ? none : (references[kind]?.[id] ?? t("notAvailable", { id: `#${id}` }));
   return (node) => {
     switch (node.type) {
       case "trigger":
@@ -44,8 +45,14 @@ export function useStepSummary(references: WorkflowReferences): (node: WorkflowN
         return t("assignees", { count: node.config.assignees.length });
       case "notify":
         return t("recipients", { count: node.config.recipients.length });
-      case "action":
-        return node.config.run?.status ? t(`status.${node.config.run.status}`) : t("noAction");
+      case "action": {
+        const table = tableRunOf(node);
+        if (table) {
+          return t(`table.${ACTION_KEYS[table.action]}`, { table: named("tables", table.table_id, t("noTable")) });
+        }
+        const run = node.config.run;
+        return run?.action === "submission.set_review_status" && run.status ? t(`status.${run.status}`) : t("noAction");
+      }
       case "wait":
         if (node.config.event) return t(node.config.event === "submission.graded" ? "waitGraded" : "waitReviewed");
         if (node.config.duration) return t(`wait.${node.config.duration.unit}`, { count: node.config.duration.amount });

@@ -380,6 +380,8 @@ export function Builder({
                   onReferences={state.addReference}
                   formFields={state.formFields}
                   stepForms={state.stepForms}
+                  tables={state.tables}
+                  workflowId={workflow.id}
                   readOnly={!canEdit}
                 />
                 <Connections

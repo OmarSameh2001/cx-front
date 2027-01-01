@@ -15,7 +15,7 @@ import { usePortLabel, useStepSummary } from "./texts";
 
 /** The names of what the steps refer to, for the line on each of them. */
 export const ReferencesContext = createContext<WorkflowReferences>({
-  forms: {}, roles: {}, units: {}, employees: {}, workflows: {},
+  forms: {}, roles: {}, units: {}, employees: {}, workflows: {}, tables: {},
 });
 
 /** A step on the canvas: what it is, what it's set to and its ways out. */

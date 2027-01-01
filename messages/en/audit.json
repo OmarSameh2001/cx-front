@@ -95,7 +95,10 @@
       "deleted": "Data table deleted",
       "row_created": "Data table row added",
       "row_updated": "Data table row changed",
-      "row_deleted": "Data table row deleted"
+      "row_deleted": "Data table row deleted",
+      "imported": "Rows imported into a data table",
+      "exported": "Data table exported",
+      "rows_erased": "Rows removed from a data table with the responses they came from"
     },
     "dashboard": {
       "created": "Dashboard created",
@@ -138,7 +141,9 @@
     "unit": {
       "created": "Unit added",
       "updated": "Unit changed",
-      "deleted": "Unit removed"
+      "deleted": "Unit removed",
+      "calendar_changed": "Unit's business calendar changed",
+      "calendar_removed": "Unit returned to the organisation's calendar"
     },
     "organisation": {
       "created": "Organisation created",

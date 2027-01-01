@@ -11,7 +11,8 @@ export interface ImportRowError {
 }
 
 export interface ImportResult {
-  kind: ImportKind;
+  // data_table: rows of one of the organisation's own tables (E4.3)
+  kind: ImportKind | "data_table";
   rows: number;
   created: number;
   updated: number;

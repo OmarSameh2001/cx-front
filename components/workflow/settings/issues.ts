@@ -1,4 +1,5 @@
-import type { PersonRule, WorkflowNode } from "@/dto/workflow/document";
+import { tableRunOf, type PersonRule, type TableAction, type WorkflowNode } from "@/dto/workflow/document";
+import { columnKeys, type Tables } from "./row-values";
 import type { WorkflowIssue } from "@/dto/workflow/workflow";
 
 // Where in the panel an issue shows. Each setting has an anchor, the dotted
@@ -26,8 +27,20 @@ function deadline(config: Extract<WorkflowNode, { type: "approval" | "task" | "f
   return parts;
 }
 
+/** As table-settings.tsx shows them: a table that isn't read has no columns. */
+function tableStep(run: TableAction, tables: Tables): string[] {
+  const parts = ["config.run.action", "config.run.table_id"];
+  const table = run.table_id === null ? undefined : tables[run.table_id];
+  if (typeof table !== "object") return parts;
+  if (run.action !== "table.insert_row") parts.push("config.run.match.column", "config.run.match.value");
+  if (run.action !== "table.find_row") {
+    parts.push("config.run.values", ...columnKeys(table, run.values ?? {}).map((key) => `config.run.values.${key}`));
+  }
+  return parts;
+}
+
 /** The anchors node-settings.tsx shows for this node. */
-export function anchorsOf(node: WorkflowNode): string[] {
+export function anchorsOf(node: WorkflowNode, tables: Tables): string[] {
   switch (node.type) {
     case "trigger":
       return [
@@ -61,8 +74,10 @@ export function anchorsOf(node: WorkflowNode): string[] {
         ...(node.config.duration ? ["config.duration.amount", "config.duration.unit"] : []),
         ...(node.config.until !== null ? ["config.until"] : []),
       ];
-    case "action":
-      return ["name", "config.run"];
+    case "action": {
+      const run = tableRunOf(node);
+      return ["name", ...(run ? tableStep(run, tables) : ["config.run.action", "config.run"])];
+    }
     case "notify":
       return [
         "name", ...people("config.recipients", node.config.recipients), "config.params.title", "config.params.body",
@@ -70,6 +85,8 @@ export function anchorsOf(node: WorkflowNode): string[] {
       ];
     case "end":
       return ["name", "config.outcome", ...(node.config.outcome === "completed" ? [] : ["config.channels"])];
+    case "sub_workflow":
+      return ["name", "config.workflow_id", ...Object.keys(node.config.inputs ?? {}).map((name) => `config.inputs.${name}`)];
     default:
       return ["name"];
   }

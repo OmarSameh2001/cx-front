@@ -4,6 +4,7 @@ import type {
   AffectedByForm,
   WorkflowCreate,
   WorkflowFormFields,
+  WorkflowInputs,
   WorkflowIssue,
   WorkflowRead,
   WorkflowReferences,
@@ -75,6 +76,11 @@ export class WorkflowService extends HttpService {
   // the names of what the draft, or a published version, refers to by id
   async references(id: number, version?: number) {
     return this.get<WorkflowReferences>(`/workflows/${id}/references${version ? `?version=${version}` : ""}`);
+  }
+
+  // what the live version reads; 409 "workflows.not_live" when it isn't live
+  async inputs(id: number) {
+    return this.get<WorkflowInputs>(`/workflows/${id}/inputs`);
   }
 
   // what rules may read of a form; 404 when it isn't published

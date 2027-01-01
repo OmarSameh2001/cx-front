@@ -83,8 +83,20 @@ export interface FormConfig {
   channels: Channel[];
 }
 export type ReviewStatus = "in_review" | "approved" | "rejected";
+// which row of a table: the one whose `column` holds the value; "id" is the row's own
+export interface RowMatch { column: string | null; value: Rule | null }
+// what goes into each column, by its key: "" empties one, null isn't chosen yet
+export type RowValues = Record<string, Rule>;
+export type TableAction =
+  | { action: "table.insert_row"; table_id: number | null; values: RowValues }
+  | { action: "table.update_row" | "table.upsert_row"; table_id: number | null; match: RowMatch; values: RowValues }
+  | { action: "table.find_row"; table_id: number | null; match: RowMatch };
+export const ACTIONS = [
+  "submission.set_review_status", "table.insert_row", "table.update_row", "table.upsert_row", "table.find_row",
+] as const;
+export type ActionName = (typeof ACTIONS)[number];
 export interface ActionConfig {
-  run: { action: "submission.set_review_status"; status: ReviewStatus | null } | null;
+  run: { action: "submission.set_review_status"; status: ReviewStatus | null } | TableAction | null;
 }
 export interface NotifyConfig {
   recipients: PersonRule[];
@@ -151,11 +163,16 @@ export const MAX_NODES = 200;
 export const MAX_EDGES = 500;
 export const MAX_BRANCHES = 20;
 
-// The types the canvas offers. sub_workflow runs, but has no panel to set it
-// up here yet (T4.3.6): a document that holds one opens with its summary.
+// The types the canvas offers.
 export const PALETTE: NodeType[] = [
-  "trigger", "condition", "approval", "task", "form", "action", "notify", "wait", "end",
+  "trigger", "condition", "approval", "task", "form", "action", "notify", "wait", "sub_workflow", "end",
 ];
+
+/** The settings of a step that reads or writes a data table; null for any other. */
+export function tableRunOf(node: WorkflowNode): TableAction | null {
+  const run = node.type === "action" ? node.config.run : null;
+  return run && run.action !== "submission.set_review_status" ? run : null;
+}
 
 /** The ways out of a node, each needing one edge (document.py, output_ports). */
 export function outputPorts(node: WorkflowNode): string[] {

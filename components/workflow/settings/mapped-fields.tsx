@@ -304,7 +304,7 @@ function QuestionSetting({
 
 type FixedType = "text" | "number" | "boolean";
 
-function FixedValue({
+export function FixedValue({
   anchor, value, onChange,
 }: {
   anchor: string;

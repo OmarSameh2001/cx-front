@@ -402,6 +402,21 @@
     "conflictTitle": "Someone else changed the calendar while you were editing",
     "conflictBody": "Nothing was saved, so their holidays aren't lost. Put your changes together with theirs, look at the result, then save again.",
     "merge": "Put mine together with theirs",
-    "takeTheirs": "Drop mine and load theirs"
+    "takeTheirs": "Drop mine and load theirs",
+    "whose": "Calendar of",
+    "wholeOrganisation": "The whole organisation",
+    "withOwn": "Units with their own calendar",
+    "unitHint": "Deadlines and working days of a response count with its unit's calendar. A unit without one uses the organisation's, not its parent unit's.",
+    "inherited": "{unit} uses the organisation's calendar.",
+    "giveOwn": "Give it its own",
+    "giving": "This starts from the organisation's calendar. Save to give {unit} its own.",
+    "useOrganisation": "Use the organisation's",
+    "useOrganisationTitle": "Use the organisation's calendar?",
+    "useOrganisationBody": "The own calendar of {unit} is removed, with its holidays.",
+    "removed": "{unit} uses the organisation's calendar now.",
+    "removeFailed": "Couldn't remove the unit's calendar.",
+    "discardTitle": "Leave without saving?",
+    "discardBody": "Your changes to this calendar aren't saved yet.",
+    "discard": "Drop the changes"
   }
 }

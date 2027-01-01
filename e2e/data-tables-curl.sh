@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # Data tables (E3.4, T3.4.5) with plain curl, against the real database and an
-# API signed in as cx_app and cx_system. Needs the 2f3a4b5c6d7e migration.
+# API signed in as cx_app and cx_system. Needs the 1c2d3e4f5a6b migration.
 #
 # Two organisations: A defines a table and its rows (types, filters, sorting,
 # If-Match, changes of columns over rows, access by role, audit); B's admin,
 # holding every permission in B, gets a 404 on every route of A's and can't
-# name A's roles. Then the database is asked directly as cx_app: B can't reach
+# name A's roles. Links between tables, their labels, versions, import and
+# export (E4.3) the same way, also against a colleague who can't see a table,
+# and with rows linked and deleted at the same moment. Then the database is asked directly as cx_app: B can't reach
 # A's tables or rows, and a row can't be in another organisation than its
 # table. All of that is rolled back.
 #
@@ -260,7 +262,201 @@ for path in "/data-tables/$T" "/data-tables/$T/rows" "/data-tables/$T/rows/$R"; 
 done
 add outsider '{"name":"no"}'; refused 404 data_tables.not_found "  nor adds a row"
 
+# --- links, versions, files (E4.3) ---------------------------------------------------------
+
+file() { # file NAME LINES: an Excel file; LINES is JSON, the header first
+  local out="$TMP/$1"; command -v cygpath >/dev/null && out="$(cygpath -m "$out")"
+  api_py - "$out" "$2" <<'PYEOF'
+import json, sys
+from openpyxl import Workbook
+book = Workbook()
+book.active.title = "data"
+for line in json.loads(sys.argv[2]):
+    book.active.append(line)
+book.save(sys.argv[1])
+PYEOF
+}
+cells() { # cells NAME [SHEET]: a file's lines as JSON, in BODY
+  local in="$TMP/$1"; command -v cygpath >/dev/null && in="$(cygpath -m "$in")"
+  BODY="$(api_py - "$in" "${2:-data}" <<'PYEOF'
+import json, sys
+from openpyxl import load_workbook
+book = load_workbook(sys.argv[1])
+print(json.dumps([[c.value for c in line] for line in book[sys.argv[2]].iter_rows()]
+                 + [sorted({c.data_type for line in book[sys.argv[2]].iter_rows() for c in line if isinstance(c.value, str)})]))
+PYEOF
+)"
+}
+upload() { # upload JAR TABLE FILE COMMIT [KEY_COLUMN]
+  local path="$TMP/$3" key=(); command -v cygpath >/dev/null && path="$(cygpath -m "$path")"
+  [ -n "${5:-}" ] && key=(--form-string "key_column=$5")
+  local out; out="$(curl -s -b "$TMP/$1" -H "X-Forwarded-For: $IP" -w $'\n%{http_code}' \
+    -F "file=@$path;type=application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" \
+    --form-string "commit=$4" "${key[@]}" "$API/data-tables/$2/import")"
+  CODE="${out##*$'\n'}"; BODY="${out%$'\n'*}"
+}
+download() { # download JAR PATH FILE
+  CODE="$(curl -s -b "$TMP/$1" -H "X-Forwarded-For: $IP" -o "$TMP/$3" -w '%{http_code}' "$API$2")"
+  BODY="$([ "$CODE" = 200 ] || cat "$TMP/$3")"
+}
+# linked READ WRITE COLS: a definition with its own access
+linked() { echo "{\"schema\":\"table/1.0\",\"columns\":[$3],\"access\":{\"read\":[$1],\"write\":[$2]}}"; }
+redefine() { # redefine TABLE DEFINITION [QUERY]: with the etag last read
+  call A GET "/data-tables/$1"; need 200 "A reads table $1"
+  call A PATCH "/data-tables/$1${3:-}" "{\"definition\":$2}" -H "If-Match: $(get d.etag)"
+}
+
+echo "links"
+# suppliers: the reader reads them; orders: the writer and the outsider write them
+SUP_COLS='{"key":"rating","type":"number"},{"key":"name","type":"text","required":true},{"key":"note","type":"text"}'
+call A POST /data-tables "{\"name\":\"Suppliers $SECRET\",\"definition\":$(linked "$ROLE_reader" "$ROLE_writer" "$SUP_COLS")}"; need 201 "suppliers"
+SUP=$(get d.id)
+ORD_COLS="{\"key\":\"code\",\"type\":\"text\",\"required\":true},{\"key\":\"supplier\",\"type\":\"link\",\"table_id\":$SUP},{\"key\":\"amount\",\"type\":\"number\"}"
+ORD_WRITERS="$ROLE_writer,$ROLE_outsider"
+call A POST /data-tables "{\"name\":\"Orders $SECRET\",\"definition\":$(linked "" "$ORD_WRITERS" "$ORD_COLS")}"; expect 201 "a table that links to another"
+ORD=$(get d.id)
+truthy "d.definition.columns[1].table_id===$SUP&&!('table_id' in d.definition.columns[0])" "  only the link names a table"
+[[ "$SUP" =~ ^[0-9]+$ && "$ORD" =~ ^[0-9]+$ ]] || stop "no linked tables"
+for bad in '{"key":"x","type":"link"}' "{\"key\":\"x\",\"type\":\"text\",\"table_id\":$SUP}"; do
+  call A POST /data-tables "{\"name\":\"Bad\",\"definition\":{\"columns\":[$bad]}}"; expect 422 "refused column $bad"
+done
+call A POST /data-tables '{"name":"Bad","definition":{"columns":[{"key":"x","type":"link","table_id":2147483647}]}}'; refused 422 data_tables.link_table_not_found "a link to no table"
+NO_TABLE="$BODY"
+row() { call "$1" POST "/data-tables/$2/rows" "{\"data\":$3}"; }  # row JAR TABLE DATA
+row A "$SUP" "{\"name\":\"Acme $SECRET\",\"note\":\"Private$S\",\"rating\":4}"; need 201 "a supplier"; S1=$(get d.id)
+row A "$SUP" '{"name":"=Bolts"}'; need 201 "another"; S2=$(get d.id)
+row writer "$ORD" "{\"code\":\"A1\",\"supplier\":$S1}"; expect 201 "the writer links a row"; O1=$(get d.id)
+row writer "$ORD" '{"code":"A2"}'; expect 201 "and adds one without a link"; O2=$(get d.id)
+row writer "$ORD" "{\"code\":\"B\",\"supplier\":$O1}"; refused 422 data_tables.link_not_found "a row of another table"; NO_ROW="$BODY"
+row writer "$ORD" '{"code":"B","supplier":2147483647}'; same "$BODY" "$NO_ROW" "  reads like a row that isn't there"
+row writer "$ORD" '{"code":"B","supplier":"1"}'; refused 422 data_tables.not_link "a link that isn't an id"
+names() { # names QUERY CODES: A's orders
+  call A GET "/data-tables/$ORD/rows?$1"; expect 200 "orders ?$1"; truthy "d.items.map(i=>i.data.code).join()==='$2'" "  the right ones"
+}
+names "filter=supplier:eq:$S1" A1
+names "filter=supplier:ne:$S1" A2
+names "filter=supplier:empty" A2
+names "sort=supplier&order=desc" A1,A2
+call A GET "/data-tables/$ORD/rows?filter=supplier:gt:1"; refused 422 data_tables.bad_filter "a link isn't more or less"
+
+echo "labels"
+call writer GET "/data-tables/$ORD/rows"; truthy "d.items.every(i=>i.labels===null)" "none unless asked"
+call writer GET "/data-tables/$ORD/rows?expand=true"
+truthy "d.items[0].data.supplier===$S1&&d.items[0].labels.supplier==='Acme $SECRET'&&!('supplier' in d.items[1].labels)" "the first text of the linked row"
+truthy "!JSON.stringify(d).includes('Private$S')" "  and no other column of it"
+call writer GET "/data-tables/$ORD/rows/$O1?expand=true"; truthy "d.labels.supplier==='Acme $SECRET'" "  for one row too"
+
+echo "a colleague who can't see the linked table"
+for path in "/rows?expand=true" "/rows/$O1?expand=true"; do
+  call outsider GET "/data-tables/$ORD$path"; expect 200 "the outsider reads orders $path"
+  truthy "!JSON.stringify(d).includes('Acme')&&!JSON.stringify((d.items||[d])[0].labels).includes('supplier')" "  with the id alone"
+done
+call outsider GET "/data-tables/$SUP"; refused 404 data_tables.not_found "  not the suppliers"
+row outsider "$ORD" "{\"code\":\"B\",\"supplier\":$S2}"; same "$CODE $BODY" "422 $NO_ROW" "  a supplier that exists reads like one that doesn't"
+call outsider PATCH "/data-tables/$ORD/rows/$O1" "{\"data\":{\"supplier\":$S2}}"; same "$CODE $BODY" "422 $NO_ROW" "  also in a change"
+call outsider PATCH "/data-tables/$ORD/rows/$O1" "{\"data\":{\"supplier\":$S1,\"amount\":3}}"; expect 200 "  the link that is there may stay"
+file probe.xlsx "[[\"code\",\"supplier\"],[\"x\",$S2],[\"y\",2147483647]]"
+upload outsider "$ORD" probe.xlsx false
+truthy "d.errors.length===2&&d.errors.every(e=>e.code==='data_tables.link_not_found')&&d.errors[0].message===d.errors[1].message" "  nor does an import tell them apart"
+
+echo "deleting what is linked"
+for who in A writer; do
+  call $who DELETE "/data-tables/$SUP/rows/$S1"; refused 409 data_tables.row_linked "$who deletes a linked row"
+  truthy "!JSON.stringify(d).includes('Orders')" "  without hearing what links to it"
+done
+call A DELETE "/data-tables/$SUP"; refused 409 data_tables.table_linked "A deletes a linked table"
+call A DELETE "/data-tables/$SUP?confirm=true"; refused 409 data_tables.table_linked "  even confirmed"
+
+echo "changing what links"
+redefine "$ORD" "$(linked "" "$ORD_WRITERS" "${ORD_COLS/\"table_id\":$SUP/\"table_id\":$T}")"; refused 409 data_tables.column_in_use "another table for a link with values"
+redefine "$ORD" "$(linked "" "$ORD_WRITERS" "${ORD_COLS/\"type\":\"number\"/\"type\":\"link\",\"table_id\":$SUP}")"; refused 409 data_tables.column_in_use "numbers that become links"
+redefine "$ORD" "$(linked "" "$ORD_WRITERS" "$ORD_COLS,{\"key\":\"parent\",\"type\":\"link\",\"table_id\":$ORD}")"; expect 200 "a link to its own table"
+call A PATCH "/data-tables/$ORD/rows/$O1" "{\"data\":{\"parent\":$O1}}"; expect 200 "  a row that links to itself"
+call A PATCH "/data-tables/$ORD/rows/$O2" "{\"data\":{\"parent\":$O1}}"; expect 200 "  and one that links to it"
+call A DELETE "/data-tables/$ORD/rows/$O1"; refused 409 data_tables.row_linked "  which keeps it"
+
+echo "versions and usage"
+call A GET "/data-tables/$ORD/versions"; expect 200 "A reads the versions"
+truthy "d.total===2&&d.items[0].number===2&&d.items[0].definition.columns.length===4&&d.items[1].definition.columns.length===3&&d.items[0].changed_by>0" "  one for each change that was made"
+call A GET "/data-tables/$ORD/usage"; expect 200 "A asks which workflows use it"; truthy "d.count===0&&d.workflows.length===0" "  none"
+for who in writer outsider; do
+  for path in versions usage; do call $who GET "/data-tables/$ORD/$path"; expect 403 "$who asks for its $path"; done
+done
+
+echo "import"
+download writer "/data-tables/$ORD/import/template" template.xlsx; expect 200 "the writer gets the template"
+cells template.xlsx; truthy "d[0].join()==='code,supplier,amount,parent'&&d.length===2" "  with the table's columns"
+file good.xlsx "[[\"code\",\"supplier\",\"amount\"],[\"I1\",$S2,1.5],[\"I2\",null,null]]"
+upload writer "$ORD" good.xlsx false; expect 200 "a preview"; truthy "d.created===2&&!d.committed&&d.errors.length===0&&d.kind==='data_table'" "  that finds no problem"
+call A GET "/data-tables/$ORD/rows"; truthy "d.total===2" "  and saves nothing"
+upload writer "$ORD" good.xlsx true; truthy "d.committed&&d.created===2" "saved with commit"
+file bad.xlsx "[[\"code\",\"supplier\",\"amount\"],[\"J1\",$S2,1],[null,$S2,1],[\"J3\",$O1,1],[\"J4\",null,\"many\"]]"
+upload writer "$ORD" bad.xlsx true
+truthy "!d.committed&&d.errors.map(e=>e.row+e.column+e.code).join()==='3codeimports.required,4supplierdata_tables.link_not_found,5amountdata_tables.not_number'" "each problem has its row and column"
+call A GET "/data-tables/$ORD/rows"; truthy "d.total===4" "  and none of the file is saved"
+file keyed.xlsx '[["code","amount"],["I1",9],["I2",null],["I3",7]]'
+upload writer "$ORD" keyed.xlsx true code; truthy "d.committed&&d.created===1&&d.updated===1&&d.unchanged===1" "matched by a column"
+call A GET "/data-tables/$ORD/rows?filter=code:eq:I1"; truthy "d.total===1&&d.items[0].data.amount===9&&d.items[0].data.supplier===$S2" "  the other values stay"
+upload writer "$ORD" keyed.xlsx true ghost; refused 422 data_tables.bad_key_column "matched by no column"
+file ids.xlsx "[[\"id\",\"code\"],[$S1,\"x\"],[2147483647,\"y\"]]"
+upload writer "$ORD" ids.xlsx true id; truthy "d.errors.length===2&&d.errors.every(e=>e.code==='data_tables.row_not_found')" "ids of no row, or of another table's"
+upload reader "$SUP" good.xlsx false; refused 403 data_tables.write_denied "the reader imports"
+printf 'nope' > "$TMP/nope.xlsx"; upload writer "$ORD" nope.xlsx false; refused 422 imports.not_a_workbook "a file that is no workbook"
+# two files at once with the same new key
+file same.xlsx '[["code","amount"],["ONCE",1]]'
+pids=(); for _ in 1 2 3 4; do (upload writer "$ORD" same.xlsx true code; [ "$CODE" = 200 ] || bad "$CODE the same file at once :: $BODY") & pids+=($!); done; wait "${pids[@]}"
+call A GET "/data-tables/$ORD/rows?filter=code:eq:ONCE"; truthy "d.total===1" "the same file four times at once adds one row"
+
+echo "export"
+download reader "/data-tables/$SUP/export" sup.xlsx; expect 200 "the reader exports the suppliers"
+cells sup.xlsx; truthy "d[0].join()==='id,rating,name,note'&&d[1][0]===$S1&&d[2][2]==='=Bolts'&&d[d.length-1].join()==='s'" "  every row, no text left as a formula"
+download outsider "/data-tables/$ORD/export" ord.xlsx; expect 200 "the outsider exports the orders"
+cells ord.xlsx; truthy "!JSON.stringify(d).includes('Acme')&&d[1][2]===$S1" "  with the suppliers' ids alone"
+upload writer "$ORD" ord.xlsx true id; truthy "d.committed&&d.created===0&&d.updated===0&&d.unchanged>=5" "an export imported again changes nothing"
+
+echo "linking and deleting at the same moment"
+lost=0; errors=0
+for i in 1 2 3 4 5 6 7 8; do
+  row A "$SUP" "{\"name\":\"Race $i\"}"; need 201 "a row to race for"; each=$(get d.id)
+  (row writer "$ORD" "{\"code\":\"R$i\",\"supplier\":$each}"; echo "$CODE" > "$TMP/race.link") & one=$!
+  (call A DELETE "/data-tables/$SUP/rows/$each"; echo "$CODE" > "$TMP/race.delete") & two=$!
+  wait "$one" "$two"
+  case "$(cat "$TMP/race.link") $(cat "$TMP/race.delete")" in
+    "201 409"|"422 204") ;;
+    *5[0-9][0-9]*) errors=$((errors+1)) ;;
+    *) lost=$((lost+1)) ;;
+  esac
+done
+same "$lost $errors" "0 0" "either the link or the deletion, never both"
+# each row linked to the other, both ways at once
+redefine "$SUP" "$(linked "$ROLE_reader" "$ROLE_writer" "$SUP_COLS,{\"key\":\"last\",\"type\":\"link\",\"table_id\":$ORD}")"; expect 200 "tables that link to each other"
+errors=0
+for i in 1 2 3 4 5 6; do
+  (call A PATCH "/data-tables/$SUP/rows/$S1" "{\"data\":{\"last\":$O1,\"rating\":$i}}"; echo "$CODE" > "$TMP/race.link") & one=$!
+  (call writer PATCH "/data-tables/$ORD/rows/$O1" "{\"data\":{\"supplier\":$S1,\"amount\":$i}}"; echo "$CODE" > "$TMP/race.delete") & two=$!
+  wait "$one" "$two"
+  [ "$(cat "$TMP/race.link" "$TMP/race.delete" | tr '\n' ' ')" = "200 200 " ] || errors=$((errors+1))
+  for jar in A writer; do call $jar PATCH "/data-tables/$([ $jar = A ] && echo "$SUP/rows/$S1" || echo "$ORD/rows/$O1")" "{\"data\":{\"$([ $jar = A ] && echo last || echo supplier)\":null}}"; done
+done
+same "$errors" 0 "both can be changed at the same time"
+
 # --- isolation -----------------------------------------------------------------------------
+
+echo "B on A's linked tables"
+for path in versions usage import/template export; do
+  call B GET "/data-tables/$ORD/$path"; refused 404 data_tables.not_found "B: GET $path"
+  call - GET "/data-tables/$ORD/$path"; expect 401 "not signed in: GET $path"
+done
+upload B "$ORD" good.xlsx true; refused 404 data_tables.not_found "B imports into it"
+call B POST /data-tables "{\"name\":\"Spy\",\"definition\":{\"columns\":[{\"key\":\"x\",\"type\":\"link\",\"table_id\":$SUP}]}}"
+same "$CODE $BODY" "422 $NO_TABLE" "B's link to A's table reads like one to no table"
+call B POST /data-tables '{"name":"B own","definition":{"columns":[{"key":"name","type":"text"}]}}'; need 201 "B's own table"; B_OWN=$(get d.id)
+call B POST /data-tables "{\"name\":\"B links\",\"definition\":{\"columns\":[{\"key\":\"supplier\",\"type\":\"link\",\"table_id\":$B_OWN}]}}"; need 201 "B's own link"; B_LINKS=$(get d.id)
+row B "$B_LINKS" "{\"supplier\":$S1}"; same "$CODE $BODY" "422 $NO_ROW" "B's link to A's row reads like one to no row"
+file theirs.xlsx "[[\"id\",\"name\"],[$S1,\"hacked\"]]"
+upload B "$B_OWN" theirs.xlsx true id; truthy "!d.committed&&d.errors[0].code==='data_tables.row_not_found'" "B imports over A's row by its id"
+call A GET "/data-tables/$SUP/rows/$S1"; truthy "d.data.name==='Acme $SECRET'" "  which is as it was"
+for id in "$B_LINKS" "$B_OWN"; do call B DELETE "/data-tables/$id"; expect 204 "B deletes its own"; done
 
 call A GET "/data-tables/$T"; need 200 "A reads it again"
 ETAG=$(get d.etag); ROWS_BEFORE=""
@@ -286,6 +482,8 @@ call A GET "/data-tables/$T/rows"; same "$BODY" "$ROWS_BEFORE" "A's rows are as 
 call A GET "/audit/events?entity_type=data_table&entity_id=$T&limit=100"; expect 200 "A reads the table's audit entries"
 truthy "['created','updated','row_created','row_updated','row_deleted'].every(a=>d.items.some(i=>i.action==='data_table.'+a))" "  tables and rows are logged"
 truthy "!/Bolt|Screw|Washer|2026-01-31/.test(JSON.stringify(d.items.filter(i=>i.action.startsWith('data_table.row'))))" "  rows without their values"
+call A GET "/audit/events?entity_type=data_table&entity_id=$ORD&limit=100"; expect 200 "A reads the orders' entries"
+truthy "['imported','exported'].every(a=>d.items.some(i=>i.action==='data_table.'+a&&i.data.rows>0))&&!/\"(I1|J1|ONCE)\"/.test(JSON.stringify(d))" "  files with their counts, without values"
 
 # --- the database, directly ----------------------------------------------------------------
 
@@ -325,7 +523,7 @@ def denied(got, reason):
     return got[1] is not None and reason in got[1]
 
 
-for table, column in (("data_tables", "id"), ("data_table_rows", "table_id")):
+for table, column in (("data_tables", "id"), ("data_table_rows", "table_id"), ("data_table_versions", "table_id")):
     count = f"select count(*) from public.{table} where {column} = :id"
     got = attempt(B, count, id=T_A)
     check(got == (0, None), f"{table}: B can't read A's", got)
@@ -334,7 +532,18 @@ for table, column in (("data_tables", "id"), ("data_table_rows", "table_id")):
     got = attempt(None, f"select count(*) from public.{table}")
     check(got == (0, None), f"{table}: nothing with no organisation set", got)
     got = attempt(B, f"delete from public.{table} where {column} = :id", id=T_A)
+    if table == "data_table_versions":
+        check(denied(got, "permission denied"), f"{table}: nobody deletes one", got)
+        continue
     check(got == (0, None), f"{table}: B can't delete A's", got)
+
+got = attempt(A, "update public.data_table_versions set number = 9 where table_id = :id", id=T_A)
+check(denied(got, "permission denied"), "data_table_versions: nor changes one, not even its own", got)
+version = "insert into public.data_table_versions (organisation_id, table_id, number, definition) values (:o, :t, 99, '{}')"
+got = attempt(B, version, o=A, t=T_A)
+check(denied(got, "row-level security"), "data_table_versions: B can't add one for A", got)
+got = attempt(B, version, o=B, t=T_A)
+check(denied(got, "foreign key"), "data_table_versions: nor one of its own for A's table", got)
 
 add = "insert into public.data_table_rows (organisation_id, table_id, data) values (:o, :t, '{}')"
 got = attempt(B, add, o=A, t=T_A)
@@ -352,6 +561,11 @@ if ! grep -q "^done" "$TMP/probe.log"; then bad "the probe stopped early (exit $
 
 # --- deleting ------------------------------------------------------------------------------
 
+# suppliers and orders link to each other: one has to let go first
+call A DELETE "/data-tables/$ORD"; refused 409 data_tables.table_linked "A deletes a table that is linked back"
+redefine "$SUP" "$(linked "$ROLE_reader" "$ROLE_writer" "$SUP_COLS")"; expect 200 "  takes the link out"
+call A DELETE "/data-tables/$ORD"; expect 204 "  and deletes it"
+call A DELETE "/data-tables/$SUP"; expect 204 "then the other, which nothing links to now"
 call A DELETE "/data-tables/$T"; expect 204 "A deletes its table"
 call A GET "/data-tables/$T/rows"; refused 404 data_tables.not_found "  and its rows are gone with it"
 

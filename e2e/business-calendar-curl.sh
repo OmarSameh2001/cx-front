@@ -1,13 +1,16 @@
 #!/usr/bin/env bash
 # The business calendar (T3.6.1) and working_days_between (T3.6.2) with plain
 # curl, against the real database and an API signed in as cx_app and cx_system.
-# Needs the 4b5c6d7e8f9a migration (business_calendars).
+# Needs the 4b5c6d7e8f9a (business_calendars) and 0b1c2d3e4f5a (a unit's own,
+# E4.2a) migrations.
 #
 # Two organisations. First the endpoint: the defaults, who reads and who
 # writes, several first saves at once, every rule about what a calendar may
 # hold, what the audit log keeps, and that neither organisation sees or changes
 # the other's. Then the same dates are sent to the same workflow in both, whose
-# conditions count working days: each counts on its own calendar.
+# conditions count working days: each counts on its own calendar. Last a unit
+# of A with its own calendar: who reads and writes it, and that a response's
+# deadline and working days go by its unit's, an anonymous one's never.
 #
 # BEWARE: a tick isn't limited to these two organisations. It handles the
 # pending events and due workflows of EVERY organisation in this shared
@@ -59,7 +62,7 @@ call() {
   local out status; out="$(curl "${args[@]}" "$@" "$API$path")"; status=$?
   # a GET, and a PUT of the whole calendar, may be sent again when the
   # connection was lost: neither does more the second time
-  if [ "$method" = GET ] || [ "$method $path" = "PUT /business-calendar" ]; then
+  if [ "$method" = GET ] || [[ "$method $path" == "PUT /business-calendar"* ]]; then
     if lost "$status" "${out##*$'\n'}" "$method $path"; then
       printf '  again %s %s: the connection was lost\n' "$method" "$path"
       out="$(curl "${args[@]}" "$@" "$API$path")"
@@ -177,9 +180,10 @@ for each in (engine, system_engine):
     with each.connect() as connection:
         print(connection.execute(text('select current_user')).scalar())
 with system_engine.connect() as connection:
-    print(connection.execute(text('''select to_regclass('public.business_calendars') is not null''')).scalar())" 2>"$TMP/who.log" | tr -d '\r' | tr '\n' ' ')"
+    print(connection.execute(text('''select count(*) = 1 from information_schema.columns
+        where table_schema = 'public' and table_name = 'business_calendars' and column_name = 'unit_id' ''')).scalar())" 2>"$TMP/who.log" | tr -d '\r' | tr '\n' ' ')"
 [ "$WHO" = "cx_app cx_system True " ] \
-  || stop "the API would sign in as '${WHO% }' (wanted cx_app and cx_system, with the 4b5c6d7e8f9a migration) :: $(tail -1 "$TMP/who.log" | head -c 300)"
+  || stop "the API would sign in as '${WHO% }' (wanted cx_app and cx_system, with the 0b1c2d3e4f5a migration) :: $(tail -1 "$TMP/who.log" | head -c 300)"
 
 [ -n "$CRON" ] || stop "no JOBS_CRON_SECRET in the environment or in cx-api/.env: the jobs can't be run"
 # Jobs claim a Redis key per interval, which the deployed API shares: with a
@@ -237,7 +241,8 @@ hire() { # hire NAME:ROLE_ID ("none:" has no role)
 spread 4 hire $ROLES none:
 call - GET $CAL; expect 401 "nobody signed in reads it"
 call - PUT $CAL "$DEFAULTS"; expect 401 "nobody signed in changes it"
-for method in POST PATCH DELETE; do call A $method $CAL "$DEFAULTS"; expect 405 "$method isn't there"; done
+for method in POST PATCH; do call A $method $CAL "$DEFAULTS"; expect 405 "$method isn't there"; done
+call A DELETE $CAL; expect 422 "DELETE without a unit"
 call A GET $CAL; truthy "d.is_default===true" "it is still the default"
 
 # --- the first save, several at once ----------------------------------------------------------
@@ -449,7 +454,7 @@ with system_session() as db:
     rows = db.execute(text(f"select organisation_id, count(*) from {T} where organisation_id in (:a, :b) group by 1"),
                       {"a": A, "b": B}).all()
 check(sorted(map(tuple, rows)) == sorted([(A, 1), (B, 1)]), "one row for each, after all those saves", rows)
-one = f"select count(*) from {T} where organisation_id = :o"
+one = f"select count(*) from {T} where organisation_id = :o and unit_id is null"
 for organisation, wanted, what in ((A, 1, "A reads its own row"), (B, 0, "B can't read A's"), (None, 0, "nothing with no organisation set")):
     got = attempt(organisation, one, o=A)
     check(got == (wanted, None), what, got)
@@ -660,6 +665,173 @@ call A PUT $CAL '{"timezone":"Africa/Cairo","weekend_days":[],"work_start":"09:0
 count
 counted A 2 1 1 5 3 4 8 3 0 none none none; counted B $(column 3)
 same "$(run_of A)" "finished over default over" "A's conditions"
+
+# --- a unit's own calendar (E4.2a) -----------------------------------------------------------------
+
+echo "a unit's own calendar"
+new_unit() { # new_unit WHAT NAME [PARENT] -> the id in BODY
+  call A POST /units "{\"name\":\"$2 $S\",\"organisation_id\":$A_ORG${3:+,\"parent_unit_id\":$3}}"; need 201 "A's unit $1"
+}
+# under the admin's own unit, and in a new token: only then may they add people to it
+new_unit own "Own" "$A_UNIT"; U=$(get d.id)
+new_unit child "Child" "$U"; CHILD=$(get d.id)
+B_UNIT=$(echo "$FIX" | js d.B.unit_id)
+login A "$(echo "$FIX" | js d.A.email)"; need 200 "A's admin signs in again"
+# a member of the unit, who sends, and one of the fixture's unit, who approves
+member() { # member JAR UNIT
+  local role="${ROLES%% *}"; role="${role#*:}"
+  call A POST /employees "{\"first_name\":\"$1\",\"last_name\":\"Test\",\"username\":\"bc_$1_$S\",\"email\":\"bc-$1-$S@example.com\",\"password\":\"secret123\",\"unit_id\":$2${role:+,\"role_id\":$role}}"
+  need 201 "A's employee $1"; MEMBER_ID=$(get d.id)
+  login "$1" "bc-$1-$S@example.com" secret123; need 200 "$1 signs in"
+}
+member inunit "$U"; member boss "$A_UNIT"; BOSS=$MEMBER_ID
+call A PUT $CAL "$A_CAL"; need 200 "A's own calendar again"
+ORG_WHOLE="$(whole)"
+# every day of the week, round the clock: nothing like the organisation's
+U_CAL='{"timezone":"UTC","weekend_days":[],"work_start":"00:00","work_end":"23:59","holidays":[]}'
+
+call A GET "$CAL?unit_id=$U"; expect 200 "a unit with none of its own"
+same "$(whole)" "$ORG_WHOLE" "  takes the organisation's"; truthy "d.inherited===true&&d.unit_id===$U" "  and says so"
+changes_of A "$A_ORG"; ORG_CHANGES=$(get d.length)
+first_of_unit() { call A PUT "$CAL?unit_id=$U" "$U_CAL"; expect 200 "a first save of the unit's, one of four at once"; }
+spread 4 first_of_unit 1 2 3 4
+call A GET "$CAL?unit_id=$U"; truthy "d.inherited===false&&d.timezone==='UTC'&&d.weekend_days.length===0" "the unit has its own"
+U_WHOLE="$(whole)"
+call A GET $CAL; same "$(whole)" "$ORG_WHOLE" "the organisation's is what it was"
+truthy "d.unit_id===null&&d.inherited===false" "  and is no unit's"
+changes_of A "$A_ORG"; truthy "d.length===$ORG_CHANGES" "a unit's save isn't logged as the organisation's"
+call A GET "$CAL?unit_id=$CHILD"; same "$(whole)" "$ORG_WHOLE" "the unit under it takes the organisation's, not its parent's"
+call A GET "$CAL/units"; expect 200 "A lists the units with their own"
+truthy "d.length===1&&d[0].id===$U&&d[0].name==='Own $S'" "  only that one"
+call A GET "/audit/events?entity_type=unit&entity_id=$U&limit=200"
+truthy "d.items.filter(i=>i.action==='unit.calendar_changed').length===4" "each save is logged against the unit"
+
+echo "who reads a unit's"
+call inunit GET "$CAL?unit_id=$U"; expect 200 "a member reads their unit's"; same "$(whole)" "$U_WHOLE" "  as it is"
+call inunit GET "$CAL?unit_id=999999999"; refused 404 units.not_found "a unit there isn't"
+NONE="$BODY"
+for other in "$CHILD" "$A_UNIT" "$B_UNIT"; do
+  call inunit GET "$CAL?unit_id=$other"; refused 404 units.not_found "a member, another unit ($other)"; same "$BODY" "$NONE" "  reads like one there isn't"
+done
+call inunit PUT "$CAL?unit_id=$U" "$U_CAL"; refused 403 calendars.admin_only "a member can't change their unit's"
+call inunit DELETE "$CAL?unit_id=$U"; refused 403 calendars.admin_only "nor remove it"
+call inunit GET "$CAL/units"; refused 403 calendars.admin_only "nor list them"
+call - GET "$CAL?unit_id=$U"; expect 401 "nobody signed in reads it"
+call - DELETE "$CAL?unit_id=$U"; expect 401 "nor removes it"
+call - GET "$CAL/units"; expect 401 "nor lists them"
+call B GET "$CAL?unit_id=$U"; refused 404 units.not_found "B's admin reads A's unit"; same "$BODY" "$NONE" "  like one there isn't"
+call B PUT "$CAL?unit_id=$U" "$B_CAL}"; refused 404 units.not_found "B's admin writes it"
+call B DELETE "$CAL?unit_id=$U"; refused 404 units.not_found "B's admin removes it"
+call A GET "$CAL?unit_id=$B_UNIT"; refused 404 units.not_found "A's admin reads B's unit"
+call B GET "$CAL/units"; truthy "d.length===0" "B's list has nothing of A's"
+call A GET "$CAL?unit_id=$U"; same "$(whole)" "$U_WHOLE" "A's unit kept its own through all that"
+call A DELETE "$CAL"; expect 422 "the organisation's can't be removed"
+
+echo "the database itself: a unit's row (rolled back)"
+api_py - "$A_ORG" "$B_ORG" "$U" > "$TMP/probe2.log" 2>&1 <<'PYEOF'
+import sys
+from sqlalchemy import text
+from common.db_scope import enter_organisation
+from db import SessionLocal
+
+A, B, U = map(int, sys.argv[1:4])
+for organisation, wanted, what in ((B, 0, "B can't delete A's unit's row"), (None, 0, "nor can no organisation"),
+                                   (A, 1, "A can, as the API does")):
+    with SessionLocal() as db:
+        if organisation is not None:
+            enter_organisation(db, organisation)
+        got = db.execute(text("delete from public.business_calendars where unit_id = :u"), {"u": U}).rowcount
+        db.rollback()
+    print(f"  ok    {what}" if got == wanted else f"  FAIL  {what} :: {got}")
+print("done")
+PYEOF
+code=$?
+grep -E "^  (ok|FAIL)" "$TMP/probe2.log"
+grep -oE "^  (ok|FAIL)" "$TMP/probe2.log" | tr -d ' ' > "$TMP/tally.probe2"
+grep -q "^done" "$TMP/probe2.log" || bad "the probe stopped early (exit $code) :: $(tail -3 "$TMP/probe2.log" | head -c 600)"
+
+# --- a unit's calendar, in a workflow ---------------------------------------------------------------
+
+echo "deadlines and working days by unit"
+# 3 to 9 January 2027, Sunday to Saturday: 5 working days for the organisation
+# (7 January, a holiday of its own, leaves 4), 7 for the unit. Above 5 days the
+# run asks at "long", else at "short": 48 business hours either way.
+unit_doc() { # unit_doc FORM
+  node -e '
+const [form, boss] = process.argv.slice(1);
+const ask = (id) => ({ id, type: "approval", name: "Ask " + id, config: { approvers: [{ kind: "employee", employee_id: +boss }],
+  channels: ["in_app"], deadline: { amount: 48, unit: "hours", clock: "business", remind_at_percent: null } } });
+const nodes = [
+  { id: "t", type: "trigger", config: { form_id: +form, events: ["submission.submitted"] } },
+  { id: "c", type: "condition", config: { branches: [{ id: "long", label: "Over 5", when: { ">": [{ working_days_between: [{ var: "q.from" }, { var: "q.to" }] }, 5] } }] } },
+  ask("long"), ask("short"), { id: "e", type: "end", config: { outcome: "completed" } },
+];
+const links = [["t", "next", "c"], ["c", "long", "long"], ["c", "default", "short"]];
+for (const id of ["long", "short"]) links.push([id, "approved", "e"], [id, "rejected", "e"]);
+console.log(JSON.stringify({ schema: "workflow/1.0", nodes, edges: links.map(([source, port, target], i) => ({ id: "e" + i, source, port, target })) }));
+' "$1" "$BOSS"
+}
+SPAN_FIELDS='[{"key":"from","question":"from","type":"date","order":0,"required":true},{"key":"to","question":"to","type":"date","order":1,"required":true}]'
+declare -A SPAN
+for kind in named anonymous; do
+  extra=""; [ $kind = anonymous ] && extra=',"settings":{"anonymous":true}'
+  call A POST /forms "{\"name\":\"Span $kind $S\",\"type\":\"questionnaire\",\"submitter_type\":[\"employee\"],\"fields\":$SPAN_FIELDS$extra}"
+  need 201 "A's $kind form"; SPAN[$kind]=$(get d.id); echo "$BODY" > "$TMP/span.$kind"
+  call A POST /workflows "{\"name\":\"Span $kind $S\",\"document\":$(unit_doc "${SPAN[$kind]}")}"; need 201 "A's $kind workflow"
+  call A POST "/workflows/$(get d.id)/publish" "" -H "If-Match: $(get d.draft_etag)"; expect 200 "A publishes it ($kind)"
+done
+# asked JAR KIND: sends a response and waits for its task -> "node calendar",
+# the calendar being the one whose 48 business hours give the task's deadline
+asked() {
+  local jar="$1" kind="$2" answers sub got try
+  answers="$(js "JSON.stringify({answers:{[d.fields.find(f=>f.key==='from').id]:'2027-01-03',[d.fields.find(f=>f.key==='to').id]:'2027-01-09'}})" < "$TMP/span.$kind")"
+  call "$jar" POST /submissions/start "{\"form_id\":${SPAN[$kind]}}"; need 201 "$jar starts a response"
+  sub=$(get d.id)
+  call "$jar" POST "/submissions/$sub/submit" "$answers"; need 200 "$jar sends it"
+  for try in 1 2 3 4 5 6 7 8; do
+    tick
+    got="$(api_py - "$sub" "$A_CAL" "$U_CAL" <<'PYEOF' 2>>"$TMP/state.log" | tr -d '\r' | tail -1
+import json
+import sys
+from datetime import date, time
+from sqlalchemy import text
+from common.services import business_time as bt
+from db import system_session
+
+with system_session() as db:
+    row = db.execute(text(
+        "SELECT t.node_id, t.opened_at, t.due_at FROM workflow_tasks t JOIN workflow_instances i ON i.id = t.instance_id "
+        "WHERE i.submission_id = :s"), {"s": int(sys.argv[1])}).first()
+if row is None:
+    raise SystemExit
+found = []
+for name, written in (("organisation", sys.argv[2]), ("unit", sys.argv[3])):
+    c = json.loads(written)
+    calendar = bt.Calendar(
+        c["timezone"], frozenset(c["weekend_days"]), time.fromisoformat(c["work_start"]),
+        time.fromisoformat(c["work_end"]), frozenset(date.fromisoformat(h["date"]) for h in c["holidays"]))
+    if bt.add_business_time(calendar, row.opened_at, 48, "hours") == row.due_at:
+        found.append(name)
+print(row.node_id, "+".join(found) or f"neither({row.due_at})")
+PYEOF
+)"
+    [ -n "$got" ] && break
+    sleep 2
+  done
+  ASKED="$got"
+}
+asked inunit named; same "$ASKED" "long unit" "a response of the unit: its working days and its deadline"
+asked A named; same "$ASKED" "short organisation" "one of a unit without its own: the organisation's"
+asked inunit anonymous; same "$ASKED" "short organisation" "an anonymous one: never the sender's unit's"
+
+echo "back to the organisation's"
+call A DELETE "$CAL?unit_id=$U"; expect 200 "A returns the unit to the organisation's"
+same "$(whole)" "$ORG_WHOLE" "  answered with it"; truthy "d.inherited===true&&d.unit_id===$U" "  inherited"
+call A DELETE "$CAL?unit_id=$U"; expect 200 "once more"
+call A GET "/audit/events?entity_type=unit&entity_id=$U&limit=200"
+truthy "d.items.filter(i=>i.action==='unit.calendar_removed').length===1" "removed once in the log"
+call A GET "$CAL/units"; truthy "d.length===0" "no unit has its own now"
+asked inunit named; same "$ASKED" "short organisation" "the unit's responses count with the organisation's again"
 
 # --- rules that can't be published ----------------------------------------------------------------
 

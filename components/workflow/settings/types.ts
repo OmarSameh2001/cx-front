@@ -1,5 +1,6 @@
 import type { WorkflowDocument, WorkflowNode } from "@/dto/workflow/document";
 import type { WorkflowFormFields, WorkflowIssue, WorkflowReferences } from "@/dto/workflow/workflow";
+import type { Tables } from "./row-values";
 import type { StepForms } from "./sources";
 
 // Between the canvas (components/workflow/canvas) and the settings panel of
@@ -23,5 +24,9 @@ export interface NodeSettingsProps {
   formFields: WorkflowFormFields | null;
   /** What the forms of the form steps ask, by form id. */
   stepForms: StepForms;
+  /** The data tables of the table steps and of their links; one still being read is missing. */
+  tables: Tables;
+  /** The workflow being edited, which can't start itself. */
+  workflowId: number;
   readOnly: boolean;
 }

@@ -83,6 +83,19 @@ export interface WorkflowReferences {
   units: Record<string, string>;
   employees: Record<string, string>;
   workflows: Record<string, string>;
+  // only those the caller may read
+  tables: Record<string, string>;
+}
+
+/** What another workflow can give this one when it starts it. */
+export interface WorkflowInputs {
+  workflow_id: number;
+  version: number;
+  // null: for the responses of any form
+  form_id: number | null;
+  // it has events of its own, so no other workflow can start it
+  starts_by_itself: boolean;
+  inputs: string[];
 }
 
 // The questions and hidden fields of a form's published version: what a

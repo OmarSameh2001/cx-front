@@ -5,6 +5,7 @@ import type { RuleScope } from "@/components/form/logic/condition-editor";
 import type { FormField } from "@/dto/form/form-field";
 import type { WorkflowDocument, WorkflowNode } from "@/dto/workflow/document";
 import type { WorkflowReferences } from "@/dto/workflow/workflow";
+import type { Tables } from "./row-values";
 import type { StepForms } from "./sources";
 
 // What every part of the panel needs of the node it is for.
@@ -24,6 +25,8 @@ interface SettingsValue {
   hiddenFields: { key: string; label?: string | null }[];
   /** What the forms of the form steps ask, by form id. */
   stepForms: StepForms;
+  /** The data tables of the table steps, and those their links name, by id. */
+  tables: Tables;
   formState: "known" | "none" | "unknown";
   ruleScope: RuleScope;
 }

@@ -62,6 +62,12 @@ export function useSourceLabels() {
           ? t("source.field", { name: s.name })
           : s.of === "decision"
             ? t("source.decision", { step: names[s.name] })
+            : s.of === "row"
+              ? s.question === undefined
+                ? t("source.rowItself", { step: names[s.name] })
+                : s.row === undefined
+                  ? t("source.row", { step: names[s.name], column: s.question })
+                  : t("source.rowLinked", { step: names[s.name], link: s.row, column: s.question })
             : s.of === "answer"
               ? t(s.row === undefined ? "source.answer" : "source.answerRow", {
                   step: names[s.name], question: s.question?.trim() || tLogic("untitled"), row: s.row ?? "",

@@ -21,10 +21,10 @@ type Time = "none" | "duration" | "until";
 export function WaitSettings({ config, set }: { config: WaitConfig; set: (patch: Partial<WaitConfig>) => void }) {
   const t = useTranslations("workflowSettings.wait");
   const tUnit = useTranslations("workflowSettings.deadline.units");
-  const { document, node, questions, stepForms } = useSettings();
+  const { document, node, questions, stepForms, tables } = useSettings();
   const questionLabel = useQuestionLabel();
   const labelled = useSourceLabels();
-  const dates = datesFor(document, node, questions, stepForms).map(({ path, question, source }) => ({
+  const dates = datesFor(document, node, questions, stepForms, tables).map(({ path, question, source }) => ({
     path, label: question ? questionLabel(question) : labelled([source!], document.nodes)[0].label,
   }));
 

@@ -8,7 +8,8 @@ import { CustomRule } from "./mapped-fields";
 import { compileText, parseText, type MessageText } from "./message-text";
 import { FormNote } from "./rule-editor";
 import { useSettings } from "./settings-context";
-import { useQuestionLabel, useStepNames } from "./texts";
+import { rowSources } from "./row-values";
+import { useQuestionLabel, useSourceLabels, useStepNames } from "./texts";
 
 /** A notification's title or body: a text, or one value put in as it is. */
 export function MessageTextEditor({
@@ -74,7 +75,8 @@ export function MessageTextEditor({
 function useValues(): { path: string; label: string }[] {
   const t = useTranslations("workflowSettings.source");
   const tLogic = useTranslations("builder.logic");
-  const { document, node, questions, hiddenFields } = useSettings();
+  const { document, node, questions, hiddenFields, tables } = useSettings();
+  const labelled = useSourceLabels();
   const stepNames = useStepNames()(document.nodes);
   const questionLabel = useQuestionLabel();
   const before = stepsBefore(document, node.id);
@@ -85,6 +87,8 @@ function useValues(): { path: string; label: string }[] {
     ...document.nodes
       .filter((n) => before.has(n.id) && (n.type === "approval" || n.type === "task"))
       .map((n) => ({ path: `decisions.${n.id}.comment`, label: t("comment", { step: stepNames[n.id] }) })),
+    // a row's id and its links are numbers that say nothing
+    ...labelled(rowSources(document, node, tables, { links: false }), document.nodes),
     { path: "submission.score", label: t("score") },
     { path: "unit.name", label: t("unitName") },
   ];

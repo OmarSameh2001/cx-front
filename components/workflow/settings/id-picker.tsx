@@ -13,9 +13,10 @@ const lookups = new LookupService();
 // as many as are listed at once; the search finds the rest
 const LIMIT = 50;
 
-type Kind = "forms" | "roles" | "units";
+type Kind = "forms" | "roles" | "units" | "workflows" | "tables";
 
-const search: Record<Kind, (text?: string) => Promise<LookupResult[]>> = {
+// workflows and tables are searched by what asks for them: which may be picked depends on the step
+const search: Record<"forms" | "roles" | "units", (text?: string) => Promise<LookupResult[]>> = {
   forms: (text) => lookups.forms(text, LIMIT),
   roles: (text) => lookups.roles(text, LIMIT),
   units: (text) => lookups.units(text, LIMIT),
@@ -36,6 +37,8 @@ interface PickerProps {
   "aria-describedby"?: string;
 }
 
+type Find = (text?: string) => Promise<LookupResult[]>;
+
 /** LookupPicker in the settings panel. The one stored shows by the name the
  * workflow came with, whether or not it is among them. */
 export function IdPicker({ onPick, disabled, ...props }: PickerProps) {
@@ -53,10 +56,11 @@ export function IdPicker({ onPick, disabled, ...props }: PickerProps) {
   );
 }
 
-/** Picks a form, a role or a unit from those the person may see. `name`: of the one picked. */
+/** Picks a form, a role or a unit from those the person may see, or what
+ * `find` lists (the same function each time). `name`: of the one picked. */
 export function LookupPicker({
-  kind, value, name: picked, placeholder, clearable, onPick, onClear, id, disabled: off = false, label, ...aria
-}: PickerProps & { name: string | null }) {
+  kind, value, name: picked, placeholder, clearable, onPick, onClear, id, disabled: off = false, label, find, ...aria
+}: PickerProps & { name: string | null; find?: Find }) {
   const t = useTranslations("workflowSettings.picker");
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
@@ -75,7 +79,7 @@ export function LookupPicker({
     const timer = setTimeout(async () => {
       setState("loading");
       try {
-        const found = await search[kind](text.trim() || undefined);
+        const found = await (find ?? search[kind as keyof typeof search])(text.trim() || undefined);
         if (cancelled) return;
         setResults(found);
         setState("ready");
@@ -87,7 +91,7 @@ export function LookupPicker({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [open, text, kind]);
+  }, [open, text, kind, find]);
 
   const name = value === null ? placeholder : (picked ?? "");
   const note = "px-3 py-2 text-muted-foreground";

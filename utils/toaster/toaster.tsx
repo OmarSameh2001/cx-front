@@ -137,6 +137,8 @@ interface ConfirmToastOptions {
   onCancel?: () => void;
   confirmText?: string;
   cancelText?: string;
+  // for a question asked in answer to another's, whose toast is still leaving
+  id?: string;
 }
 
 const CONFIRM_TOAST_ID = "confirm";
@@ -148,6 +150,7 @@ export const showConfirmToast = ({
   onCancel,
   confirmText,
   cancelText,
+  id = CONFIRM_TOAST_ID,
 }: ConfirmToastOptions): string => {
   const toastId = toast.custom(
     (t) => (
@@ -186,7 +189,7 @@ export const showConfirmToast = ({
       </div>
     ),
     // one question at a time: asking again replaces it
-    { duration: 100000, id: CONFIRM_TOAST_ID }
+    { duration: 100000, id }
   );
   return toastId;
 };

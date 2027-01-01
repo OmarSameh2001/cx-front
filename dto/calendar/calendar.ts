@@ -21,6 +21,16 @@ export interface BusinessCalendar {
 export interface BusinessCalendarRead extends BusinessCalendar {
   // nothing saved yet
   is_default: boolean;
+  // whose was asked for; null: the organisation's
+  unit_id: number | null;
+  // the unit has none of its own: this is the organisation's
+  inherited: boolean;
+}
+
+// a unit that has its own calendar
+export interface CalendarUnit {
+  id: number;
+  name: string;
 }
 
 export const MAX_HOLIDAYS = 500;

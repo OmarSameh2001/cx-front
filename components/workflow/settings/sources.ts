@@ -6,16 +6,18 @@ import { optionsOf, valueKind, type ValueKind } from "@/utils/form/conditions";
 import { equal } from "@/utils/rules/engine";
 import { parseMapping } from "./field-mapping";
 import { stepsBefore, triggerOf } from "./graph";
+import { rowSources, type Tables } from "./row-values";
 
 // What the rules of one step may read besides the form's answers and hidden
 // values. Without texts: the panel puts them in the page's language.
 
 export interface SourceInfo {
   path: string;
-  of: "field" | "decision" | "answer" | "fixed";
+  of: "field" | "decision" | "answer" | "row" | "fixed";
   /** a field's name, a step's id, or the path itself */
   name: string;
-  /** of "answer": what was asked, and which row of it */
+  /** of "answer": what was asked, and which row of it. Of "row": the column
+   * (none: the row itself), and the link column it is read through */
   question?: string;
   row?: string;
   kind: ValueKind;
@@ -126,10 +128,10 @@ function answersOf(node: WorkflowNode, forms: StepForms, asked = questionsOf): S
 }
 
 /** What the rules of `node` may read: the trigger's fields first, then the
- * decisions of the steps before it and the forms filled in there, then what
- * every response has. */
+ * decisions of the steps before it, the forms filled in there and the rows of
+ * its table steps, then what every response has. */
 export function sourcesFor(
-  document: WorkflowDocument, node: WorkflowNode, questions: FormField[], forms: StepForms,
+  document: WorkflowDocument, node: WorkflowNode, questions: FormField[], forms: StepForms, tables: Tables,
 ): SourceInfo[] {
   // nothing is worked out or decided when the trigger looks at a response
   if (node.type === "trigger") return FIXED;
@@ -143,12 +145,12 @@ export function sourcesFor(
     return [{ path: `decisions.${n.id}.outcome`, of: "decision", name: n.id, kind: "choice", values }];
   });
   const answers = document.nodes.flatMap((n) => (before.has(n.id) ? answersOf(n, forms) : []));
-  return [...fields, ...decisions, ...answers, ...FIXED];
+  return [...fields, ...decisions, ...answers, ...rowSources(document, node, tables), ...FIXED];
 }
 
-/** The dates a step may wait for: answers and mapped fields that hold a whole one. */
+/** The dates a step may wait for: answers, mapped fields and row columns that hold a whole one. */
 export function datesFor(
-  document: WorkflowDocument, node: WorkflowNode, questions: FormField[], forms: StepForms,
+  document: WorkflowDocument, node: WorkflowNode, questions: FormField[], forms: StepForms, tables: Tables,
 ): { path: string; question?: FormField; source?: SourceInfo }[] {
   const whole = dateQuestions(questions);
   const before = stepsBefore(document, node.id);
@@ -163,5 +165,6 @@ export function datesFor(
     ...document.nodes
       .flatMap((n) => (before.has(n.id) ? answersOf(n, forms, (form) => dateQuestions(questionsOf(form))) : []))
       .map((source) => ({ path: source.path, source })),
+    ...rowSources(document, node, tables).filter((s) => s.kind === "date").map((source) => ({ path: source.path, source })),
   ];
 }

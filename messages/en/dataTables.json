@@ -1,0 +1,180 @@
+{
+  "list": {
+    "title": "Data tables",
+    "new": "New table",
+    "search": "Search tables",
+    "empty": "There are no tables for you yet.",
+    "emptyFiltered": "No tables match your search.",
+    "loadFailed": "Couldn't load the tables.",
+    "canWrite": "Can edit",
+    "readOnly": "Read only",
+    "updated": "Updated {date}"
+  },
+  "view": {
+    "back": "All data tables",
+    "notFound": "There is no such table, or you can't see it.",
+    "loadFailed": "Couldn't load the table.",
+    "readOnly": "You can see this table's rows but not change them.",
+    "import": "Import",
+    "export": "Export",
+    "exporting": "Exporting…",
+    "exportFailed": "Couldn't export the table",
+    "delete": "Delete table"
+  },
+  "tabs": {
+    "rows": "Rows",
+    "design": "Design",
+    "history": "History"
+  },
+  "types": {
+    "text": "Text",
+    "number": "Number",
+    "boolean": "Yes or no",
+    "date": "Date",
+    "datetime": "Date and time",
+    "link": "Link to a table"
+  },
+  "columns": {
+    "heading": "Columns",
+    "keyHint": "A column's key is used by workflows and spreadsheets: Latin letters, digits and _, starting with a letter.",
+    "group": "Column {number}",
+    "key": "Key",
+    "label": "Label",
+    "type": "Type",
+    "target": "Table it links to",
+    "chooseTarget": "Choose a table",
+    "self": "{name} (this table)",
+    "unknownTarget": "Table #{id}",
+    "required": "Required",
+    "add": "Add a column",
+    "remove": "Remove column {number}"
+  },
+  "access": {
+    "heading": "Who can use the rows",
+    "hint": "A role that can change rows can also read them. People who manage tables can always do both.",
+    "read": "Roles that can read",
+    "write": "Roles that can change",
+    "unknown": "A role that isn't listed (#{id})"
+  },
+  "problems": {
+    "nameRequired": "Give the table a name.",
+    "columnsRequired": "A table needs at least one column.",
+    "keyInvalid": "Every column needs a key of Latin letters, digits and _, starting with a letter.",
+    "keyReserved": "A column can't have the key id.",
+    "keyRepeated": "Two columns have the same key.",
+    "targetRequired": "Choose the table each link goes to."
+  },
+  "create": {
+    "title": "New data table",
+    "submit": "Create table",
+    "creating": "Creating…",
+    "failed": "Couldn't create the table"
+  },
+  "design": {
+    "name": "Name",
+    "description": "Description",
+    "listsFailed": "Couldn't load the tables and roles.",
+    "saved": "Table saved",
+    "saveFailed": "Couldn't save the table",
+    "undo": "Undo changes",
+    "unsaved": "Changes not saved",
+    "conflictTitle": "Someone else changed this table",
+    "conflictBody": "Your changes are still here. Put them on top of theirs and check them before saving, or take theirs and drop yours.",
+    "merge": "Keep my changes on theirs",
+    "takeTheirs": "Take theirs"
+  },
+  "usage": {
+    "title": "Workflows use this",
+    "named": "These workflows use what you are about to change or delete: {list}. They may stop working. Go on?",
+    "line": "{name} ({columns})",
+    "counted": "{count, plural, one {# workflow uses} other {# workflows use}} what you are about to change or delete, and may stop working. Go on?",
+    "confirm": "Go on",
+    "failed": "Couldn't check which workflows use the table"
+  },
+  "delete": {
+    "title": "Delete this table?",
+    "body": "{name} and all its rows will be deleted.",
+    "done": "Table deleted",
+    "failed": "Couldn't delete the table"
+  },
+  "rows": {
+    "add": "Add row",
+    "addTitle": "Add a row",
+    "editTitle": "Edit row {id}",
+    "editRow": "Edit row {id}",
+    "deleteRow": "Delete row {id}",
+    "added": "Row added",
+    "saved": "Row saved",
+    "saveFailed": "Couldn't save the row",
+    "deleteTitle": "Delete this row?",
+    "deleteBody": "Row {id} will be deleted.",
+    "deleted": "Row deleted",
+    "deleteFailed": "Couldn't delete the row",
+    "loadFailed": "Couldn't load the rows.",
+    "none": "This table has no rows yet.",
+    "noneFiltered": "No rows match the filters.",
+    "total": "{count, plural, one {# row} other {# rows}}",
+    "id": "ID",
+    "sortBy": "Sort by {column}",
+    "idOnly": "Only the ID is shown",
+    "invalid": "{column} isn't valid.",
+    "required": "{column} is required."
+  },
+  "cell": {
+    "unset": "Not set",
+    "yes": "Yes",
+    "no": "No"
+  },
+  "link": {
+    "choose": "Choose a row",
+    "named": "{name} (#{id})",
+    "clear": "Empty {column}",
+    "search": "Search by text or ID",
+    "loading": "Loading…",
+    "failed": "Couldn't load the rows",
+    "none": "No rows found",
+    "hidden": "You can't see the table this links to, so no row can be chosen."
+  },
+  "filters": {
+    "title": "Filter rows",
+    "column": "Filter column",
+    "op": "Condition",
+    "value": "Filter value",
+    "add": "Add filter",
+    "applied": "Filters",
+    "clear": "Clear all",
+    "remove": "Remove filter: {filter}",
+    "valueNeeded": "Enter a value to filter by.",
+    "isEmpty": "is empty",
+    "isNotEmpty": "isn't empty",
+    "ops": {
+      "eq": "is",
+      "ne": "is not",
+      "contains": "contains",
+      "lt": "is less than or before",
+      "lte": "is at most",
+      "gt": "is more than or after",
+      "gte": "is at least",
+      "empty": "is empty?"
+    }
+  },
+  "history": {
+    "version": "Version {number}",
+    "by": "By employee #{id}",
+    "byName": "By {name}",
+    "byYou": "By you",
+    "byUnknown": "Made before history was kept",
+    "added": "Columns added: {keys}",
+    "removed": "Columns removed: {keys}",
+    "changed": "Columns changed: {keys}",
+    "accessChanged": "Who can use the rows changed",
+    "columns": "{count, plural, one {# column} other {# columns}}",
+    "required": "Required",
+    "loadFailed": "Couldn't load the history."
+  },
+  "import": {
+    "title": "Import rows",
+    "intro": "Fill in the template and upload it. Choose a column to change the rows that match it; other lines are added. Nothing is saved until the whole file is right.",
+    "keyId": "Row ID"
+  }
+}

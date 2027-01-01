@@ -423,8 +423,8 @@ truthy "(x=>$MISSING)(d.detail)" "  for the same reasons"
 call B GET "/workflows/affected-by-form/$FORM"; refused 404 forms.not_found "B asks what A's form breaks"; THEIRS="$BODY"
 call B GET /workflows/affected-by-form/999999999; same "$THEIRS" "$BODY" "  as for a form nobody has"
 
-echo "steps nothing runs yet"
-# everything in it is A's own and filled in: only that it can't run is wrong
+echo "another workflow as a step"
+# everything in it is A's own and filled in: only that the other one starts by itself is wrong
 LATER_STEPS="$(node -e '
 const [form, employee, workflow] = process.argv.slice(1).map(Number);
 const node = (id, type, config) => ({ id, type, name: id, config });
@@ -435,11 +435,11 @@ console.log(JSON.stringify({ schema: "workflow/1.0", nodes, edges }));
 ' "$FORM" "$EMP" "$WF")"
 call A POST /workflows "{\"name\":\"Later $SECRET\",\"document\":$LATER_STEPS}"; expect 201 "A saves a draft with a form, a wait and another workflow as steps"
 LATER_WF=$(get d.id); LATER_ETAG=$(get d.draft_etag)
-THREE="x.length===3&&['fill','pause','other'].every(n=>x.some(i=>i.code==='workflow_checks.step_not_supported'&&i.node_id===n&&i.message))"
-call A POST "/workflows/$LATER_WF/check"; truthy "(x=>$THREE)(d.issues)" "  the check says of each that it can't run yet, and nothing else"
+ONE="x.length===1&&x[0].code==='workflow_checks.workflow_has_events'&&x[0].node_id==='other'&&!!x[0].message"
+call A POST "/workflows/$LATER_WF/check"; truthy "(x=>$ONE)(d.issues)" "  the check says that one starts by itself, and nothing else"
 call A POST "/workflows/$LATER_WF/publish" "" -H "If-Match: $LATER_ETAG"; refused 422 workflows.not_publishable "A publishes it"
-truthy "(x=>$THREE)(d.detail)" "  for the same reasons"
-call A POST "/workflows/$LATER_WF/publish" "" -H "If-Match: $LATER_ETAG" -H 'Accept-Language: ar'; truthy "(x=>$THREE)(d.detail)&&d.detail.every(i=>$ARABIC.test(i.message))" "  in Arabic too"
+truthy "(x=>$ONE)(d.detail)" "  for the same reason"
+call A POST "/workflows/$LATER_WF/publish" "" -H "If-Match: $LATER_ETAG" -H 'Accept-Language: ar'; truthy "(x=>$ONE)(d.detail)&&d.detail.every(i=>$ARABIC.test(i.message))" "  in Arabic too"
 call A GET "/workflows/$LATER_WF"; truthy "d.status==='draft'&&d.version===null" "  and it stays a draft"
 
 call A GET "/workflows/$WF"; expect 200 "A afterwards"

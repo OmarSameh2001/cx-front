@@ -129,7 +129,14 @@
       "rejected": "ينتهي بالرفض"
     },
     "waitGraded": "حتى يُقيَّم الرد",
-    "waitReviewed": "حتى يُراجَع الرد"
+    "waitReviewed": "حتى يُراجَع الرد",
+    "noTable": "لم يُختر جدول",
+    "table": {
+      "insert_row": "تضيف صفًا إلى {table}",
+      "update_row": "تغيّر صفًا في {table}",
+      "upsert_row": "تغيّر أو تضيف صفًا في {table}",
+      "find_row": "تبحث عن صف في {table}"
+    }
   },
   "issues": {
     "title": "ما يجب إصلاحه قبل النشر",

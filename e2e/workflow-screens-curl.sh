@@ -734,7 +734,7 @@ STOLEN="$(doc "[['t','trigger','',{form_id:$A_FORM,filter:{'==':[{var:'requester
 call B POST /workflows "{\"name\":\"B borrows\",\"document\":$STOLEN}"; expect 201 "B saves a draft with A's ids in its steps, rules and escalations"
 MINE=$(get d.id); MINE_ETAG=$(get d.draft_etag); without "$A_NAMES|zubaydah|thistlewick" "  told nothing of A's"
 call B GET "/workflows/$MINE/references"; expect 200 "B asks for the names of what it refers to"
-truthy "['forms','roles','units','employees','workflows'].every(k=>JSON.stringify(d[k])==='{}')&&Object.keys(d).length===5" "  and gets five empty lists"
+truthy "['forms','roles','units','employees','workflows','tables'].every(k=>JSON.stringify(d[k])==='{}')&&Object.keys(d).length===6" "  and gets six empty lists"
 call B POST "/workflows/$MINE/check"; expect 200 "B checks it"
 THERE="[['form','t','config.form_id',$A_FORM],['unit','t','config.filter',$A_UNIT],['role','c','config.branches.0.when',$HR],
   ['role','ask','config.approvers.0.role_id',$HR],['unit','ask','config.approvers.0.unit_id',$A_UNIT],['employee','ask','config.approvers.1.employee_id',$BOSS],

@@ -1,5 +1,5 @@
 "use client"
-import { Activity, Building, ChartColumn, ClipboardList, Form, History, Inbox, LayoutDashboard, Loader2, LogOut, UserCog, UserLock, UserRound, UserRoundCheck, UserStar, Workflow } from "lucide-react";
+import { Activity, Building, ChartColumn, ClipboardList, Database, Form, History, Inbox, LayoutDashboard, Loader2, LogOut, UserCog, UserLock, UserRound, UserRoundCheck, UserStar, Workflow } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { Messages } from "@/i18n/messages";
 import { AuthService } from "@/services/auth/auth";
@@ -17,7 +17,8 @@ type icon = React.ReactNode;
 type Label = keyof Messages["navigation"];
 type NavItem =
     // platformOnly: for platform admins, who have no permission of that name
-    | { label: Label; href: string; children?: never; icon?: icon; permission: string; platformOnly?: boolean }
+    // anyOf: whole permission names, where holding some other action isn't enough
+    | { label: Label; href: string; children?: never; icon?: icon; permission: string; platformOnly?: boolean; anyOf?: string[] }
     | { label: Label; href?: never; permission?: string; children: { label: Label; href: string; icon?: icon }[]; icon?: icon };
 
 const navItems: NavItem[] = [
@@ -57,6 +58,13 @@ const navItems: NavItem[] = [
         icon: <Workflow />,
         href: "/workflow",
         permission: "workflows",
+    },
+    {
+        label: "dataTables",
+        icon: <Database />,
+        href: "/data",
+        permission: "",
+        anyOf: ["data_tables:read", "data_tables:update"],
     },
     { label: "organisation", permission: "organisations", href: "/organisation", icon: <Building /> },
     { label: "customers", permission: "customers", href: "/customers", icon: <UserStar /> },
@@ -132,7 +140,7 @@ export default function SideBar() {
 
                 {!loading && user?.id && (<ul className="mt-6 space-y-1">
                     {/* "#" items are modules not built yet (T0.3.2): hidden until their milestone ships */}
-                    {navItems.filter(item => item.href !== '#' && (!("platformOnly" in item && item.platformOnly) || user.is_platform_admin) && (!item.permission || hasPermission(item.permission))).map((item) =>
+                    {navItems.filter(item => item.href !== '#' && (!("platformOnly" in item && item.platformOnly) || user.is_platform_admin) && (!item.permission || hasPermission(item.permission)) && (!("anyOf" in item && item.anyOf) || isAdmin || item.anyOf.some((name) => name in permissions))).map((item) =>
                         item.children ? (
                             <li key={item.label}>
                                 <details className="group [&_summary::-webkit-details-marker]:hidden">
