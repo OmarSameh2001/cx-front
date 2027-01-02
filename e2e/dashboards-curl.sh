@@ -200,7 +200,7 @@ QI() { printf '{"source":{"type":"form","form_id":%s},"measures":%s,"dimensions"
 Q() { printf '{"query":%s%s}' "$(QI "$1" "$2" "${3:-[]}" "${4:-}")" "${5:+,\"filters\":$5}"; }   # Q FORM MEASURES [DIMS] [EXTRA QUERY FIELDS] [GLOBAL FILTERS]
 chart() { printf '{"schema":"chart/1.0","type":"%s","title":"%s","query":%s}' "$1" "$2" "$(QI "$3" "$4" "${5:-[]}" "${6:-}")"; }   # chart TYPE TITLE FORM MEASURES [DIMS] [EXTRA]
 widget() { printf '{"id":"%s","x":%s,"y":%s,"w":%s,"h":%s,"chart":%s}' "$1" "$2" "$3" "$4" "$5" "$6"; }
-dash() { printf '{"name":"%s","definition":{"schema":"dashboard/1.0","widgets":[%s],"filters":[%s]}}' "$1" "$2" "${3:-}"; }
+dash() { printf '{"name":"%s","visibility":"data","definition":{"schema":"dashboard/1.0","widgets":[%s],"filters":[%s]}}' "$1" "$2" "${3:-}"; }
 dq() { call "$1" POST /dashboards/query "$2"; }   # dq JAR REQUEST
 # the rows as they are, in order / in any order
 rows_are() { same "$(printf '%s' "$BODY" | js 'JSON.stringify(d.rows)' 2>/dev/null)" "$(printf '%s' "$1" | js 'JSON.stringify(d)')" "$2"; }

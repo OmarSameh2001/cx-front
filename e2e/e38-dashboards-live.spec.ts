@@ -112,7 +112,7 @@ const widgetOf = (id: string, [x, y, w, h]: number[], type: string, title: strin
 });
 async function makeDashboard(name: string, widgets: object[], filters: object[] = [], who: Person = world.admin): Promise<any> {
   const row = await ok(await who.api.post("/dashboards", {
-    data: { name, definition: { schema: "dashboard/1.0", widgets, filters } },
+    data: { name, visibility: "data", definition: { schema: "dashboard/1.0", widgets, filters } },
   }), 201);
   dashboardsMade.push(row.id);
   return row;
@@ -219,16 +219,18 @@ test.afterAll(async () => {
 const selectOf = (within: Locator, label: string): Locator =>
   within.locator("label").filter({ hasText: label }).locator("select").first();
 
-/** A table's rows as [cell, cell] lists, without the header. */
+/** A table's rows as [cell, cell] lists, without the header and the button that opens a row's records. */
 async function tableRows(table: Locator): Promise<string[][]> {
   await expect(table).toBeVisible();
   return table.getByRole("row").evaluateAll((rows) =>
-    rows.slice(1).map((row) => Array.from(row.querySelectorAll("td")).map((cell) => (cell.textContent ?? "").trim())));
+    rows.slice(1).map((row) => Array.from(row.querySelectorAll("td")).filter((cell) => !cell.querySelector("button")).map((cell) => (cell.textContent ?? "").trim())));
 }
 const sorted = (rows: string[][]): string[][] => [...rows].sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
 
 async function showAsTable(page: Page, title: string, texts = V): Promise<Locator> {
   await page.getByRole("button", { name: filled(texts.widget.asTable, { name: title }), exact: true }).click();
+  // until its own answer is there, the numbers of the one before stay
+  await expect(widget(page, title).first()).toHaveAttribute("aria-busy", "false");
   return widget(page, title).getByRole("table");
 }
 

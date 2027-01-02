@@ -34,7 +34,7 @@ function draftOf(key: string, chart: Chart, source: FormSource): Draft {
 
 /** Makes a chart, or changes one, with a live preview (T3.8.8). */
 export default function ChartEditor({
-  chart: initial, onDone, onClose, onPending,
+  chart: initial, onDone, onClose, onPending, onMeasures,
 }: {
   // null: a new one
   chart: Chart | null;
@@ -42,6 +42,8 @@ export default function ChartEditor({
   onClose: () => void;
   // whether there is something here to lose
   onPending?: (pending: boolean) => void;
+  // the calculated measures of this source changed, for every chart
+  onMeasures?: (sourceKey: string) => void;
 }) {
   const t = useTranslations("visualisation.editor");
   const tw = useTranslations("visualisation.widget");
@@ -51,11 +53,12 @@ export default function ChartEditor({
   // what to go on from when the form's fields arrive: the chart opened, a saved one, or null for a new one
   const [start, setStart] = useState<{ times: number; chart: Chart | null }>({ times: 0, chart: initial });
   const [changed, setChanged] = useState(false);
+  const [version, setVersion] = useState(0);
   useEffect(() => {
     onPending?.(changed);
     return () => onPending?.(false);
   }, [changed, onPending]);
-  const { sources, failed, retry } = useSources(sourceKey === null ? [] : [sourceKey]);
+  const { sources, failed, retry, again } = useSources(sourceKey === null ? [] : [sourceKey]);
   // undefined: not known, or no form yet; null: there is no such form for this person
   const source = sourceKey === null ? undefined : sources[sourceKey];
 
@@ -150,6 +153,12 @@ export default function ChartEditor({
                 // what it holds of its own belongs to this draft
                 key={key}
                 source={source}
+                onMeasures={() => {
+                  if (sourceKey === null) return;
+                  again(sourceKey);
+                  setVersion((n) => n + 1);
+                  onMeasures?.(sourceKey);
+                }}
                 chart={draft.chart}
                 onChange={(next) => {
                   setDraft({ ...draft, chart: next });
@@ -166,6 +175,8 @@ export default function ChartEditor({
           <ChartPreview
             chart={whole}
             fields={source?.fields ?? null}
+            calculated={source?.measures}
+            version={version}
             problem={!draft ? null : problem ? t(`problems.${problem}`) : complete ? null : t("problems.filters")}
           />
         </div>

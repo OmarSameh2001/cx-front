@@ -65,7 +65,10 @@
     "subscriptionPlan": "Subscription plan",
     "noPlan": "No plan",
     "subscriptionEndHint": "The last day. Empty means no end. After it the organisation is read-only.",
-    "billingPlatformOnly": "Only a platform administrator can change this."
+    "billingPlatformOnly": "Only a platform administrator can change this.",
+    "latitude": "Latitude",
+    "longitude": "Longitude",
+    "placeHint": "Where the unit is, for maps on dashboards. Fill in both, or leave both empty."
   },
   "signIn": {
     "title": "Sign-in settings",

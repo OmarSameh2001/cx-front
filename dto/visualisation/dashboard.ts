@@ -5,8 +5,10 @@ import type { Rule } from "@/utils/rules/engine";
 
 // ── stored documents ────────────────────────────────────────────────────────
 
-export type ChartType = "bar" | "line" | "pie" | "table" | "kpi";
-export type Aggregate = "count" | "sum" | "avg" | "min" | "max";
+export type ChartType =
+  | "bar" | "line" | "pie" | "table" | "kpi" | "stacked_bar" | "nps" | "heatmap" | "funnel" | "scatter" | "map";
+// "calculated": by the calculated measure that measure_id names (E4.7)
+export type Aggregate = "count" | "sum" | "avg" | "min" | "max" | "calculated";
 export type Bucket = "day" | "week" | "month" | "quarter" | "year";
 
 export interface Measure {
@@ -16,6 +18,23 @@ export interface Measure {
   // none: count counts the responses
   field?: string | null;
   label?: string;
+  measure_id?: number;
+}
+
+/** A number a formula works with: an aggregate, of some of the rows. */
+export interface MeasureInput {
+  name: string;
+  agg: Exclude<Aggregate, "calculated">;
+  field?: string | null;
+  filters?: Rule | null;
+}
+
+/** The stored document of a calculated measure, measure/1.0. */
+export interface MeasureDefinition {
+  schema: "measure/1.0";
+  source: Source;
+  inputs: MeasureInput[];
+  formula: Rule;
 }
 
 export interface Dimension {
@@ -96,9 +115,33 @@ export interface DashboardSummary {
   description: string | null;
   widget_count: number;
   created_by_me: boolean;
+  shared_with_me: boolean;
+  visibility: Visibility;
   updated_at: string;
   can_edit: boolean;
   can_delete: boolean;
+  can_share: boolean;
+}
+
+// who may open it beside its maker, admins and those it is shared with:
+// nobody, or whoever sees one of its sources
+export type Visibility = "private" | "data";
+export type ShareKind = "role" | "employee" | "unit";
+
+export interface Share {
+  kind: ShareKind;
+  id: number;
+  // null: somebody this person may not read
+  name: string | null;
+  can_edit: boolean;
+}
+
+export interface Sharing {
+  visibility: Visibility;
+  shares: Share[];
+  // what this person may add
+  kinds: ShareKind[];
+  etag: string;
 }
 
 export interface DashboardRead {
@@ -109,6 +152,8 @@ export interface DashboardRead {
   etag: string;
   can_edit: boolean;
   can_delete: boolean;
+  can_share: boolean;
+  visibility: Visibility;
   updated_at: string;
 }
 
@@ -158,6 +203,15 @@ export interface FormSource {
   source?: Source;
   name: string;
   fields: SourceField[];
+  measures?: CalculatedMeasure[];
+}
+
+export interface CalculatedMeasure {
+  id: number;
+  name: string;
+  definition: MeasureDefinition;
+  can_edit: boolean;
+  etag: string;
 }
 
 /** A dashboard filter as it is sent with a query. */
@@ -182,6 +236,8 @@ export interface QueryResult {
   rows: ResultRow[];
   // the names of the unit, branch and employee ids: column -> id -> name
   labels: Record<string, Record<string, string>>;
+  // where the units and branches are, by id, when a map asked
+  places?: Record<string, { latitude: number; longitude: number }>;
   // there were more rows than the query's limit
   truncated: boolean;
   scope: "organisation" | "units";
@@ -189,8 +245,29 @@ export interface QueryResult {
   applied_filters: string[];
 }
 
+/** One mark of a chart: its values of the chart's dimensions. */
+export type Mark = { field: string; value: Value }[];
+
+/** A response or a run behind a chart (T4.7.4). */
+export interface ChartRecord {
+  id: number;
+  name: string;
+  status: string;
+  at: string | null;
+  outcome: string | null;
+  sender: string | null;
+  anonymous: boolean;
+  score: number | null;
+}
+
+export interface ChartRecords {
+  kind: "submission" | "workflow_instance";
+  items: ChartRecord[];
+  total: number;
+  truncated: boolean;
+}
+
 export interface ReadyMade {
-  form_id: number;
   name: string;
   definition: DashboardDefinition<Widget>;
 }

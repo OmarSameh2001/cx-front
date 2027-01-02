@@ -226,7 +226,7 @@ curl -s -o /dev/null --max-time 2 "$API/docs" && stop "the lib's API at $API did
 export SMS_PROVIDERS=twilio WHATSAPP_PROVIDERS=meta
 export TWILIO_ACCOUNT_SID=ACmock TWILIO_AUTH_TOKEN=mock-token TWILIO_FROM=+12025550100 TWILIO_MESSAGING_SERVICE_SID=""
 export META_WHATSAPP_TOKEN=mock-token META_WHATSAPP_PHONE_NUMBER_ID=1000001 META_WHATSAPP_API_VERSION=""
-(cd "$API_DIR" && PYTHONUTF8=1 exec "$PY" "$TMP/m3_api.py" "$PORT" "$A_ORG" "$B_ORG" >> "$TMP/api.log" 2>&1) & API_PID=$!
+(cd "$API_DIR" && DASHBOARD_CACHE_SECONDS=0 PYTHONUTF8=1 exec "$PY" "$TMP/m3_api.py" "$PORT" "$A_ORG" "$B_ORG" >> "$TMP/api.log" 2>&1) & API_PID=$!
 wait_for "$API/docs" 90 "$TMP/api.log"
 wait_for "$SMOCK/health" 15 "$TMP/slack.log"
 wait_for "$PMOCK/health" 15 "$TMP/phone.log"
@@ -768,7 +768,7 @@ call boss GET "/dashboards/ready-made/$LEAVE"; truthy "$HOURS_KPI.length===1" "t
 call lead GET "/dashboards/ready-made/$LEAVE"; expect 200 "the depot's manager opens it"
 truthy "$HOURS_KPI.length===0" "  and has none, so it doesn't say that others decided"
 [ "$KPI" != null ] || KPI="{\"schema\":\"chart/1.0\",\"type\":\"kpi\",\"title\":\"Hours\",\"query\":{\"source\":{\"type\":\"form\",\"form_id\":$LEAVE},\"measures\":[{\"name\":\"value\",\"agg\":\"count\"}]}}"
-call A POST /dashboards "{\"name\":\"Leave board $S\",\"definition\":{\"schema\":\"dashboard/1.0\",\"widgets\":[{\"id\":\"w1\",\"x\":0,\"y\":0,\"w\":3,\"h\":2,\"chart\":$KPI}],\"filters\":[]}}"
+call A POST /dashboards "{\"name\":\"Leave board $S\",\"visibility\":\"data\",\"definition\":{\"schema\":\"dashboard/1.0\",\"widgets\":[{\"id\":\"w1\",\"x\":0,\"y\":0,\"w\":3,\"h\":2,\"chart\":$KPI}],\"filters\":[]}}"
 expect 201 "A saves a dashboard with it"; need 201 "A's dashboard"; BOARD=$(get d.id); BOARD_ETAG="$(get d.etag)"
 call boss GET "/dashboards/$BOARD"; expect 200 "the shop's manager opens it"
 

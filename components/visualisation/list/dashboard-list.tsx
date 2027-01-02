@@ -209,7 +209,11 @@ export default function DashboardList() {
                         <Link href={`/visualisation/${d.id}`} className="font-medium text-foreground hover:underline break-words">
                           <bdi>{d.name}</bdi>
                         </Link>
-                        {d.created_by_me && <span className="block text-xs text-muted-foreground">{t("mine")}</span>}
+                        {(d.created_by_me || d.shared_with_me) && (
+                          <span className="block text-xs text-muted-foreground">
+                            {d.created_by_me ? t(d.visibility === "private" ? "minePrivate" : "mine") : t("shared")}
+                          </span>
+                        )}
                       </td>
                       <td className="p-2 max-w-80 text-muted-foreground">
                         <span className="line-clamp-2 break-words">{d.description ? <bdi>{d.description}</bdi> : t("noDescription")}</span>

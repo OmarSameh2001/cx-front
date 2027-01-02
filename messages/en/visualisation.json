@@ -4,7 +4,7 @@
     "search": "Search dashboards",
     "new": "New dashboard",
     "readyMade": "Ready-made",
-    "empty": "No dashboards yet. Open a form's ready-made dashboard to see its responses at once.",
+    "empty": "No dashboards yet. Open the ready-made dashboard of a form or a workflow to see its numbers at once.",
     "emptyFiltered": "No dashboard matches this search.",
     "loadFailed": "The dashboards couldn't be loaded.",
     "columns": {
@@ -23,7 +23,9 @@
     "deleteBody": "\"{name}\" is deleted for everyone who can see it. The forms and their responses stay.",
     "deleted": "Dashboard deleted.",
     "deleteFailed": "The dashboard couldn't be deleted.",
-    "datasets": "Datasets"
+    "datasets": "Datasets",
+    "minePrivate": "Made by you, private",
+    "shared": "Shared with you"
   },
   "dialog": {
     "newTitle": "New dashboard",
@@ -36,18 +38,22 @@
   },
   "readyMade": {
     "pick": "Ready-made dashboards",
-    "pickHint": "Every form has one: its responses and a chart for each question. Choose a form.",
-    "search": "Search forms",
+    "pickHint": "Every form has one: its responses and a chart for each question. Every workflow has one too: approval times, missed deadlines and open tasks.",
+    "search": "Search forms and workflows",
     "formsFailed": "The forms couldn't be loaded.",
-    "noForms": "There is no form whose responses you can see.",
-    "noMatch": "No form matches this search.",
+    "noForms": "There is no form or workflow whose numbers you can see.",
+    "noMatch": "Nothing matches this search.",
     "subtitle": "Ready-made from the form. Nothing here is saved.",
     "saveAs": "Save as dashboard",
     "openFromResults": "Dashboard",
     "notFoundTitle": "No dashboard for this form",
     "notFoundBody": "The form doesn't exist, or you can't see its responses.",
     "forbiddenTitle": "You can't see this form's responses",
-    "forbiddenBody": "Its dashboard shows only what you may see in its results."
+    "forbiddenBody": "Its dashboard shows only what you may see in its results.",
+    "workflows": "Workflows",
+    "workflowSubtitle": "Ready-made from the workflow. Nothing here is saved.",
+    "workflowTitle": "No dashboard for this workflow",
+    "workflowBody": "The workflow doesn't exist, or you can't see its runs."
   },
   "dashboard": {
     "back": "Dashboards",
@@ -73,7 +79,8 @@
     "discard": "Discard",
     "keep": "Keep editing",
     "formMissing": "One of the charts uses a source that was deleted or that you can't see, so nothing was saved. Remove the chart that says so, then save again.",
-    "fieldsFailed": "Some questions or filter choices couldn't be loaded."
+    "fieldsFailed": "Some questions or filter choices couldn't be loaded.",
+    "share": "Share"
   },
   "widget": {
     "locked": "Hidden chart",
@@ -87,7 +94,8 @@
     "remove": "Remove {name}",
     "ignored": "{count, plural, one {This filter doesn't apply here: {names}} other {These filters don't apply here: {names}}}",
     "comma": ", ",
-    "fieldsFailed": "This source's fields couldn't be loaded, and a filter needs them."
+    "fieldsFailed": "This source's fields couldn't be loaded, and a filter needs them.",
+    "records": "Show what is behind {name}"
   },
   "move": {
     "handle": "Move {name}: drag, or press for buttons",
@@ -130,7 +138,13 @@
       "line": "Line",
       "pie": "Pie",
       "kpi": "Number",
-      "table": "Table"
+      "table": "Table",
+      "stacked_bar": "Stacked bars",
+      "nps": "NPS gauge",
+      "heatmap": "Heatmap",
+      "funnel": "Funnel",
+      "scatter": "Scatter",
+      "map": "Map"
     },
     "label": "{type}: {name}. The same numbers are in the table.",
     "legend": "Legend",
@@ -138,7 +152,12 @@
     "rest": "All the others",
     "moreRows": "Show more ({shown} of {total})",
     "by": "{measure} by {first}",
-    "byTwo": "{measure} by {first} and {second}"
+    "byTwo": "{measure} by {first} and {second}",
+    "records": "Show the records behind {name}",
+    "recordsHead": "Records",
+    "noPlaces": "None of these units has a place yet. Their latitude and longitude are set on the organisation page.",
+    "values": "The numbers of {name}",
+    "valuesFirst": "The numbers of {name}: the first {shown} of {total} rows"
   },
   "notes": {
     "truncated": "Only the first {shown} rows are shown: the chart's limit was reached.",
@@ -147,7 +166,9 @@
     "series": "The {shown} largest of {total} are drawn. The table has all of them.",
     "categories": "The first {shown} of {total} are drawn.",
     "negative": "Amounts below zero aren't drawn.",
-    "unfilled": "Groups without responses aren't listed: there are too many."
+    "unfilled": "Groups without responses aren't listed: there are too many.",
+    "noPlace": "{count, plural, one {# unit has no place, so it isn't on the map. The table has it.} other {# units have no place, so they aren't on the map. The table has them.}}",
+    "noPoint": "{count, plural, one {# row misses one of the two numbers, so it isn't drawn.} other {# rows miss one of the two numbers, so they aren't drawn.}}"
   },
   "values": {
     "noAnswer": "No answer",
@@ -184,7 +205,8 @@
     "avgOf": "Average: {field}",
     "minOf": "Lowest: {field}",
     "maxOf": "Highest: {field}",
-    "rows": "Number of rows"
+    "rows": "Number of rows",
+    "calculated": "Calculated measure"
   },
   "saved": {
     "title": "Saved queries",
@@ -225,7 +247,8 @@
       "sum": "Sum",
       "avg": "Average",
       "min": "Lowest",
-      "max": "Highest"
+      "max": "Highest",
+      "calculated": "Calculated measure"
     },
     "groupBy": "For each",
     "overTime": "Over time",
@@ -293,7 +316,14 @@
       "measureField": "Choose what to work it out of.",
       "oneMeasure": "This type shows one number at a time.",
       "limit": "The number of rows is from 1 to 10,000.",
-      "filters": "Finish the conditions to see the chart."
+      "filters": "Finish the conditions to see the chart.",
+      "npsQuestion": "Choose an NPS question.",
+      "npsLimit": "An NPS gauge needs at least 12 rows.",
+      "mapPlace": "A map needs the unit or a branch question.",
+      "partsMultiple": "A question with several answers can't be the parts of a whole.",
+      "amounts": "This type only shows numbers that add up: how many, or a sum.",
+      "twoMeasures": "This type needs at least two numbers.",
+      "calculatedGone": "A calculated measure of this chart was deleted. Choose another."
     },
     "choicesFailed": "The choices for a condition couldn't be loaded.",
     "sources": {
@@ -302,7 +332,16 @@
       "workflow_tasks": "Workflow steps and deadlines",
       "table": "Data tables",
       "dataset": "Datasets"
-    }
+    },
+    "calculatedGone": "No longer there",
+    "across": "Across",
+    "up": "Up",
+    "acrossBy": "Across",
+    "downBy": "Down",
+    "npsOf": "NPS question",
+    "pointPer": "A point for each",
+    "placePer": "A place for each",
+    "stepPer": "A step for each"
   },
   "broken": {
     "title": "Some charts ask for data that is no longer there",
@@ -367,5 +406,97 @@
     "deleteBody": "\"{name}\" and its rows are deleted. Charts made of it stop working.",
     "deleted": "Dataset deleted.",
     "drift": "Columns that are gone or changed type: {columns}"
+  },
+  "nps": {
+    "label": "{name}: {score}, on a scale from -100 to 100",
+    "promoters": "Promoters (9–10)",
+    "passives": "Passives (7–8)",
+    "detractors": "Detractors (0–6)",
+    "answers": "{count, plural, one {{shown} answer} other {{shown} answers}}"
+  },
+  "records": {
+    "failed": "The records couldn't be loaded.",
+    "empty": "There is nothing here that you may open.",
+    "range": "{from}–{to} of {total}",
+    "truncated": "There are more: narrow the chart with a filter to see them.",
+    "run": "Run {id}",
+    "response": "Response {id}",
+    "anonymous": "Anonymous response",
+    "score": "Score {score}",
+    "previous": "Previous",
+    "next": "Next",
+    "statuses": {
+      "running": "Running",
+      "waiting": "Waiting",
+      "completed": "Completed",
+      "failed": "Failed",
+      "cancelled": "Cancelled"
+    },
+    "outcomes": {
+      "completed": "Completed",
+      "approved": "Approved",
+      "rejected": "Rejected"
+    }
+  },
+  "sharing": {
+    "title": "Share this dashboard",
+    "hint": "Sharing opens the dashboard, never more data: each person sees only the numbers they may already see, and a locked chart in place of the others.",
+    "who": "Who can open it",
+    "visibility": {
+      "private": {
+        "name": "Only the people chosen below",
+        "hint": "And you, and the administrators."
+      },
+      "data": {
+        "name": "Everyone who can see its data",
+        "hint": "Anyone in the organisation who may see at least one of its charts."
+      }
+    },
+    "with": "Shared with",
+    "nobody": "Nobody yet.",
+    "kinds": {
+      "role": "Role",
+      "employee": "Person",
+      "unit": "Unit, with those under it"
+    },
+    "right": "What {name} can do",
+    "view": "Can view",
+    "edit": "Can edit",
+    "remove": "Stop sharing with {name}",
+    "addKind": "Share with a",
+    "addRole": "Add a role",
+    "addUnit": "Add a unit",
+    "addEmployee": "Add a person",
+    "noKinds": "You can't see the roles, people or units to add one.",
+    "unnamed": "Someone you can't see",
+    "choicesFailed": "The choices couldn't be loaded.",
+    "loadFailed": "The sharing couldn't be loaded.",
+    "saved": "Sharing saved."
+  },
+  "calculated": {
+    "title": "Calculated measures",
+    "hint": "Your own numbers, worked out from others by a formula. Once made, every chart of this source can show them.",
+    "new": "New calculated measure",
+    "titleEdit": "Edit calculated measure",
+    "editHint": "Every chart that shows it changes with it.",
+    "edit": "Edit {name}",
+    "delete": "Delete {name}",
+    "deleteTitle": "Delete this calculated measure?",
+    "deleteBody": "\"{name}\" can no longer be chosen in a chart.",
+    "usedTitle": "Charts still use it",
+    "deleteAnyway": "Delete anyway",
+    "deleted": "Calculated measure deleted.",
+    "deleteFailed": "The calculated measure couldn't be deleted.",
+    "name": "Name",
+    "nameRequired": "Write a name for it.",
+    "addInput": "Add a number",
+    "removeInput": "Remove {name}",
+    "formula": "Formula",
+    "formulaHint": "Use the letters above with + - * / and brackets. For example: A / B * 100",
+    "kept": "This formula can't be written here. It is kept unless you write another.",
+    "syntax": "This formula isn't complete.",
+    "unknown": "There is no number called {name}.",
+    "saved": "Calculated measure saved.",
+    "noNumber": "The formula has to give a number, not a yes or no."
   }
 }

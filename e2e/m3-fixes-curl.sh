@@ -689,7 +689,7 @@ as_unknown B GET /employees/@/open-tasks "$LEAD"
 
 echo "E6: a question is taken out of a form"
 chart() { echo "{\"id\":\"$1\",\"x\":0,\"y\":0,\"w\":6,\"h\":3,\"chart\":{\"schema\":\"chart/1.0\",\"type\":\"$2\",\"title\":\"Chart\",\"query\":{\"source\":{\"type\":\"form\",\"form_id\":${F[asked.form]}},\"measures\":[{\"name\":\"n\",\"agg\":\"count\"}],\"dimensions\":$3}}}"; }
-board() { call A POST /dashboards "{\"name\":\"$1 $S\",\"definition\":{\"schema\":\"dashboard/1.0\",\"widgets\":[$2],\"filters\":[]}}"; need 201 "A's dashboard $1"; }
+board() { call A POST /dashboards "{\"name\":\"$1 $S\",\"visibility\":\"data\",\"definition\":{\"schema\":\"dashboard/1.0\",\"widgets\":[$2],\"filters\":[]}}"; need 201 "A's dashboard $1"; }
 board Broken "$(chart w1 bar '[{"field":"answers.leave_type"}]')"; BROKEN=$(get d.id)
 board Whole "$(chart w1 kpi '[]')"
 AFFECTED="/workflows/affected-by-form/${F[asked.form]}"

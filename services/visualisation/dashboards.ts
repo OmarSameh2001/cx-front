@@ -3,19 +3,26 @@ import type { Page } from "@/dto/common/page";
 import { idOf, keyOf } from "@/utils/visualisation/source";
 import type {
   BrokenWidget,
+  CalculatedMeasure,
   Chart,
+  ChartRecords,
   DashboardRead,
   DashboardSummary,
   DashboardWrite,
   FilterRequest,
   FormSource,
+  Mark,
+  MeasureDefinition,
   OtherSource,
   Query,
   QueryResult,
   ReadyMade,
   SavedQuery,
+  Share,
+  Sharing,
   Source,
   SourceForm,
+  Visibility,
 } from "@/dto/visualisation/dashboard";
 
 export class DashboardService extends HttpService {
@@ -69,13 +76,44 @@ export class DashboardService extends HttpService {
     return (await this.get<{ items: BrokenWidget[] }>(`/dashboards/sources/${source.type}/${idOf(source)}/broken`)).items;
   }
 
-  async query(query: Query, filters: FilterRequest[], signal?: AbortSignal) {
-    return this.post<QueryResult>("/dashboards/query", { query, filters }, { signal });
+  // `places`: for a map, also where the units are
+  async query(query: Query, filters: FilterRequest[], signal?: AbortSignal, places = false) {
+    return this.post<QueryResult>("/dashboards/query", { query, filters, ...(places && { places }) }, { signal });
+  }
+
+  // the responses or runs behind a chart, or one mark of it, that this person may open
+  async records(query: Query, filters: FilterRequest[], at: Mark, page: { limit: number; offset: number }, signal?: AbortSignal) {
+    return this.post<ChartRecords>("/dashboards/records", { query, filters, at, ...page }, { signal });
+  }
+
+  async sharing(id: number) {
+    return this.get<Sharing>(`/dashboards/${id}/sharing`);
+  }
+
+  async share(id: number, visibility: Visibility, shares: Pick<Share, "kind" | "id" | "can_edit">[], etag: string) {
+    return this.put<Sharing>(`/dashboards/${id}/sharing`, { visibility, shares }, { headers: { "If-Match": etag } });
+  }
+
+  async createMeasure(name: string, definition: MeasureDefinition) {
+    return this.post<CalculatedMeasure>("/dashboards/measures", { name, definition });
+  }
+
+  async updateMeasure(id: number, name: string, definition: MeasureDefinition, etag: string) {
+    return this.patch<CalculatedMeasure>(`/dashboards/measures/${id}`, { name, definition }, { headers: { "If-Match": etag } });
+  }
+
+  // `confirm`: also one that charts use, which then stop working
+  async removeMeasure(id: number, confirm = false) {
+    return this.delete<void>(`/dashboards/measures/${id}${confirm ? "?confirm=true" : ""}`);
   }
 
   // built on each call, nothing is saved
   async readyMade(formId: number) {
     return this.get<ReadyMade>(`/dashboards/ready-made/${formId}`);
+  }
+
+  async readyMadeWorkflow(workflowId: number) {
+    return this.get<ReadyMade>(`/dashboards/ready-made/workflows/${workflowId}`);
   }
 
   async savedQueries(source?: Source) {

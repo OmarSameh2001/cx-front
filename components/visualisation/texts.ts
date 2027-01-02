@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { useLocale, useTranslations } from "next-intl";
 
-import type { Chart, Measure, SourceField } from "@/dto/visualisation/dashboard";
+import type { CalculatedMeasure, Chart, Measure, SourceField } from "@/dto/visualisation/dashboard";
 import { formatLocale } from "@/i18n/dynamic";
 import type { Writing } from "@/utils/visualisation/format";
 import { SHARED_FIELDS, isShared } from "@/utils/visualisation/source";
@@ -44,8 +44,9 @@ export function useNames() {
       if (isShared(name)) return t(`fields.${name as Shared}`);
       return fields?.find((f) => f.field === name)?.label || t(fields && complete ? "fields.unknown" : "fields.question");
     };
-    const measureName = (measure: Measure, fields?: SourceField[] | null): string => {
+    const measureName = (measure: Measure, fields?: SourceField[] | null, calculated?: CalculatedMeasure[]): string => {
       if (measure.label) return measure.label;
+      if (measure.agg === "calculated") return calculated?.find((c) => c.id === measure.measure_id)?.name ?? t("measures.calculated");
       // a workflow's, a table's or a dataset's rows aren't responses
       const ofForm = !fields?.length || fields.some((f) => f.field === "submitted_at");
       if (!measure.field) return t(ofForm ? "measures.responses" : "measures.rows");
@@ -53,9 +54,9 @@ export function useNames() {
       const field = !isShared(measure.field) ? fields?.find((f) => f.field === measure.field)?.label : fieldName(measure.field);
       return field ? t(`measures.${measure.agg}Of`, { field }) : t(`measures.${measure.agg}`);
     };
-    const chartName = (chart: Chart, fields?: SourceField[] | null): string => {
+    const chartName = (chart: Chart, fields?: SourceField[] | null, calculated?: CalculatedMeasure[]): string => {
       if (chart.title.trim()) return chart.title;
-      const measure = chart.query.measures[0] ? measureName(chart.query.measures[0], fields) : t("measures.responses");
+      const measure = chart.query.measures[0] ? measureName(chart.query.measures[0], fields, calculated) : t("measures.responses");
       const by = chart.query.dimensions.map((d) => d.label || fieldName(d.field, fields));
       if (by.length === 0) return measure;
       return by.length === 1 ? t("chart.by", { measure, first: by[0] }) : t("chart.byTwo", { measure, first: by[0], second: by[1] });

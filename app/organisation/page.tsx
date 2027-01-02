@@ -312,6 +312,8 @@ function OrganisationScreen() {
       type: row.type ?? undefined,
       is_active: row.is_active,
       parent_unit_id: row.parent_unit_id ?? undefined,
+      latitude: row.latitude,
+      longitude: row.longitude,
     });
     setUnitHead(row.head_employee_id ? { id: row.head_employee_id, name: row.head_name ?? `#${row.head_employee_id}` } : null);
     setEditUnitOpen(true);
@@ -1014,6 +1016,29 @@ function UnitForm({
         <Field label={t("head")} className="sm:col-span-2">
           <EmployeePicker id="unit-head" value={head} onChange={onHeadChange} placeholder={t("noHead")} />
         </Field>
+        {(["latitude", "longitude"] as const).map((key) => (
+          <Field key={key} label={t(key)}>
+            <input
+              type="number"
+              step="any"
+              min={key === "latitude" ? -90 : -180}
+              max={key === "latitude" ? 90 : 180}
+              dir="ltr"
+              value={v[key] ?? ""}
+              onChange={(e) =>
+                // they are sent together, or the API refuses them
+                onChange({
+                  ...values,
+                  latitude: v.latitude ?? null,
+                  longitude: v.longitude ?? null,
+                  [key]: e.target.value === "" ? null : Number(e.target.value),
+                })
+              }
+              className={inputCls}
+            />
+          </Field>
+        ))}
+        <p className="text-xs text-muted-foreground sm:col-span-2">{t("placeHint")}</p>
         <Field label={t("contactInfo")} className="sm:col-span-2">
           <textarea
             rows={2}

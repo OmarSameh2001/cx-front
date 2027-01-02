@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 
 import { LoadingLabel } from "@/components/loading/loading-label";
 import { button } from "@/components/workflow/canvas/styles";
-import type { Chart, FilterRequest, SourceField } from "@/dto/visualisation/dashboard";
+import type { CalculatedMeasure, Chart, FilterRequest, SourceField } from "@/dto/visualisation/dashboard";
 import { ChartView } from "../chart/chart-view";
 import { useNames } from "../texts";
 import { useQueryResult } from "../use-query-result";
@@ -16,10 +16,13 @@ const NO_FILTERS: FilterRequest[] = [];
 
 /** The chart as it is being made, a moment after the last change. */
 export function ChartPreview({
-  chart, fields, problem,
+  chart, fields, calculated, version, problem,
 }: {
   chart: Chart | null;
   fields: SourceField[] | null;
+  calculated?: CalculatedMeasure[];
+  // moved when one of them changed
+  version: number;
   // why there is nothing to draw
   problem: string | null;
 }) {
@@ -28,12 +31,12 @@ export function ChartPreview({
   const tw = useTranslations("visualisation.widget");
   const { chartName } = useNames();
   // not in the queue of the page's charts: somebody waits for this one
-  const { result, failure, stale, retry } = useQueryResult({ query: chart?.query ?? null, filters: NO_FILTERS, delay: 400, queued: false });
+  const { result, failure, stale, retry } = useQueryResult({ query: chart?.query ?? null, filters: NO_FILTERS, delay: 400, queued: false, places: chart?.type === "map", version });
   // an answer is drawn as the chart it was asked for
   const [answered, setAnswered] = useState<Chart | null>(null);
   if (chart && !stale && answered !== chart) setAnswered(chart);
   const drawn = stale || !chart ? answered : chart;
-  const name = drawn ? chartName(drawn, fields) : "";
+  const name = drawn ? chartName(drawn, fields, calculated) : "";
 
   return (
     <section aria-label={t("preview")} aria-busy={stale} className="flex min-w-0 flex-col gap-2 lg:sticky lg:top-0 lg:self-start">

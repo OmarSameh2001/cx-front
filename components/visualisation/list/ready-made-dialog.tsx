@@ -9,16 +9,18 @@ import { LoadingLabel } from "@/components/loading/loading-label";
 import { button, field, iconButton } from "@/components/workflow/canvas/styles";
 import { useDialog } from "@/components/workflow/list/use-dialog";
 import type { SourceForm } from "@/dto/visualisation/dashboard";
+import { idOf } from "@/utils/visualisation/source";
 import { DashboardService } from "@/services/visualisation/dashboards";
 
 const service = new DashboardService();
 
-/** Picks a form whose ready-made dashboard to open (T3.8.12). */
+/** Picks a form (T3.8.12) or a workflow (T4.7.7) whose ready-made dashboard to open. */
 export function ReadyMadeDialog({ onClose }: { onClose: () => void }) {
   const t = useTranslations("visualisation.readyMade");
   const tc = useTranslations("common");
   const [times, setTimes] = useState(0);
   const [forms, setForms] = useState<SourceForm[] | null>(null);
+  const [workflows, setWorkflows] = useState<{ id: number; name: string }[]>([]);
   const [failed, setFailed] = useState(false);
   const [search, setSearch] = useState("");
   const box = useRef<HTMLDivElement>(null);
@@ -27,8 +29,12 @@ export function ReadyMadeDialog({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     let cancelled = false;
     service
-      .sources()
-      .then((items) => !cancelled && setForms(items))
+      .allSources()
+      .then(({ items, others }) => {
+        if (cancelled) return;
+        setForms(items);
+        setWorkflows(others.flatMap((o) => (o.source.type === "workflow_tasks" ? [{ id: idOf(o.source), name: o.name }] : [])));
+      })
       .catch(() => !cancelled && setFailed(true));
     return () => {
       cancelled = true;
@@ -36,7 +42,9 @@ export function ReadyMadeDialog({ onClose }: { onClose: () => void }) {
   }, [times]);
 
   const needle = search.trim().toLowerCase();
-  const shown = (forms ?? []).filter((f) => f.name.toLowerCase().includes(needle));
+  const matches = (one: { name: string }) => one.name.toLowerCase().includes(needle);
+  const shown = (forms ?? []).filter(matches);
+  const shownWorkflows = workflows.filter(matches);
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/70 p-4">
       <div
@@ -75,7 +83,7 @@ export function ReadyMadeDialog({ onClose }: { onClose: () => void }) {
           <p className="py-4 text-center text-sm text-muted-foreground">
             <LoadingLabel label={tc("loading")} />
           </p>
-        ) : forms.length === 0 ? (
+        ) : forms.length === 0 && workflows.length === 0 ? (
           <p className="py-4 text-center text-sm text-muted-foreground">{t("noForms")}</p>
         ) : (
           <>
@@ -88,7 +96,7 @@ export function ReadyMadeDialog({ onClose }: { onClose: () => void }) {
               className={`${field} shrink-0`}
             />
             <ul className="min-h-0 overflow-y-auto">
-              {shown.length === 0 && <li className="px-3 py-2 text-sm text-muted-foreground">{t("noMatch")}</li>}
+              {shown.length === 0 && shownWorkflows.length === 0 && <li className="px-3 py-2 text-sm text-muted-foreground">{t("noMatch")}</li>}
               {shown.map((f) => (
                 <li key={f.form_id}>
                   <Link
@@ -96,6 +104,17 @@ export function ReadyMadeDialog({ onClose }: { onClose: () => void }) {
                     className="block break-words rounded-md px-3 py-2 text-sm text-foreground hover:bg-accent"
                   >
                     <bdi>{f.name}</bdi>
+                  </Link>
+                </li>
+              ))}
+              {shownWorkflows.length > 0 && <li className="px-3 pt-3 pb-1 text-xs font-semibold text-muted-foreground">{t("workflows")}</li>}
+              {shownWorkflows.map((w) => (
+                <li key={`w${w.id}`}>
+                  <Link
+                    href={`/visualisation/workflow/${w.id}`}
+                    className="block break-words rounded-md px-3 py-2 text-sm text-foreground hover:bg-accent"
+                  >
+                    <bdi>{w.name}</bdi>
                   </Link>
                 </li>
               ))}

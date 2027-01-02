@@ -345,10 +345,11 @@ const context = (more: Partial<ChartContext> = {}): ChartContext => ({
   font: "sans-serif",
   slots: {},
   width: 600,
+  height: 300,
   labels: {},
   measureName: () => "Responses",
   restName: "The others",
-  colours: { series: ["c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8"], rest: "rest", text: "text", grid: "grid", surface: "surface" },
+  colours: { series: ["c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8"], rest: "rest", text: "text", grid: "grid", strongText: "black", surface: "surface" },
   tooltip: (tip) => tip,
   ...more,
 });

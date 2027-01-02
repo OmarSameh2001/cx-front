@@ -16,7 +16,9 @@ export function ChartNotes({ notes }: { notes: PlotNote[] }) {
             ? t("truncated", { shown: note.shown })
             : note.kind === "series" || note.kind === "categories"
               ? t(note.kind, { shown: note.shown, total: note.total })
-              : t(note.kind)}
+              : note.kind === "noPlace" || note.kind === "noPoint"
+                ? t(note.kind, { count: note.count })
+                : t(note.kind)}
         </li>
       ))}
     </ul>

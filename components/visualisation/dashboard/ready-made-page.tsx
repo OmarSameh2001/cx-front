@@ -20,10 +20,10 @@ const service = new DashboardService();
 type Failure = { why: "notFound" | "forbidden" } | { why: "failed"; message: string };
 
 /**
- * The dashboard every form has without anybody making it (T3.8.12). Nothing
+ * The dashboard every form (T3.8.12) and workflow (T4.7.7) has without anybody making it. Nothing
  * is stored until it is saved as a dashboard of its own.
  */
-export default function ReadyMadePage({ formId }: { formId: number }) {
+export default function ReadyMadePage({ of, id }: { of: "form" | "workflow"; id: number }) {
   const t = useTranslations("visualisation.readyMade");
   const td = useTranslations("visualisation.dashboard");
   const tc = useTranslations("common");
@@ -35,8 +35,7 @@ export default function ReadyMadePage({ formId }: { formId: number }) {
 
   useEffect(() => {
     let cancelled = false;
-    service
-      .readyMade(formId)
+    (of === "form" ? service.readyMade(id) : service.readyMadeWorkflow(id))
       .then((read) => !cancelled && setMade(read))
       .catch((e) => {
         if (cancelled) return;
@@ -48,7 +47,7 @@ export default function ReadyMadePage({ formId }: { formId: number }) {
     return () => {
       cancelled = true;
     };
-  }, [formId, times]);
+  }, [of, id, times]);
 
   if (failure?.why === "failed") {
     return (
@@ -67,7 +66,7 @@ export default function ReadyMadePage({ formId }: { formId: number }) {
       </PageMessage>
     );
   }
-  if (failure) return <PageMessage title={t(`${failure.why}Title`)} body={t(`${failure.why}Body`)} />;
+  if (failure) return <PageMessage title={t(of === "form" ? `${failure.why}Title` : "workflowTitle")} body={t(of === "form" ? `${failure.why}Body` : "workflowBody")} />;
   if (!made) {
     return (
       <div className="flex min-h-screen min-w-0 flex-1 items-center justify-center text-sm text-muted-foreground">
@@ -84,7 +83,7 @@ export default function ReadyMadePage({ formId }: { formId: number }) {
           <h1 className="text-xl font-semibold break-words text-foreground">
             <bdi>{made.name}</bdi>
           </h1>
-          <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
+          <p className="text-sm text-muted-foreground">{t(of === "form" ? "subtitle" : "workflowSubtitle")}</p>
         </div>
         <PermissionGate permission="dashboards:update">
           <button type="button" className={`${primaryButton} print:hidden`} onClick={() => setSaving(true)}>

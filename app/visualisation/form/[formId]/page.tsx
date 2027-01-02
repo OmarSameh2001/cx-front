@@ -13,7 +13,7 @@ export default function VisualisationFormPage({ params }: { params: Promise<{ fo
     <ProtectedRoute>
       <AuthGuard permission="dashboards:read">
         <AccountGate>
-          <ReadyMadePage key={formId} formId={Number(formId)} />
+          <ReadyMadePage key={formId} of="form" id={Number(formId)} />
         </AccountGate>
       </AuthGuard>
     </ProtectedRoute>

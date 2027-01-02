@@ -7,7 +7,7 @@ import type { ChartColours } from "@/utils/visualisation/chart-option";
 import { MAX_SERIES } from "@/utils/visualisation/plot";
 
 const SERIES = Array.from({ length: MAX_SERIES }, (_, i) => `--chart-${i + 1}`);
-const TOKENS = [...SERIES, "--muted-foreground", "--border", "--card"];
+const TOKENS = [...SERIES, "--muted-foreground", "--border", "--card", "--foreground"];
 
 /** The tokens as they are now: the theme's, or the paper's while printing. */
 function read(): string {
@@ -37,7 +37,7 @@ export function useChartColours(): ChartColours {
   const tokens = useSyncExternalStore(subscribe, read, () => "");
   return useMemo(() => {
     const values = tokens.split("|").map(colour);
-    const [text, grid, surface] = values.slice(MAX_SERIES);
-    return { series: values.slice(0, MAX_SERIES), rest: text, text, grid, surface };
+    const [text, grid, surface, strongText] = values.slice(MAX_SERIES);
+    return { series: values.slice(0, MAX_SERIES), rest: text, text, strongText, grid, surface };
   }, [tokens]);
 }

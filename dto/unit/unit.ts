@@ -11,6 +11,9 @@ export type UnitSummary = {
   parent_unit_id: number | null;
   head_employee_id: number | null;
   head_name: string | null;
+  // where it is, for the map of branches: both or neither
+  latitude: number | null;
+  longitude: number | null;
 };
 
 export type UnitRead = {
@@ -24,6 +27,9 @@ export type UnitRead = {
   parent_unit_id: number | null;
   head_employee_id: number | null;
   head_name: string | null;
+  // where it is, for the map of branches: both or neither
+  latitude: number | null;
+  longitude: number | null;
 };
 
 export type UnitCreate = {
@@ -35,6 +41,8 @@ export type UnitCreate = {
   parent_unit_id?: number | null;
   external_id?: string | null;
   head_employee_id?: number | null;
+  latitude?: number | null;
+  longitude?: number | null;
 };
 
 export type UnitUpdate = {
@@ -45,4 +53,6 @@ export type UnitUpdate = {
   parent_unit_id?: number | null;
   external_id?: string | null;
   head_employee_id?: number | null;
+  latitude?: number | null;
+  longitude?: number | null;
 };

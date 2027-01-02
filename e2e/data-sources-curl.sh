@@ -167,7 +167,7 @@ CNT='[{"name":"n","agg":"count"}]'
 ask() { call "$1" POST /dashboards/query "$2"; }
 rows_are() { same "$(printf '%s' "$BODY" | js 'JSON.stringify(d.rows)' 2>/dev/null)" "$1" "$2"; }
 chart() { printf '{"schema":"chart/1.0","type":"%s","title":"%s","query":%s}' "$1" "$2" "$(q "$3" "${4:-$CNT}" "${5:-[]}" | js 'JSON.stringify(d.query)')"; }
-dash() { printf '{"name":"%s","definition":{"schema":"dashboard/1.0","widgets":[%s]}}' "$1" "$2"; }
+dash() { printf '{"name":"%s","visibility":"data","definition":{"schema":"dashboard/1.0","widgets":[%s]}}' "$1" "$2"; }
 widget() { printf '{"id":"%s","chart":%s}' "$1" "$2"; }
 upload() { # upload JAR METHOD PATH FILE [extra -F...]
   local jar="$1" m="$2" p="$3" f="$4"; shift 4
@@ -356,7 +356,7 @@ for who in given B; do for s in "$WS" "$WT"; do ask $who "$(q "$s")"; refused 40
 ask flows "$(q "$WS")"; rows_are '[{"n":1}]' "an anonymous run in their unit isn't counted: that would tell where its sender is"
 
 echo "what is logged, and what goes with a dataset"
-call A GET "/audit?limit=100"; truthy "!/pw-|tok-|127\\.0\\.0\\.1:|ds_reader/.test(JSON.stringify(d))" "the audit log has no secret nor address"
+call A GET "/audit/events?limit=100"; expect 200 "the audit log"; truthy "!/pw-|tok-|127\\.0\\.0\\.1:|ds_reader/.test(JSON.stringify(d))" "the audit log has no secret nor address"
 api_py - "$S" <<'PYEOF' && pass "nor has the database" || bad "a secret is in the database as it was typed"
 import sys
 from sqlalchemy import text

@@ -330,6 +330,10 @@ make() {
   local chart="{\"schema\":\"chart/1.0\",\"type\":\"kpi\",\"title\":\"Chart $W\",\"query\":{\"schema\":\"query/1.0\",\"source\":{\"type\":\"form\",\"form_id\":$F},\"measures\":[{\"name\":\"n\",\"agg\":\"count\"}]}}"
   call "$J" POST /dashboards "{\"name\":\"Dashboard $W\",\"definition\":{\"schema\":\"dashboard/1.0\",\"widgets\":[{\"id\":\"w1\",\"chart\":$chart}]}}"; made dashboard "adds a dashboard"
   call "$J" POST /dashboards/queries "{\"name\":\"Saved $W\",\"definition\":$chart}"; made query "saves a chart"
+  # a calculated measure, and whom the dashboard is shared with (E4.7)
+  call "$J" POST /dashboards/measures "{\"name\":\"Measure $W\",\"definition\":{\"source\":{\"type\":\"form\",\"form_id\":$F},\"inputs\":[{\"name\":\"n\",\"agg\":\"count\"}],\"formula\":{\"var\":\"n\"}}}"; made measure "adds a calculated measure"
+  call "$J" GET "/dashboards/${ID[$J.dashboard]}/sharing"; expect 200 "$N: reads whom a dashboard is shared with"
+  call "$J" PUT "/dashboards/${ID[$J.dashboard]}/sharing" "{\"visibility\":\"private\",\"shares\":[{\"kind\":\"unit\",\"id\":${ID[$J.branch]}}]}" -H "If-Match: $(echo "$BODY" | js d.etag)"; expect 200 "$N: shares it with a unit"
   call "$J" POST "/forms/$F/dry-run" "{\"answers\":{}}"; expect 200 "$N: tries its logic"
   call "$J" GET "/forms/$F/logic-check"; expect 200 "$N: checks its logic"
   call "$J" POST "/forms/$F/prefill-links" "{\"hidden\":{\"source\":\"x\"},\"subject_unit_id\":${ID[$J.branch]}}"; expect 201 "$N: makes a prefilled link"

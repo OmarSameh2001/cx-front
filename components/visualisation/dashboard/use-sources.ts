@@ -56,6 +56,11 @@ function useEach<T>(keys: string[], read: (key: string, signal: AbortSignal) => 
   return {
     known,
     failed: failed.filter((key) => keys.includes(key)),
+    // reads them again; what is known stays until then
+    again: useCallback((key: string) => {
+      done.current.delete(key);
+      setTimes((n) => n + 1);
+    }, []),
     retry: useCallback(() => {
       setFailed([]);
       setTimes((n) => n + 1);
@@ -70,8 +75,8 @@ const readSource = (key: string, signal: AbortSignal) => sourcesInTurn(() => ser
  * isn't known, null when there is no such source for this person.
  */
 export function useSources(keys: string[]) {
-  const { known, failed, retry } = useEach<FormSource>(keys, readSource);
-  return { sources: known, failed, retry };
+  const { known, failed, retry, again } = useEach<FormSource>(keys, readSource);
+  return { sources: known, failed, retry, again };
 }
 
 // "form:12:unit". In the queue of the charts: it is the same kind of question

@@ -44,7 +44,7 @@ export function DashboardBody({
   const { widgets, filters } = definition;
 
   const sourceKeys = useMemo(() => sourcesOf(widgets), [widgets]);
-  const { sources, failed, retry } = useSources(sourceKeys);
+  const { sources, failed, retry, again } = useSources(sourceKeys);
   const fields = useMemo(() => mergeFields(sourceKeys.map((id) => sources[id]).filter((s) => !!s)), [sourceKeys, sources]);
   const allFields = useMemo(() => Object.values(fields), [fields]);
   const complete = sourceKeys.every((id) => sources[id]);
@@ -85,7 +85,13 @@ export function DashboardBody({
     );
     setOpen(null);
   };
-  const nameOf = (w: AnyWidget) => (isLocked(w) ? tw("locked") : chartName(w.chart, sources[keyOf(w.chart.query.source)]?.fields));
+  // by source: how often its calculated measures changed while the page is open
+  const [versions, setVersions] = useState<Record<string, number>>({});
+  const onMeasures = useCallback((key: string) => {
+    again(key);
+    setVersions((v) => ({ ...v, [key]: (v[key] ?? 0) + 1 }));
+  }, [again]);
+  const nameOf = (w: AnyWidget) => (isLocked(w) ? tw("locked") : chartName(w.chart, sources[keyOf(w.chart.query.source)]?.fields, sources[keyOf(w.chart.query.source)]?.measures));
   const filterName = (dimension: string) => filters.find((f) => f.dimension === dimension)?.label || fieldName(dimension, allFields, complete);
 
   return (
@@ -141,6 +147,8 @@ export function DashboardBody({
                 ready={source !== undefined || !byQuestion}
                 onRetryFields={sourceKey !== null && failed.includes(sourceKey) ? retry : undefined}
                 fields={source?.fields ?? null}
+                calculated={source?.measures}
+                version={sourceKey === null ? 0 : versions[sourceKey]}
                 filterName={filterName}
                 editing={!!edit}
                 handle={handle}
@@ -153,7 +161,7 @@ export function DashboardBody({
         </DashboardGrid>
       )}
       {edit && open !== null && (open === "new" || edited) && (
-        <ChartEditor chart={edited?.chart ?? null} onDone={done} onClose={() => setOpen(null)} onPending={onPending} />
+        <ChartEditor chart={edited?.chart ?? null} onDone={done} onClose={() => setOpen(null)} onPending={onPending} onMeasures={onMeasures} />
       )}
     </div>
   );

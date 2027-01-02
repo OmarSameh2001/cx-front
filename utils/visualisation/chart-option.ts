@@ -1,6 +1,6 @@
 import type { EChartsCoreOption } from "echarts/core";
 
-import type { ChartType, QueryResult } from "@/dto/visualisation/dashboard";
+import type { Mark, QueryResult } from "@/dto/visualisation/dashboard";
 import { compactNumber, dayOf, numberText, valueText, type Writing } from "./format";
 import { slicesOf, type Plot, type PlotNote, type PlotSeries, type Slice } from "./plot";
 
@@ -15,6 +15,8 @@ export interface ChartColours {
   // the small slices of a pie, together
   rest: string;
   text: string;
+  // on a coloured cell, or beside a spot
+  strongText: string;
   grid: string;
   // what the chart lies on
   surface: string;
@@ -41,6 +43,7 @@ export interface ChartContext {
   slots: Record<string, number>;
   // of the drawing, in pixels
   width: number;
+  height: number;
   labels: QueryResult["labels"];
   measureName: (key: string) => string;
   // the smaller slices together
@@ -61,7 +64,19 @@ export interface Drawing {
   // drawn by the page as text beside a swatch
   legend: LegendItem[];
   notes: PlotNote[];
+  // from the palest to the strongest, where a colour is an amount
+  range?: [number, number];
+  /** What was clicked, as the chart's values; null: nothing of its own. */
+  markAt: (clicked: Clicked) => Mark | null;
 }
+
+export interface Clicked {
+  dataIndex?: number;
+  seriesId?: string;
+}
+
+// those drawn from a plot; the others have a file of their own
+export type PlottedType = "bar" | "stacked_bar" | "line" | "pie";
 
 /**
  * Text of a label, kept in its own direction: the drawing itself is laid out
@@ -81,7 +96,7 @@ export function seriesName(series: PlotSeries, plot: Plot, ctx: Pick<ChartContex
 }
 
 /** What has a colour of its own on this chart: the keys assignSlots() takes. */
-export function colouredKeys(type: ChartType, plot: Plot, canAdd: boolean): string[] {
+export function colouredKeys(type: PlottedType, plot: Plot, canAdd: boolean): string[] {
   if (type !== "pie") return plot.series.map((s) => s.key);
   return slicesOf(plot, canAdd).slices.filter((s) => s.value !== undefined).map((s) => s.key);
 }
@@ -107,6 +122,10 @@ function pieDrawing(plot: Plot, canAdd: boolean, ctx: ChartContext): Drawing {
   const percent = (s: Slice) =>
     new Intl.NumberFormat(ctx.writing.locale, { style: "percent", maximumFractionDigits: 0 }).format(total > 0 ? s.amount / total : 0);
   return {
+    markAt: ({ dataIndex }) => {
+      const slice = slices[dataIndex ?? -1];
+      return slice?.value === undefined || !plot.category ? null : [{ field: plot.category.key, value: slice.value }];
+    },
     legend: slices.map((s) => ({ key: s.key, name: name(s), slot: slotOf(s) })),
     notes: [...plot.notes, ...notes],
     option: {
@@ -145,7 +164,7 @@ function pieDrawing(plot: Plot, canAdd: boolean, ctx: ChartContext): Drawing {
 }
 
 // the page's own element is the whole tooltip: colours and direction are its classes
-const tooltipBase = {
+export const tooltipBase = {
   confine: true,
   backgroundColor: "transparent",
   borderWidth: 0,
@@ -154,10 +173,10 @@ const tooltipBase = {
 };
 
 /** What a chart draws. `canAdd`: its measure is a count or a sum. */
-export function drawingOf(type: Exclude<ChartType, "table" | "kpi">, plot: Plot, canAdd: boolean, ctx: ChartContext): Drawing {
+export function drawingOf(type: PlottedType, plot: Plot, canAdd: boolean, ctx: ChartContext): Drawing {
   if (type === "pie") return pieDrawing(plot, canAdd, ctx);
   const { category } = plot;
-  if (!category) return { option: {}, legend: [], notes: plot.notes };
+  if (!category) return { option: {}, legend: [], notes: plot.notes, markAt: () => null };
   const { locale } = ctx.writing;
   const names = ctx.labels[category.key];
   const year = needsYear(plot);
@@ -172,7 +191,15 @@ export function drawingOf(type: Exclude<ChartType, "table" | "kpi">, plot: Plot,
   const slanted = !everyLabel && category.type !== "date" && room + 8 >= SLANTED_LABEL;
   const line = type === "line";
 
+  const stacked = type === "stacked_bar";
+
   return {
+    markAt: ({ dataIndex, seriesId }) => {
+      const s = plot.series.find((one) => one.key === seriesId);
+      if (!s || dataIndex === undefined || dataIndex >= plot.categories.length) return null;
+      const at: Mark = [{ field: category.key, value: plot.categories[dataIndex] }];
+      return plot.split && s.value !== undefined ? [...at, { field: plot.split.key, value: s.value }] : at;
+    },
     legend: plot.series.length > 1 ? plot.series.map((s, i) => ({ key: s.key, name: seriesNames[i], slot: slotOf(s) })) : [],
     notes: plot.notes,
     option: {
@@ -227,9 +254,10 @@ export function drawingOf(type: Exclude<ChartType, "table" | "kpi">, plot: Plot,
         splitLine: { lineStyle: { color: ctx.colours.grid, type: "solid", width: 1 } },
       },
       // the axis turns the categories around, but not the bars of each
-      series: (ctx.rtl && !line ? [...plot.series].reverse() : plot.series).map((s) => {
+      series: (ctx.rtl && !line && !stacked ? [...plot.series].reverse() : plot.series).map((s) => {
         const colour = ctx.colours.series[slotOf(s)];
-        return line ? lineSeries(s, colour, ctx) : barSeries(s, colour);
+        if (line) return lineSeries(s, colour, ctx);
+        return stacked ? stackedSeries(s, colour, ctx) : barSeries(s, colour);
       }),
     },
   };
@@ -244,6 +272,18 @@ function barSeries(s: PlotSeries, colour: string) {
     itemStyle: { color: colour },
     // rounded where the value ends, square on the baseline
     data: s.data.map((n) => (n === null ? null : { value: n, itemStyle: { borderRadius: n < 0 ? [0, 0, 4, 4] : [4, 4, 0, 0] } })),
+  };
+}
+
+function stackedSeries(s: PlotSeries, colour: string, ctx: ChartContext) {
+  return {
+    type: "bar",
+    id: s.key,
+    stack: "all",
+    barMaxWidth: 32,
+    // the parts are told apart by a gap
+    itemStyle: { color: colour, borderColor: ctx.colours.surface, borderWidth: 1 },
+    data: s.data,
   };
 }
 

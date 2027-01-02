@@ -48,27 +48,31 @@ interface Loaded {
  * nothing is asked yet.
  */
 export function useQueryResult({
-  query, filters, delay = 0, queued = true,
+  query, filters, delay = 0, queued = true, places = false, version = 0,
 }: {
   query: Query | null;
   filters: FilterRequest[];
   // after the last change, before it is asked
   delay?: number;
   queued?: boolean;
+  // for a map: also where the units are
+  places?: boolean;
+  // moved when a calculated measure changed: the query names it only by its id
+  version?: number;
 }) {
   const t = useTranslations("visualisation.widget");
   const [attempt, setAttempt] = useState(0);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   // by content: the page makes a new object on every edit
-  const asked = query && JSON.stringify({ query, filters });
-  const key = asked && `${attempt}|${asked}`;
+  const asked = query && JSON.stringify({ query, filters, places });
+  const key = asked && `${attempt}|${version}|${asked}`;
 
   useEffect(() => {
     if (!asked || !key) return;
-    const { query: sent, filters: following } = JSON.parse(asked) as { query: Query; filters: FilterRequest[] };
+    const { query: sent, filters: following, places: located } = JSON.parse(asked) as { query: Query; filters: FilterRequest[]; places: boolean };
     const controller = new AbortController();
     const { signal } = controller;
-    const ask = () => patiently(() => service.query(sent, following, signal), signal);
+    const ask = () => patiently(() => service.query(sent, following, signal, located), signal);
     const timer = setTimeout(() => {
       (queued ? inTurn(ask, signal) : ask())
         .then((result) => {

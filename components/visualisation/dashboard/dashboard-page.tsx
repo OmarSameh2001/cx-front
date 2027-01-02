@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { Loader2, Pencil, RefreshCw, Save } from "lucide-react";
+import { Loader2, Pencil, RefreshCw, Save, Share2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import { LoadingLabel } from "@/components/loading/loading-label";
@@ -15,6 +15,7 @@ import { useUnsavedGuard } from "../use-unsaved-guard";
 import { BrokenNotice } from "./broken-notice";
 import { DashboardBody } from "./dashboard-body";
 import { BackToList, PageMessage } from "./page-message";
+import { SharingDialog } from "./sharing-dialog";
 
 const service = new DashboardService();
 
@@ -43,6 +44,7 @@ export default function DashboardPage({ id }: { id: number }) {
   // null: only looked at
   const [draft, setDraft] = useState<Draft | null>(null);
   const [saving, setSaving] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const [problem, setProblem] = useState<{ kind: "conflict" } | { kind: "failed"; message: string } | null>(null);
   const alive = useRef(true);
   useEffect(() => {
@@ -241,14 +243,21 @@ export default function DashboardPage({ id }: { id: number }) {
               </button>
             </>
           ) : (
-            saved.can_edit &&
-            !hidden && (
-              // a phone only shows dashboards
-              <button type="button" className={`${button} max-md:hidden`} onClick={() => setDraft(draftOf(saved))}>
-                <Pencil className="h-4 w-4" aria-hidden="true" />
-                {tc("edit")}
-              </button>
-            )
+            <>
+              {saved.can_share && (
+                <button type="button" className={button} onClick={() => setSharing(true)}>
+                  <Share2 className="h-4 w-4" aria-hidden="true" />
+                  {t("share")}
+                </button>
+              )}
+              {saved.can_edit && !hidden && (
+                // a phone only shows dashboards
+                <button type="button" className={`${button} max-md:hidden`} onClick={() => setDraft(draftOf(saved))}>
+                  <Pencil className="h-4 w-4" aria-hidden="true" />
+                  {tc("edit")}
+                </button>
+              )}
+            </>
           )}
         </div>
       </header>
@@ -272,6 +281,16 @@ export default function DashboardPage({ id }: { id: number }) {
         onPending={setPending}
         empty={<p>{saved.can_edit ? t("emptyCanEdit") : t("empty")}</p>}
       />
+      {sharing && (
+        <SharingDialog
+          id={id}
+          onClose={() => setSharing(false)}
+          onDone={(visibility) => {
+            setSaved((s) => s && { ...s, visibility });
+            setSharing(false);
+          }}
+        />
+      )}
     </div>
   );
 }
