@@ -16,7 +16,7 @@ export interface SimulationRequest {
   decisions?: Record<string, string[]>;
 }
 
-export type SimulationFlag = "no_approver" | "requester_excluded" | "not_written" | "not_sent" | "lookup_hidden";
+export type SimulationFlag = "no_approver" | "requester_excluded" | "not_written" | "not_sent" | "lookup_hidden" | "response_assumed";
 
 export interface SimulationStep {
   n: number;

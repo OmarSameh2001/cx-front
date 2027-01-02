@@ -462,6 +462,27 @@ test("what an unfinished workflow needs is listed, and each entry leads to its s
   expect((await world.read(made.id)).status).toBe("live");
 });
 
+test("the trigger's condition and fields are only there with an event, or while they are set", async () => {
+  const draft = (config: object) => documentOf([node("t", "trigger", "Request", config), node("end", "end", "Finish")], [["t", "next", "end"]]);
+  const made = await world.workflow(`Started ${world.run}`, draft({ form_id: plain.id }));
+  const page = await openEditor(made.id);
+  const trigger = await open(page, "trigger", "Request");
+  const own = [S.trigger.filter, S.fields.title].map((name) => trigger.getByRole("group", { name, exact: true }));
+  for (const one of own) await expect(one).toBeVisible();
+  await trigger.getByLabel(S.trigger.submitted, { exact: true }).uncheck();
+  await expect(trigger.getByText(S.trigger.noEvents)).toBeVisible();
+  for (const one of own) await expect(one).toHaveCount(0);
+  await expectSaved(page);
+
+  // set before: still there to be removed, as publishing asks
+  const old = await world.workflow(`Started before ${world.run}`, draft({ events: [], fields: { total: 7 } }));
+  const other = await openEditor(old.id);
+  const settings = await open(other, "trigger", "Request");
+  await expect(settings.getByRole("group", { name: S.fields.title, exact: true })).toBeVisible();
+  await publishButton(other).click();
+  await expect(other.getByRole("region", { name: C.issues.title, exact: true }).getByText("The trigger's fields aren't worked out")).toBeVisible();
+});
+
 test("a lost answer to a save: undoing and publishing gives what the page shows", async () => {
   const made = await world.workflow(`Lost ${world.run}`, smallDocument());
   const page = await openEditor(made.id);

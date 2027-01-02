@@ -569,7 +569,7 @@ respond sender late; SN=$SUB; settle; look "$SN"; RAN=$(run_id ${WF[late]})
 call A PATCH "/forms/${FORM[late]}" '{"settings":{"anonymous":true}}'; need 200 "a form is made anonymous later"
 OF_ANON="/audit/events?entity_type=workflow_instance&entity_id=$RAN"; TODAY=$(date -u +%Y-%m-%d)
 call A GET "$OF_ANON&limit=1"; truthy "d.items.length===1&&d.items[0].occurred_at.includes('T00:00:00')" "the log dates its entries by the day"
-CUR=$(get "d.next_cursor"); [[ "$(printf '%s==' "$CUR" | base64 -d 2>/dev/null)" =~ ^[0-9]+$ ]] && pass "  and the cursor holds no time" || bad "the cursor says more than an id: $CUR"
+CUR=$(get "d.next_cursor"); [[ "$(printf '%s==' "$CUR" | base64 -d 2>/dev/null)" =~ ^[0-9]+$ || "$CUR" =~ ^~gAAAA[A-Za-z0-9_-]+$ ]] && pass "  and the cursor holds no time, and is sealed if that tells it" || bad "the cursor says more than an id: $CUR"
 FIRST=$(get "d.items[0].id"); call A GET "$OF_ANON&limit=1&cursor=$CUR"; truthy "d.items.length===1&&d.items[0].id<$FIRST" "  and goes on to the next entry"
 call B GET "/audit/events?cursor=$CUR"; expect 422 "  but is nothing to B"
 call A GET "$OF_ANON&occurred_from=${TODAY}T00:00:01Z"; truthy "d.items.length===0" "narrowing the time down finds none of them"

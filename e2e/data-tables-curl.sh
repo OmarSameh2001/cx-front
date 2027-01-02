@@ -19,6 +19,7 @@
 #   Usage: bash e2e/data-tables-curl.sh    one line per check; exits 1 on any finding
 #          bash e2e/data-tables-curl.sh remove A_ORG B_ORG    after a KEEP=1 run
 set -u
+export WORKFLOW_CHECKS_PER_MINUTE=1000 WORKFLOW_SIMULATIONS_PER_MINUTE=1000 IMPORTS_PER_MINUTE=1000  # one admin does it all
 PORT="${PORT:-8028}"
 API="http://localhost:$PORT"
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -402,9 +403,9 @@ file ids.xlsx "[[\"id\",\"code\"],[$S1,\"x\"],[2147483647,\"y\"]]"
 upload writer "$ORD" ids.xlsx true id; truthy "d.errors.length===2&&d.errors.every(e=>e.code==='data_tables.row_not_found')" "ids of no row, or of another table's"
 upload reader "$SUP" good.xlsx false; refused 403 data_tables.write_denied "the reader imports"
 printf 'nope' > "$TMP/nope.xlsx"; upload writer "$ORD" nope.xlsx false; refused 422 imports.not_a_workbook "a file that is no workbook"
-# two files at once with the same new key
+# two files at once with the same new key. An organisation imports one at a time: the others are saved after it, or told to try again
 file same.xlsx '[["code","amount"],["ONCE",1]]'
-pids=(); for _ in 1 2 3 4; do (upload writer "$ORD" same.xlsx true code; [ "$CODE" = 200 ] || bad "$CODE the same file at once :: $BODY") & pids+=($!); done; wait "${pids[@]}"
+pids=(); for _ in 1 2 3 4; do (upload writer "$ORD" same.xlsx true code; [ "$CODE" = 200 ] || [ "$CODE$(get d.error)" = 503common.busy ] || bad "$CODE the same file at once :: $BODY") & pids+=($!); done; wait "${pids[@]}"
 call A GET "/data-tables/$ORD/rows?filter=code:eq:ONCE"; truthy "d.total===1" "the same file four times at once adds one row"
 
 echo "export"

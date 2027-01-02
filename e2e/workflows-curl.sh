@@ -25,6 +25,7 @@
 #   Usage: bash e2e/workflows-curl.sh    one line per check; exits 1 on any finding
 #          bash e2e/workflows-curl.sh remove A_ORG B_ORG    after a KEEP=1 run
 set -u
+export WORKFLOW_CHECKS_PER_MINUTE=1000 WORKFLOW_SIMULATIONS_PER_MINUTE=1000 IMPORTS_PER_MINUTE=1000  # one admin does it all
 PORT="${PORT:-8027}"
 API="http://localhost:$PORT"
 HERE="$(cd "$(dirname "$0")" && pwd)"

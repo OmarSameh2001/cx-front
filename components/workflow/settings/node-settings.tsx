@@ -171,6 +171,9 @@ function of<T extends NodeType>(node: NodeOf<T>, onChange: NodeSettingsProps["on
 function TriggerSettings({ config, set }: ConfigProps<"trigger">) {
   const t = useTranslations("workflowSettings.trigger");
   const { readOnly } = useSettings();
+  // without an event only another workflow starts it, and then neither of the
+  // last two is used. What is set already stays in sight, to be removed
+  const byItself = config.events.length > 0;
   return (
     <>
       <SettingGroup anchor="config.events" label={t("events")}>
@@ -203,8 +206,12 @@ function TriggerSettings({ config, set }: ConfigProps<"trigger">) {
           />
         )}
       </Setting>
-      <RuleEditor anchor="config.filter" label={t("filter")} hint={t("filterHint")} rule={config.filter} onChange={(filter) => set({ filter })} />
-      <MappedFields value={config.fields} onChange={(fields) => set({ fields })} />
+      {(byItself || config.filter !== null) && (
+        <RuleEditor anchor="config.filter" label={t("filter")} hint={t("filterHint")} rule={config.filter} onChange={(filter) => set({ filter })} />
+      )}
+      {(byItself || Object.keys(config.fields).length > 0) && (
+        <MappedFields value={config.fields} onChange={(fields) => set({ fields })} />
+      )}
     </>
   );
 }

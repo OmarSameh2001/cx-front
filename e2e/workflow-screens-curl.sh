@@ -44,6 +44,7 @@
 #   Usage: bash e2e/workflow-screens-curl.sh    one line per check; exits 1 on any finding
 #          bash e2e/workflow-screens-curl.sh remove    after a KEEP=1 run
 set -u
+export WORKFLOW_CHECKS_PER_MINUTE=1000 WORKFLOW_SIMULATIONS_PER_MINUTE=1000 IMPORTS_PER_MINUTE=1000  # one admin does it all
 PORT="${PORT:-8038}"
 TRIES="${TRIES:-4}"
 SELF=workflow-screens-curl.sh

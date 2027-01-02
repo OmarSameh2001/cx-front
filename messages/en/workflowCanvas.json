@@ -238,7 +238,8 @@
       "requester_excluded": "The sender is left out: nobody approves their own request.",
       "not_written": "Nothing is written in a simulation.",
       "not_sent": "No message is sent in a simulation.",
-      "lookup_hidden": "Something here isn't shown: you can't look it up."
+      "lookup_hidden": "Something here isn't shown: you can't look it up.",
+      "response_assumed": "A rule here, or of the form, reads when or how often the response was sent, or its hidden fields. The simulation takes it as on time, a first attempt and without hidden fields."
     }
   }
 }

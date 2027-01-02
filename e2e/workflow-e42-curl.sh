@@ -335,7 +335,14 @@ flow() { # flow KEY DOCUMENT [JAR]: publishes it, as "KEY <stamp>"
   local by="${3:-A}"
   call "$by" POST /workflows "{\"name\":\"$1 $S\",\"document\":$2}"; need 201 "$by's workflow $1"
   get d.id > "$TMP/wf.$1"
-  call "$by" POST "/workflows/$(get d.id)/publish" "" -H "If-Match: $(get d.draft_etag)"; need 200 "$1 is published"
+  # a few at a time in one organisation (common/at_once.py), and these are published side by side
+  local id etag try; id="$(get d.id)"; etag="$(get d.draft_etag)"
+  for try in 1 2 3 4 5 6 7 8 9 10; do
+    call "$by" POST "/workflows/$id/publish" "" -H "If-Match: $etag"
+    [ "$CODE" = 503 ] || break
+    sleep 1
+  done
+  need 200 "$1 is published"
 }
 emp() { echo "{kind:'employee',employee_id:${ID[$1]}}"; }
 # ask MODE "NAME..." [MORE]: an approval step by these people

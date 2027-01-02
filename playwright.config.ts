@@ -54,6 +54,12 @@ const PUBLIC_LIMITS_ENV = {
   // one machine; the limits themselves are tested in cx-api/tests
   PASSWORD_FORGOTS_PER_HOUR_PER_IP: "1000",
   PASSWORD_RESETS_PER_MINUTE_PER_IP: "1000",
+  // one admin publishes, checks, imports and delegates for every spec
+  WORKFLOW_CHECKS_PER_MINUTE: "1000",
+  WORKFLOW_SIMULATIONS_PER_MINUTE: "1000",
+  IMPORTS_PER_MINUTE: "1000",
+  DELEGATIONS_PER_MINUTE: "1000",
+  DELEGATIONS_PER_HOUR: "1000",
 };
 
 export default defineConfig({
