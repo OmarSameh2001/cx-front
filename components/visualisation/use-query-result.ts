@@ -17,6 +17,24 @@ export type QueryFailure =
   | { kind: "missing" }
   | { kind: "failed"; message: string };
 
+// an organisation's own database is asked a few things at a time; the rest is refused at once
+const BUSY = "datasets.outside_busy";
+const TRIES = 8;
+
+/** Asks again in a while, as long as the answer is that it's busy. */
+async function patiently<T>(ask: () => Promise<T>, signal: AbortSignal): Promise<T> {
+  for (let tried = 1; ; tried += 1) {
+    try {
+      return await ask();
+    } catch (e) {
+      if (signal.aborted || tried === TRIES || !(e instanceof HttpError) || e.code !== BUSY) throw e;
+      // not all of a page's charts at the same moment again
+      await new Promise((done) => setTimeout(done, 500 * tried + Math.random() * 500));
+      if (signal.aborted) throw e;
+    }
+  }
+}
+
 interface Loaded {
   key: string;
   result: QueryResult | null;
@@ -50,7 +68,7 @@ export function useQueryResult({
     const { query: sent, filters: following } = JSON.parse(asked) as { query: Query; filters: FilterRequest[] };
     const controller = new AbortController();
     const { signal } = controller;
-    const ask = () => service.query(sent, following, signal);
+    const ask = () => patiently(() => service.query(sent, following, signal), signal);
     const timer = setTimeout(() => {
       (queued ? inTurn(ask, signal) : ask())
         .then((result) => {

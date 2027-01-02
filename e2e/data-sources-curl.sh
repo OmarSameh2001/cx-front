@@ -82,13 +82,13 @@ need() { [ "$CODE" = "$1" ] || stop "$2 -> $CODE $BODY"; }
 api_py() { (cd "$API_DIR" && PYTHONUTF8=1 "$PY" "$@"); }
 
 outside() { # outside make|drop : the outside database, on this machine only
-  api_py - "$1" "$S" "$TMP/outside.json" <<'PYEOF'
+  api_py - "$1" "$S" "$TMP/outside.json" "${2:-}" <<'PYEOF'
 import json, os, sys
 import psycopg2
 from dotenv import load_dotenv
 from sqlalchemy.engine import make_url
 load_dotenv(".env")
-what, s, out = sys.argv[1:]
+what, s, out = sys.argv[1:4]
 url = make_url(os.environ["MIGRATIONS_DATABASE_URL"])
 if url.host not in ("127.0.0.1", "localhost"):
     sys.exit("the database isn't on this machine")
@@ -96,23 +96,32 @@ def at(name):
     c = psycopg2.connect(host=url.host, port=url.port, user=url.username, password=url.password, dbname=name)
     c.autocommit = True
     return c.cursor()
+if what == "move":
+    import psycopg2 as pg
+    c = pg.connect(host=url.host, port=url.port, user=url.username, password=url.password, dbname=f"ds_ext_{s}")
+    c.autocommit = True
+    c.cursor().execute("ALTER TABLE moving RENAME " + sys.argv[4])
+    sys.exit()
 name, reader, writer = f"ds_ext_{s}", f"ds_reader_{s}", f"ds_writer_{s}"
 c = at("postgres")
 if what == "drop":
     c.execute(f"DROP DATABASE IF EXISTS {name} WITH (FORCE)")
-    for role in (reader, writer):
+    for role in (reader, writer, f"ds_part_{s}"):
         c.execute(f"DROP ROLE IF EXISTS {role}")
     sys.exit()
 c.execute(f"CREATE DATABASE {name}")
-for role in (reader, writer):
+for role in (reader, writer, f"ds_part_{s}"):
     c.execute(f"CREATE ROLE {role} LOGIN PASSWORD 'pw-{role}'")
 c = at(name)
 c.execute('''CREATE TABLE orders (id int, city text, total numeric(10,2), paid boolean, day date, at timestamptz, "odd""; DROP TABLE orders; --" int, blob json);
 INSERT INTO orders VALUES (1,'Cairo',10.50,true,'2026-01-05','2026-01-31 21:00+00',1,'{}'),(2,'Cairo',4.50,false,'2026-02-05','2026-02-01 00:00+00',2,'{}'),
 (3,'Muscat',7,true,'2026-02-06',NULL,3,'{}'),(4,NULL,NULL,NULL,NULL,NULL,NULL,NULL);
 CREATE TABLE hidden (secret text); INSERT INTO hidden VALUES ('hidden-value');
+CREATE TABLE old (n int, d date); INSERT INTO old VALUES (1,'0044-03-15 BC');
+CREATE TABLE moving (a text, b int); INSERT INTO moving VALUES ('x',1);
 CREATE VIEW slow AS SELECT 1 AS n, pg_sleep(60)::text AS z;''')
-c.execute(f"GRANT SELECT ON orders, slow TO {reader}; GRANT SELECT, INSERT ON orders TO {writer}")
+c.execute(f"GRANT SELECT ON orders, slow, old, moving TO {reader}; GRANT SELECT, INSERT ON orders TO {writer}")
+c.execute(f"GRANT SELECT, UPDATE (total) ON orders TO ds_part_{s}")
 json.dump({"host": "127.0.0.1", "port": url.port, "database": name, "username": reader, "password": f"pw-{reader}",
            "table": "orders", "verify_tls": False}, open(out, "w"))
 PYEOF
@@ -246,6 +255,7 @@ CONN="$(cat "$TMP/outside.json")"
 conn() { printf '%s' "$CONN" | js "JSON.stringify({...d,$1})"; }
 pgds() { printf '{"name":"%s %s","kind":"%s","connection":%s}' "$1" "$S" "${3:-postgres}" "$2"; }
 call A POST /datasets/database "$(pgds Writer "$(conn "username:'ds_writer_$S',password:'pw-ds_writer_$S'")")"; refused 422 datasets.outside_writable "a user who can write is refused"
+call A POST /datasets/database "$(pgds Part "$(conn "username:'ds_part_$S',password:'pw-ds_part_$S'")")"; refused 422 datasets.outside_writable "nor one who can write a single column"
 call A POST /datasets/database "$(pgds Wrong "$(conn "password:'nope'")")"; refused 422 datasets.outside_unreachable "a wrong password says no more than that"
 call A POST /datasets/database "$(pgds Hidden "$(conn "table:'hidden'")")"; expect 422 "a table the user can't read"
 call A POST /datasets/database "$(pgds Orders "$CONN")"; expect 201 "a table of it"
@@ -262,6 +272,17 @@ call A PUT "/datasets/$EX/database" "$(conn "host:'127.0.0.1',password:''")"; ex
 call A POST /datasets/database "$(pgds Slow "$(conn "table:'slow'")")"; expect 201 "a view that never ends"
 T0=$(date +%s); ask A "$(q "{\"type\":\"dataset\",\"dataset_id\":$(get d.id)}" "$CNT" '[{"field":"columns.z"}]')"
 refused 504 datasets.outside_timeout "is stopped"; [ $(( $(date +%s) - T0 )) -le 8 ] && pass "in time" || bad "too late"
+call A POST /datasets/database "$(pgds Old "$(conn "table:'old'")")"; need 201 old
+ask A "$(q "{\"type\":\"dataset\",\"dataset_id\":$(get d.id)}" "$CNT" '[{"field":"columns.d"}]')"; refused 422 datasets.outside_failed "a date before the year 1"
+call A POST /datasets/database "$(pgds Moving "$(conn "table:'moving'")")"; need 201 moving; MV=$(get d.id); MQ="$(q "{\"type\":\"dataset\",\"dataset_id\":$MV}" "$CNT" '[{"field":"columns.a"}]')"
+ask A "$MQ"; rows_are '[{"columns.a":"x","n":1}]' "a table before it changes"
+call A POST /dashboards "$(dash "Moving $S" "$(widget w1 "$(chart bar "By a" "{\"type\":\"dataset\",\"dataset_id\":$MV}" "$CNT" '[{"field":"columns.a"}]')")")"; need 201 dashboard; MD=$(get d.id)
+outside move "a TO z"; ask A "$MQ"; refused 422 datasets.outside_changed "a column renamed under a chart"
+call A GET "/datasets/$MV"; truthy 'd.drift.length===1&&d.drift[0].name==="a"' "marks the dataset without a refresh"
+call A GET "/dashboards/$MD/broken"; truthy 'd.items.length===1&&d.items[0].missing[0].label==="a"' "and its dashboard names the chart"
+outside move "z TO a"; ask A "$MQ"; rows_are '[{"columns.a":"x","n":1}]' "once it is back the chart works, by itself"
+call A GET "/datasets/$MV"; truthy 'd.drift.length===0' "and the mark is gone"
+call A GET "/dashboards/$MD/broken"; truthy 'd.items.length===0' "there too"
 if [ -n "$MYSQL_PORT" ]; then
   MY="{\"host\":\"127.0.0.1\",\"port\":$MYSQL_PORT,\"database\":\"shop\",\"username\":\"reader\",\"password\":\"pw-reader\",\"table\":\"orders\",\"verify_tls\":false}"
   call A POST /datasets/database "$(pgds MyWriter "$(printf '%s' "$MY" | js 'JSON.stringify({...d,username:"writer",password:"pw-writer"})')" mysql)"; refused 422 datasets.outside_writable "MySQL: a user who can write is refused"
@@ -344,7 +365,11 @@ with system_session() as db:
     sys.exit(any("pw-" in r or "tok-" in r for r in db.scalars(text("SELECT datasets::text FROM datasets"))))
 PYEOF
 grep -q "pw-ds_\|tok-$S" "$TMP/api.log" "$TMP/api2.log" && bad "a secret is in the API's log" || pass "nor has the API's log"
+call A GET /roles; person boss "$A_UNIT" "$(get '(d.items||d).find(r=>r.is_system).id')"
 call A DELETE "/datasets/$DS"; expect 204 "deleted"
+call boss GET "/dashboards/$DB"; truthy 'd.can_edit&&d.can_delete' "another admin still opens its dashboard, and may mend it"
+call boss GET /dashboards; truthy "d.items.some(x=>x.id===$DB)" "and finds it"
+call given GET "/dashboards/$DB"; expect 404 "nobody else does"
 call A GET "/dashboards/queries?source=dataset:$DS"; truthy 'd.items.length===0' "its saved queries went too"
 call A GET "/dashboards/$DB"; expect 200 "its dashboard still opens for who made it"
 ask A "$(q "$SRC")"; refused 404 datasets.not_found "and its chart says it is gone"
