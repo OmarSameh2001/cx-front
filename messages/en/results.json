@@ -73,5 +73,32 @@
   "otherAnswers": "\"Other\" answers",
   "rankOption": "Option",
   "rankAverage": "Average place",
-  "rankFirst": "Ranked first"
+  "rankFirst": "Ranked first",
+  "charts": {
+    "choose": "Choose charts",
+    "title": "Charts of these results",
+    "hint": "Choose what each question is shown as. New versions and copies of the form keep it, and so does its ready-made dashboard.",
+    "hidden": "{count, plural, one {# question is hidden} other {# questions are hidden}}",
+    "section": "Section",
+    "questionHidden": "Not shown in the results.",
+    "reset": "Usual charts",
+    "saved": "Charts saved.",
+    "answer": "Answer",
+    "count": "Answers",
+    "share": "Share",
+    "kinds": {
+      "average": "Average",
+      "bar": "Bars",
+      "pie": "Pie",
+      "table": "Table",
+      "nps": "NPS",
+      "answers": "Written answers"
+    }
+  },
+  "metrics": {
+    "title": "Metrics",
+    "hint": "Your own calculations over this form's finished responses. Any dashboard with charts of this form can use them.",
+    "failed": "The metrics couldn't be loaded",
+    "statusLeft": "Metrics count finished responses only, so the status filter doesn't apply to them."
+  }
 }

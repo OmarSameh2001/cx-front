@@ -33,6 +33,27 @@ const MapDrawing = dynamic(() => import("./map-drawing"), { ssr: false, loading:
 
 const DRAWN: DrawnType[] = ["bar", "stacked_bar", "line", "pie", "heatmap", "scatter"];
 
+/** What a chart's measures and columns are called, on the page and in its CSV. */
+export function useColumnNames(chart: Chart, result: QueryResult | null, fields: SourceField[] | null) {
+  const { fieldName, measureName } = useNames();
+  const nameOfMeasure = useCallback(
+    (key: string) => {
+      const measure = chart.query.measures.find((m) => m.name === key);
+      if (!measure) return key;
+      // a calculated measure's name comes with its numbers
+      const told = measure.agg === "calculated" ? result?.columns.find((c) => c.key === key)?.label : "";
+      return told || measureName(measure, fields);
+    },
+    [chart, result, fields, measureName],
+  );
+  const columnName = (column: ResultColumn) => {
+    if (column.kind === "measure") return nameOfMeasure(column.key);
+    const own = chart.query.dimensions.find((d) => d.field === column.key)?.label;
+    return own || (!isShared(column.key) && column.label) || fieldName(column.key, fields);
+  };
+  return { nameOfMeasure, columnName };
+}
+
 /** A chart and the answer to its query: drawn, or as a table. */
 export function ChartView({
   chart, result, fields, name, asTable = false, onMark,
@@ -46,27 +67,11 @@ export function ChartView({
   onMark?: (mark: Mark) => void;
 }) {
   const t = useTranslations("visualisation.chart");
-  const { fieldName, measureName } = useNames();
+  const { nameOfMeasure, columnName } = useColumnNames(chart, result, fields);
   const { locale } = useWriting();
   const plot = useMemo(() => plotOf(chart, result), [chart, result]);
   const table = useMemo(() => (plot ? tableOf(chart, result, plot) : null), [chart, result, plot]);
   const funnel = useMemo(() => (plot && chart.type === "funnel" ? stepsOf(result, plot) : null), [chart, result, plot]);
-
-  const nameOfMeasure = useCallback(
-    (key: string) => {
-      const measure = chart.query.measures.find((m) => m.name === key);
-      if (!measure) return key;
-      // a calculated measure's name comes with its numbers
-      const told = measure.agg === "calculated" ? result.columns.find((c) => c.key === key)?.label : "";
-      return told || measureName(measure, fields);
-    },
-    [chart, result, fields, measureName],
-  );
-  const columnName = (column: ResultColumn) => {
-    if (column.kind === "measure") return nameOfMeasure(column.key);
-    const own = chart.query.dimensions.find((d) => d.field === column.key)?.label;
-    return own || (!isShared(column.key) && column.label) || fieldName(column.key, fields);
-  };
 
   if (chart.type === "kpi") {
     const key = chart.query.measures[0]?.name;

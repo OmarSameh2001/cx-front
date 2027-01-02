@@ -1,16 +1,21 @@
 "use client";
 
+import { useMemo } from "react";
 import { useTranslations } from "next-intl";
+
+import { ChartView } from "@/components/visualisation/chart/chart-view";
 
 import type { FieldType } from "@/dto/form/form-field";
 import { NOT_APPLICABLE, OTHER } from "@/dto/form/question-config";
-import type { QuestionSummary } from "@/dto/results/results";
+import type { ChartKind, QuestionSummary } from "@/dto/results/results";
+import type { Chart, QueryResult } from "@/dto/visualisation/dashboard";
 import { formatNumber, percentOf } from "@/utils/results/format";
 
 // One question's answers, drawn the way its type is read (T2.7.2): bars per
 // option or point, NPS groups, a grid's counts, the latest texts. Every bar
-// carries its count, so nothing depends on colour or hovering.
-export default function QuestionChart({ number, question }: { number: number; question: QuestionSummary }) {
+// carries its count, so nothing depends on colour or hovering. `charts`: what
+// was chosen for the question (T4.8.2), in order.
+export default function QuestionChart({ number, question, charts }: { number: number; question: QuestionSummary; charts: ChartKind[] }) {
   const t = useTranslations("results");
   const tb = useTranslations("builder");
   const q = question;
@@ -34,12 +39,12 @@ export default function QuestionChart({ number, question }: { number: number; qu
           ))}
         </div>
       </header>
-      {q.answered === 0 ? <p className="text-sm text-muted-foreground">{t("noAnswers")}</p> : <Body question={q} />}
+      {q.answered === 0 ? <p className="text-sm text-muted-foreground">{t("noAnswers")}</p> : charts.map((kind) => <Body key={kind} question={q} kind={kind} />)}
     </section>
   );
 }
 
-function Body({ question: q }: { question: QuestionSummary }) {
+function Body({ question: q, kind }: { question: QuestionSummary; kind: ChartKind }) {
   const t = useTranslations("results");
   const tc = useTranslations("common");
   const ts = useTranslations("submissions");
@@ -52,20 +57,23 @@ function Body({ question: q }: { question: QuestionSummary }) {
     return q.labels?.[value] ?? value;
   };
   const choices = q.type === "single_choice" || q.type === "multi_choice";
+  const rows = q.distribution?.map((d) => ({ key: d.value, label: label(d.value), count: d.count }));
   return (
     <>
-      {q.nps && <NpsBar nps={q.nps} />}
-      {!q.nps && q.avg != null && (
+      {kind === "nps" && q.nps && <NpsBar nps={q.nps} />}
+      {kind === "average" && q.avg != null && (
         <dl className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
           <Figure name={t("average")} value={q.avg} />
           {!q.distribution && q.min != null && <Figure name={t("lowest")} value={q.min} />}
           {!q.distribution && q.max != null && <Figure name={t("highest")} value={q.max} />}
         </dl>
       )}
-      {q.distribution && <Bars rows={q.distribution.map((d) => ({ key: d.value, label: label(d.value), count: d.count }))} answered={q.answered} />}
-      {q.grid && <GridTable grid={q.grid} />}
-      {q.ranking && <RankingTable ranking={q.ranking} answered={q.answered} />}
-      {q.samples && q.samples.length > 0 && (
+      {kind === "bar" && rows && <Bars rows={rows} answered={q.answered} />}
+      {kind === "pie" && rows && <Pie rows={rows} name={q.question} />}
+      {kind === "table" && rows && <CountTable rows={rows} answered={q.answered} name={q.question} />}
+      {kind === "table" && q.grid && <GridTable grid={q.grid} />}
+      {kind === "table" && q.ranking && <RankingTable ranking={q.ranking} answered={q.answered} />}
+      {kind === "answers" && q.samples && q.samples.length > 0 && (
         <div className="flex flex-col gap-2">
           <p className="text-xs text-muted-foreground">{choices ? t("otherAnswers") : t("latestAnswers")}</p>
           <ul className="flex flex-col gap-2">
@@ -78,6 +86,63 @@ function Body({ question: q }: { question: QuestionSummary }) {
         </div>
       )}
     </>
+  );
+}
+
+type Counted = { key: string; label: string; count: number }[];
+
+// Drawn as a dashboard draws one
+function Pie({ rows, name }: { rows: Counted; name: string }) {
+  const t = useTranslations("results");
+  const { chart, result } = useMemo(() => {
+    const field = "answers.question";
+    const chart: Chart = {
+      schema: "chart/1.0", type: "pie", title: name,
+      query: {
+        schema: "query/1.0", source: { type: "form", form_id: 0 }, dimensions: [{ field }],
+        measures: [{ name: "count", agg: "count", label: t("responses") }], sort: [], limit: 1000,
+      },
+    };
+    const result: QueryResult = {
+      columns: [
+        { key: field, kind: "dimension", type: "choice", bucket: null, label: name, options: rows.map((r) => ({ value: r.key, label: r.label })) },
+        { key: "count", kind: "measure", type: "number", bucket: null, label: t("responses"), options: null },
+      ],
+      rows: rows.filter((r) => r.count > 0).map((r) => ({ [field]: r.key, count: r.count })),
+      labels: {}, truncated: false, scope: "organisation", timezone: "UTC", applied_filters: [],
+    };
+    return { chart, result };
+  }, [rows, name, t]);
+  return (
+    <div className="h-72">
+      <ChartView chart={chart} result={result} fields={null} name={name} />
+    </div>
+  );
+}
+
+function CountTable({ rows, answered, name }: { rows: Counted; answered: number; name: string }) {
+  const t = useTranslations("results");
+  return (
+    <div className="overflow-x-auto">
+      <table aria-label={name} className="min-w-full text-sm">
+        <thead>
+          <tr className="text-xs text-muted-foreground">
+            <th scope="col" className="text-start font-normal pb-1 pe-4">{t("charts.answer")}</th>
+            <th scope="col" className="text-end font-normal pb-1 pe-4">{t("charts.count")}</th>
+            <th scope="col" className="text-end font-normal pb-1">{t("charts.share")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.key} className="border-t border-border hover:bg-accent">
+              <td dir="auto" className="py-1.5 pe-4 text-foreground">{r.label}</td>
+              <td className="py-1.5 pe-4 text-end tabular-nums text-foreground">{r.count}</td>
+              <td className="py-1.5 text-end tabular-nums text-foreground" dir="ltr">{formatNumber(percentOf(r.count, answered))}%</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 

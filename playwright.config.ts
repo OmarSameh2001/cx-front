@@ -98,6 +98,10 @@ export default defineConfig({
       env: {
         EMAIL_PROVIDERS: process.env.EMAIL_PROVIDERS ?? "log",
         EMAIL_FROM: process.env.EMAIL_FROM ?? "CX <no-reply@cx.test>",
+        // PNG and PDF files of dashboards, drawn by the API itself here: needs
+        // cx-api's requirements-worker.txt
+        DASHBOARD_FILES: "true",
+        APP_URL: BASE_URL,
         ...SSO_MOCK_ENV,
         ...PUBLIC_LIMITS_ENV,
       },

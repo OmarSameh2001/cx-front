@@ -80,7 +80,9 @@
     "keep": "Keep editing",
     "formMissing": "One of the charts uses a source that was deleted or that you can't see, so nothing was saved. Remove the chart that says so, then save again.",
     "fieldsFailed": "Some questions or filter choices couldn't be loaded.",
-    "share": "Share"
+    "share": "Share",
+    "links": "Links",
+    "schedule": "Schedule"
   },
   "widget": {
     "locked": "Hidden chart",
@@ -95,7 +97,9 @@
     "ignored": "{count, plural, one {This filter doesn't apply here: {names}} other {These filters don't apply here: {names}}}",
     "comma": ", ",
     "fieldsFailed": "This source's fields couldn't be loaded, and a filter needs them.",
-    "records": "Show what is behind {name}"
+    "records": "Show what is behind {name}",
+    "csv": "Save {name} as CSV",
+    "notTaken": "This chart couldn't be worked out when the snapshot was taken."
   },
   "move": {
     "handle": "Move {name}: drag, or press for buttons",
@@ -498,5 +502,85 @@
     "unknown": "There is no number called {name}.",
     "saved": "Calculated measure saved.",
     "noNumber": "The formula has to give a number, not a yes or no."
+  },
+  "export": {
+    "as": "Save as {format}",
+    "making": "Making the file…",
+    "saved": "File saved.",
+    "failed": "The file couldn't be made. Please try again."
+  },
+  "shared": {
+    "note": "Opened by a link, only to look at. The numbers are the ones you may see.",
+    "goneTitle": "This link doesn't work",
+    "goneBody": "It is over, was taken back, or is for another organisation."
+  },
+  "snapshot": {
+    "note": "As it was on {at}.",
+    "notePeriod": "As it was on {at}, for {from} to {to}.",
+    "goneTitle": "Snapshot not found",
+    "goneBody": "Snapshots are kept for 30 days, and open only for the person they were sent to while they may open the dashboard."
+  },
+  "links": {
+    "title": "Links to this dashboard",
+    "hint": "Colleagues who sign in can open it with a link, only to look at. Each sees only the numbers they may see. Making the dashboard private again ends its links.",
+    "lasts": "How long the link works",
+    "days": "{count, plural, one {# day} other {# days}}",
+    "create": "Create and copy a link",
+    "copied": "Link copied.",
+    "copyFailed": "The link couldn't be copied.",
+    "none": "No links.",
+    "until": "Works until {at}",
+    "stopped": "Doesn't work any more: who made it may no longer share this dashboard",
+      "copy": "Copy the link that works until {at}",
+    "revoke": "Take back the link that works until {at}",
+    "revokeTitle": "Take this link back?",
+    "revokeBody": "It stops working for everybody at once.",
+    "revokeIt": "Take back",
+    "revoked": "Link taken back."
+  },
+  "schedules": {
+    "title": "Send this dashboard",
+    "hint": "Each person gets a link to a snapshot of their own, with only the numbers they may see. Somebody who can't open the dashboard gets nothing.",
+    "none": "It isn't sent to anybody.",
+    "me": "Me",
+    "daily": "Every day at {hour}",
+    "weekly": "Every {day} at {hour}",
+    "monthly": "On day {day} of every month at {hour}",
+    "next": "Next on {at}",
+    "paused": "Paused",
+    "to": "To {names}",
+    "someSkipped": "At least one of them can't open this dashboard, so gets nothing. Share it with them first.",
+      "unnamed": "Somebody you can't see",
+    "comma": ", ",
+    "pause": "Pause: {when}",
+    "resume": "Resume: {when}",
+    "delete": "Delete: {when}",
+    "pausedNow": "Paused.",
+    "resumedNow": "Resumed.",
+    "deleteTitle": "Delete this schedule?",
+    "deleteBody": "The dashboard isn't sent by it any more. Snapshots already sent stay.",
+    "deleted": "Schedule deleted.",
+    "created": "Schedule saved.",
+    "add": "Add a schedule",
+    "frequency": "How often",
+    "frequencies": {
+      "daily": "Every day",
+      "weekly": "Every week",
+      "monthly": "Every month"
+    },
+    "day": "Day",
+    "dayOfMonth": "Day {day}",
+    "hour": "Hour",
+    "zone": "On your organisation's clock: {zone}",
+    "period": "Which responses",
+    "periods": {
+      "all": "All responses",
+      "day": "Responses of the day before",
+      "week": "Responses of the 7 days before",
+      "month": "Responses of the month before"
+    },
+    "recipients": "Who gets it",
+    "removePerson": "Remove {name}",
+    "addPerson": "Add a person"
   }
 }

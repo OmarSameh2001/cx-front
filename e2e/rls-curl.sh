@@ -493,6 +493,15 @@ with system_session() as db:
                {"o": o, "s": submission, "t": table, "r": row})
     db.execute(text("insert into workflow_sources (organisation_id, table_row_id, submission_id) select organisation_id, id, :s "
                     "from workflow_table_rows where organisation_id = :o"), {"o": o, "s": submission})
+    # a dashboard's link, file, schedule and snapshot (E4.9): over or off, so no job picks them up
+    for table_of, names, values in (
+        ("links", "created_by, expires_at", ":e, now()"),
+        ("files", "employee_id, format, query, locale, status", ":e, 'pdf', '', 'en', 'failed'"),
+        ("schedules", "created_by, frequency, hour, period, recipient_ids, is_active, next_run_at", ":e, 'daily', 3, 'all', array[:e], false, now()"),
+        ("snapshots", "recipient_id, status, attempts, next_attempt_at", ":e, 'skipped', 0, now()"),
+    ):
+        db.execute(text(f"insert into dashboard_{table_of} (organisation_id, dashboard_id, {names}) "
+                        f"select organisation_id, id, {values} from dashboards where organisation_id = :o"), {"o": o, "e": me})
     db.commit()
 PYEOF
   call "$J" GET /auth/sso/identities; truthy "d.length===1&&d[0].email==='$W@example.com'" "$N: sees its linked account"

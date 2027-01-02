@@ -117,7 +117,7 @@ export default function SideBar() {
     // and so does a kiosk tablet (T2.10.18)
     if (pathname.startsWith("/public/") || pathname === "/kiosk") return null;
     // a print page is a sheet of paper (T2.10.22)
-    if (pathname.endsWith("/print")) return null;
+    if (pathname.endsWith("/print") || pathname.startsWith("/visualisation/print/")) return null;
 
     return (
         // z-40: sticky makes the sidebar its own stacking layer, so the bell's

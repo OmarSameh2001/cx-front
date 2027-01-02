@@ -55,7 +55,7 @@ const API_DIR = path.resolve(__dirname, "../../cx-api");
 const PYTHON = process.env.E2E_API_PYTHON
   ?? path.join(API_DIR, process.platform === "win32" ? "venv/Scripts/python.exe" : "venv/bin/python");
 
-async function python(code: string, ...args: (string | number)[]): Promise<string> {
+export async function python(code: string, ...args: (string | number)[]): Promise<string> {
   const { stdout } = await promisify(execFile)(PYTHON, ["-c", code, ...args.map(String)], {
     cwd: API_DIR, encoding: "utf8", timeout: 180_000, env: { ...process.env, PYTHONUTF8: "1" },
   });

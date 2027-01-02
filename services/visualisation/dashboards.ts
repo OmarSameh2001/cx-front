@@ -6,9 +6,12 @@ import type {
   CalculatedMeasure,
   Chart,
   ChartRecords,
+  DashboardFile,
+  DashboardLink,
   DashboardRead,
   DashboardSummary,
   DashboardWrite,
+  FileFormat,
   FilterRequest,
   FormSource,
   Mark,
@@ -18,8 +21,11 @@ import type {
   QueryResult,
   ReadyMade,
   SavedQuery,
+  Schedule,
+  ScheduleWrite,
   Share,
   Sharing,
+  Snapshot,
   Source,
   SourceForm,
   Visibility,
@@ -92,6 +98,57 @@ export class DashboardService extends HttpService {
 
   async share(id: number, visibility: Visibility, shares: Pick<Share, "kind" | "id" | "can_edit">[], etag: string) {
     return this.put<Sharing>(`/dashboards/${id}/sharing`, { visibility, shares }, { headers: { "If-Match": etag } });
+  }
+
+  // ── links, files, schedules and snapshots (E4.9) ──
+
+  async links(id: number) {
+    return (await this.get<{ items: DashboardLink[] }>(`/dashboards/${id}/links`)).items;
+  }
+
+  async createLink(id: number, days: number) {
+    return this.post<DashboardLink>(`/dashboards/${id}/links`, { days });
+  }
+
+  async revokeLink(id: number, linkId: number) {
+    return this.delete<void>(`/dashboards/${id}/links/${linkId}`);
+  }
+
+  async byLink(token: string) {
+    return this.get<DashboardRead>(`/dashboards/shared/${encodeURIComponent(token)}`);
+  }
+
+  // `query`: the filters, as the page's address holds them
+  async createFile(id: number, format: FileFormat, query: string) {
+    return this.post<DashboardFile>(`/dashboards/${id}/files`, { format, query });
+  }
+
+  async file(fileId: number) {
+    return this.get<DashboardFile>(`/dashboards/files/${fileId}`);
+  }
+
+  async fileContent(fileId: number) {
+    return this.get<Blob>(`/dashboards/files/${fileId}/content`, { responseType: "blob" });
+  }
+
+  async schedules(id: number) {
+    return this.get<{ items: Schedule[]; timezone: string }>(`/dashboards/${id}/schedules`);
+  }
+
+  async createSchedule(id: number, payload: ScheduleWrite) {
+    return this.post<Schedule>(`/dashboards/${id}/schedules`, payload);
+  }
+
+  async updateSchedule(id: number, scheduleId: number, payload: ScheduleWrite) {
+    return this.put<Schedule>(`/dashboards/${id}/schedules/${scheduleId}`, payload);
+  }
+
+  async removeSchedule(id: number, scheduleId: number) {
+    return this.delete<void>(`/dashboards/${id}/schedules/${scheduleId}`);
+  }
+
+  async snapshot(id: number) {
+    return this.get<Snapshot>(`/dashboards/snapshots/${id}`);
   }
 
   async createMeasure(name: string, definition: MeasureDefinition) {

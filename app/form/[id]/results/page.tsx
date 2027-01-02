@@ -3,17 +3,19 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { use, useEffect, useMemo, useState } from "react";
-import { ArrowLeft, ChartColumn, ClipboardList, Download, Loader2 } from "lucide-react";
+import { ArrowLeft, ChartColumn, ClipboardList, Download, Loader2, Settings2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import { useAuth } from "@/app/_providers/auth-provider";
 import { AccessDenied } from "@/components/auth/access-denied";
 import { LoadingLabel } from "@/components/loading/loading-label";
+import { ChartsDialog } from "@/components/results/charts-dialog";
 import FilterBar from "@/components/results/filter-bar";
+import { MetricsPanel } from "@/components/results/metrics-panel";
 import OverviewTiles from "@/components/results/overview-tiles";
 import QuestionChart from "@/components/results/question-chart";
 import type { FormRead } from "@/dto/form/form";
-import type { ExportFormat, ResultsOverview, ResultsSummary } from "@/dto/results/results";
+import type { ChartChoices, ExportFormat, ResultsOverview, ResultsSummary } from "@/dto/results/results";
 import { FormService } from "@/services/form/form";
 import { HttpError } from "@/services/http";
 import { ResultsService } from "@/services/results/results";
@@ -29,6 +31,7 @@ interface Loaded {
   key: string;
   overview: ResultsOverview | null;
   summary: ResultsSummary | null;
+  charts: ChartChoices | null;
   // why it couldn't be loaded
   error: string | null;
 }
@@ -52,6 +55,7 @@ export default function FormResultsPage({ params }: { params: Promise<{ id: stri
   const [applied, setApplied] = useState(filters);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [tag, setTag] = useState("");
+  const [choosing, setChoosing] = useState(false);
   const [exporting, setExporting] = useState<ExportFormat | null>(null);
 
   useEffect(() => {
@@ -75,12 +79,12 @@ export default function FormResultsPage({ params }: { params: Promise<{ id: stri
     if (problem) return;
     let cancelled = false;
     const wanted = toResultsFilters(applied);
-    Promise.all([resultsService.overview(formId, wanted), resultsService.summary(formId, wanted)])
-      .then(([overview, summary]) => !cancelled && setLoaded({ key, overview, summary, error: null }))
+    Promise.all([resultsService.overview(formId, wanted), resultsService.summary(formId, wanted), resultsService.charts(formId)])
+      .then(([overview, summary, charts]) => !cancelled && setLoaded({ key, overview, summary, charts, error: null }))
       .catch((e) => {
         if (cancelled) return;
         if (e instanceof HttpError && (e.status === 403 || e.status === 404)) setForbidden(true);
-        setLoaded({ key, overview: null, summary: null, error: e instanceof Error ? e.message : t("loadFailed") });
+        setLoaded({ key, overview: null, summary: null, charts: null, error: e instanceof Error ? e.message : t("loadFailed") });
       });
     return () => {
       cancelled = true;
@@ -89,9 +93,15 @@ export default function FormResultsPage({ params }: { params: Promise<{ id: stri
 
   const questions = useMemo(() => loaded?.summary?.questions ?? [], [loaded]);
   const tags = useMemo(() => [...new Set(questions.flatMap((q) => q.tags))].sort(), [questions]);
-  const shown = questions
-    .map((question, i) => ({ question, number: i + 1 }))
-    .filter(({ question }) => !tags.includes(tag) || question.tags.includes(tag));
+  const charts = loaded?.charts ?? null;
+  const left = new Set(charts?.sections.filter((s) => s.hidden).map((s) => s.id));
+  const numbered = questions.map((question, i) => {
+    const choice = charts?.questions.find((q) => q.key === question.key);
+    const hidden = !!choice && ((choice.section_id !== null && left.has(choice.section_id)) || (choice.kinds.length > 0 && choice.charts.length === 0));
+    return { question, number: i + 1, charts: choice?.charts ?? [], hidden };
+  });
+  const hiddenCount = numbered.filter((q) => q.hidden).length;
+  const shown = numbered.filter(({ question, hidden }) => !hidden && (!tags.includes(tag) || question.tags.includes(tag)));
 
   const denied = forbidden || (!!form && !authLoading && !canReviewForm(form, { userId: user?.id, isAdmin, permissions }));
   if (denied) return <AccessDenied />;
@@ -181,9 +191,23 @@ export default function FormResultsPage({ params }: { params: Promise<{ id: stri
             </p>
           )}
           <OverviewTiles overview={loaded.overview} />
+          {(isAdmin || !!permissions["dashboards:read"]) && <MetricsPanel formId={formId} filters={applied} />}
 
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-lg font-semibold text-foreground">{t("questions")}</h2>
+            <div className="flex flex-wrap items-center gap-3">
+              <h2 className="text-lg font-semibold text-foreground">{t("questions")}</h2>
+              {charts?.can_edit && (
+                <button
+                  type="button"
+                  onClick={() => setChoosing(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs border border-border bg-card hover:bg-accent text-foreground cursor-pointer"
+                >
+                  <Settings2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  {t("charts.choose")}
+                </button>
+              )}
+              {hiddenCount > 0 && <p className="text-xs text-muted-foreground">{t("charts.hidden", { count: hiddenCount })}</p>}
+            </div>
             {tags.length > 0 && (
               <label className="inline-flex items-center gap-2 text-xs text-muted-foreground">
                 {t("tag")}
@@ -209,13 +233,24 @@ export default function FormResultsPage({ params }: { params: Promise<{ id: stri
             </p>
           ) : (
             <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 items-start">
-              {shown.map(({ question, number }) => (
-                <QuestionChart key={question.key} number={number} question={question} />
+              {shown.map(({ question, number, charts: kinds }) => (
+                <QuestionChart key={question.key} number={number} question={question} charts={kinds} />
               ))}
             </div>
           )}
         </div>
       ) : null}
+      {choosing && charts && (
+        <ChartsDialog
+          choices={charts}
+          questions={questions}
+          onClose={() => setChoosing(false)}
+          onDone={(saved) => {
+            setLoaded((now) => now && { ...now, charts: saved });
+            setChoosing(false);
+          }}
+        />
+      )}
     </div>
   );
 }

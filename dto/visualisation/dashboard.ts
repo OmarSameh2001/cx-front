@@ -153,8 +153,69 @@ export interface DashboardRead {
   can_edit: boolean;
   can_delete: boolean;
   can_share: boolean;
+  // as a PNG or PDF: only where a worker draws them
+  can_export: boolean;
   visibility: Visibility;
   updated_at: string;
+}
+
+export interface DashboardLink {
+  id: number;
+  // the end of its address
+  token: string;
+  expires_at: string;
+  created_at: string;
+  created_by_me: boolean;
+  // false: who made it may not share the dashboard any more, so it opens nothing
+  works: boolean;
+}
+
+export type FileFormat = "png" | "pdf";
+
+export interface DashboardFile {
+  id: number;
+  format: FileFormat;
+  status: "pending" | "running" | "done" | "failed";
+}
+
+export interface ScheduleWrite {
+  frequency: "daily" | "weekly" | "monthly";
+  // of the week, 0 is Monday; of the month, 1 to 28; null for every day
+  day: number | null;
+  hour: number;
+  // which days' responses: all, or the day, week or month before
+  period: "all" | "day" | "week" | "month";
+  recipient_ids: number[];
+  is_active: boolean;
+}
+
+export interface Recipient {
+  id: number;
+  // null: somebody this person may not read
+  name: string | null;
+}
+
+export interface Schedule extends Omit<ScheduleWrite, "recipient_ids"> {
+  id: number;
+  recipients: Recipient[];
+  next_run_at: string | null;
+  last_run_at: string | null;
+  timezone: string;
+  // somebody it is for can't open the dashboard; not who
+  some_skipped: boolean;
+}
+
+/** A dashboard as this person saw it at a moment (T4.9.4). */
+export interface Snapshot {
+  id: number;
+  dashboard_id: number;
+  name: string;
+  taken_at: string;
+  period_from: string | null;
+  period_to: string | null;
+  definition: DashboardDefinition;
+  // by widget; null: it couldn't be worked out
+  results: Record<string, QueryResult | null>;
 }
 
 export interface DashboardWrite {

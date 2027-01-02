@@ -7,7 +7,7 @@ import { ChartColumn, Plus, RefreshCw } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import { button, primaryButton } from "@/components/workflow/canvas/styles";
-import { isLocked, type AnyWidget, type Chart, type DashboardDefinition, type Widget } from "@/dto/visualisation/dashboard";
+import { isLocked, type AnyWidget, type Chart, type DashboardDefinition, type QueryResult, type Widget } from "@/dto/visualisation/dashboard";
 import { newId, sizeFor } from "@/utils/visualisation/chart-document";
 import { placeFor } from "@/utils/visualisation/layout";
 import { keyOf } from "@/utils/visualisation/source";
@@ -27,7 +27,7 @@ const ChartEditor = dynamic(() => import("../editor/chart-editor"), { ssr: false
  * is given while it may be changed.
  */
 export function DashboardBody({
-  definition, edit, onPending, empty,
+  definition, edit, onPending, empty, given, period, still,
 }: {
   definition: DashboardDefinition;
   edit?: (change: (d: DashboardDefinition) => DashboardDefinition) => void;
@@ -35,6 +35,11 @@ export function DashboardBody({
   onPending?: (pending: boolean) => void;
   // shown when there are no charts and none can be added here
   empty?: React.ReactNode;
+  // of a snapshot: the answers by widget, and whether they cover some days only
+  given?: Record<string, QueryResult | null>;
+  period?: boolean;
+  // a picture of it: without buttons
+  still?: boolean;
 }) {
   const t = useTranslations("visualisation.dashboard");
   const tw = useTranslations("visualisation.widget");
@@ -65,7 +70,7 @@ export function DashboardBody({
     const timer = setTimeout(() => setApplied(state), 350);
     return () => clearTimeout(timer);
   }, [state]);
-  const active = activeOf(applied, dimensions);
+  const active = given ? (period ? ["submitted_at"] : []) : activeOf(applied, dimensions);
   // an address's "3" may be the option 3 or the text "3": a chart waits for its own form to tell
   const byQuestion = active.some(needsFields);
 
@@ -97,7 +102,7 @@ export function DashboardBody({
   return (
     <div className="flex flex-col gap-4">
       {unitsOnly && <p className="text-xs text-muted-foreground">{t("unitsOnly")}</p>}
-      <DashboardFilters
+      {!given && <DashboardFilters
         filters={filters}
         state={state}
         onState={change}
@@ -106,7 +111,7 @@ export function DashboardBody({
         places={places}
         editing={!!edit}
         onFilters={(next) => edit?.((d) => ({ ...d, filters: next }))}
-      />
+      />}
       {(failed.length > 0 || placesFailed) && (
         <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card p-3 text-sm">
           <p className="min-w-0 flex-1 text-destructive">{t("fieldsFailed")}</p>
@@ -144,7 +149,7 @@ export function DashboardBody({
                 widget={widget}
                 filters={toRequest(applied, dimensions, source?.fields ?? [])}
                 active={active}
-                ready={source !== undefined || !byQuestion}
+                ready={source !== undefined || !byQuestion || !!given}
                 onRetryFields={sourceKey !== null && failed.includes(sourceKey) ? retry : undefined}
                 fields={source?.fields ?? null}
                 calculated={source?.measures}
@@ -155,6 +160,8 @@ export function DashboardBody({
                 onEdit={() => setOpen(widget.id)}
                 onRemove={() => setWidgets((now) => now.filter((w) => w.id !== widget.id))}
                 onUnitsOnly={onUnitsOnly}
+                given={given && (given[widget.id] ?? null)}
+                still={still}
               />
             );
           }}

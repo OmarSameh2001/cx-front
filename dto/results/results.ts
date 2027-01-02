@@ -17,6 +17,18 @@ export interface ResultsFilters {
   submitted_to?: string;
 }
 
+// what a question's answers are shown as (T4.8.2)
+export type ChartKind = "average" | "bar" | "pie" | "table" | "nps" | "answers";
+
+export interface ChartChoices {
+  form_id: number;
+  // `kinds`: what it can be shown as; `usual`: what it is unless somebody chose
+  questions: { key: string; section_id: number | null; kinds: ChartKind[]; usual: ChartKind[]; charts: ChartKind[] }[];
+  sections: { id: number; title: string; hidden: boolean }[];
+  can_edit: boolean;
+  etag: string;
+}
+
 export interface NpsMetric {
   questions: number;
   answers: number;
